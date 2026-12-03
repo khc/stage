@@ -3,19 +3,37 @@ import { describe, expect, test } from "bun:test";
 import { EventType } from "@ag-ui/core";
 import type { Event } from "@google/adk";
 
+import fixture from "./fixtures/ag-ui-session.json";
 import { createAgUiMapper } from "./sessions-ag-ui";
 
 type Part = Record<string, unknown>;
-const event = (id: string, author: string, parts: Part[], role = "model") =>
-  ({ id, author, content: { role, parts } }) as unknown as Event;
+const event = (id: string | undefined, author: string, parts: Part[], role = "model", rest = {}) =>
+  ({ id, author, content: { role, parts }, ...rest }) as unknown as Event;
+const meta = (eventId: string, author: string, extra = {}) => ({
+  metadata: { eventId, author, ...extra },
+});
 
 describe("AG-UI mapper", () => {
-  test("model text becomes one text message", () => {
+  test("model text becomes one text message, named after its author", () => {
     const { map } = createAgUiMapper();
-    expect(map(event("e1", "agent", [{ text: "hello" }]))).toEqual([
-      { type: EventType.TEXT_MESSAGE_START, messageId: "e1-text-0", role: "assistant" },
-      { type: EventType.TEXT_MESSAGE_CONTENT, messageId: "e1-text-0", delta: "hello" },
-      { type: EventType.TEXT_MESSAGE_END, messageId: "e1-text-0" },
+    const m = meta("e1", "agent");
+    expect(map(event("e1", "agent", [{ text: "hello" }], "model", { timestamp: 7 }))).toEqual([
+      {
+        type: EventType.TEXT_MESSAGE_START,
+        messageId: "e1-text-0",
+        role: "assistant",
+        name: "agent",
+        timestamp: 7,
+        ...m,
+      },
+      {
+        type: EventType.TEXT_MESSAGE_CONTENT,
+        messageId: "e1-text-0",
+        delta: "hello",
+        timestamp: 7,
+        ...m,
+      },
+      { type: EventType.TEXT_MESSAGE_END, messageId: "e1-text-0", timestamp: 7, ...m },
     ]);
   });
 
@@ -27,24 +45,63 @@ describe("AG-UI mapper", () => {
     expect(ids).toEqual(["e1-text-0", "e1-text-1"]);
   });
 
-  test("empty text and thought parts are skipped", () => {
+  test("empty and whitespace-only text are skipped", () => {
     const { map } = createAgUiMapper();
-    expect(map(event("e1", "agent", [{ text: "" }, { text: "hmm", thought: true }]))).toEqual([]);
+    expect(map(event("e1", "agent", [{ text: "" }, { text: "  \n" }]))).toEqual([]);
   });
 
-  test("the text of a user event is skipped", () => {
+  test("the text of a user event is a user message", () => {
     const { map } = createAgUiMapper();
-    expect(map(event("e1", "user", [{ text: "hi" }], "user"))).toEqual([]);
+    const out = map(event("e1", "user", [{ text: " hi " }, { text: "there" }], "user"));
+    expect(out.map((e) => e.type)).toEqual([
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+    ]);
+    expect(out[0]).toMatchObject({ messageId: "e1-text-0", role: "user", name: "user" });
+    expect(out[1]).toMatchObject({ delta: "hi \nthere" });
+  });
+
+  test("a user event with no text emits no message", () => {
+    const { map } = createAgUiMapper();
+    expect(map(event("e1", "user", [{ text: "  " }], "user"))).toEqual([]);
+  });
+
+  test("a thought becomes the reasoning sequence, and an empty one is skipped", () => {
+    const { map } = createAgUiMapper();
+    const out = map(
+      event("e1", "agent", [
+        { text: " hmm ", thought: true },
+        { text: "", thought: true },
+      ]),
+    );
+    expect(out.map((e) => e.type)).toEqual([
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+    ]);
+    expect(out[1]).toMatchObject({ messageId: "e1-thought-0", role: "reasoning" });
+    expect(out[2]).toMatchObject({ messageId: "e1-thought-0", delta: "hmm" });
+  });
+
+  test("an error message is a custom event, even on an event with no parts", () => {
+    const { map } = createAgUiMapper();
+    expect(map(event("e1", "agent", [], "model", { errorMessage: "quota" }))).toEqual([
+      { type: EventType.CUSTOM, name: "error_message", value: "quota", ...meta("e1", "agent") },
+    ]);
   });
 
   test("a function call is started, given its args and ended, with its own id", () => {
     const { map } = createAgUiMapper();
+    const m = meta("e1", "agent");
     expect(
       map(event("e1", "agent", [{ functionCall: { id: "c1", name: "search", args: { q: "x" } } }])),
     ).toEqual([
-      { type: EventType.TOOL_CALL_START, toolCallId: "c1", toolCallName: "search" },
-      { type: EventType.TOOL_CALL_ARGS, toolCallId: "c1", delta: '{"q":"x"}' },
-      { type: EventType.TOOL_CALL_END, toolCallId: "c1" },
+      { type: EventType.TOOL_CALL_START, toolCallId: "c1", toolCallName: "search", ...m },
+      { type: EventType.TOOL_CALL_ARGS, toolCallId: "c1", delta: '{"q":"x"}', ...m },
+      { type: EventType.TOOL_CALL_END, toolCallId: "c1", ...m },
     ]);
   });
 
@@ -55,12 +112,14 @@ describe("AG-UI mapper", () => {
     expect(args).toMatchObject({ delta: "{}" });
   });
 
-  test("a response is linked to its call by id, or else by name", () => {
+  test("a response is linked to its call by id, or else by name, and carries the tool name", () => {
     const { map } = createAgUiMapper();
     map(event("e1", "agent", [{ functionCall: { id: "c1", name: "search" } }]));
     expect(
       map(
-        event("e2", "agent", [{ functionResponse: { id: "c1", name: "x", response: { n: 1 } } }]),
+        event("e2", "agent", [
+          { functionResponse: { id: "c1", name: "search", response: { n: 1 } } },
+        ]),
       ),
     ).toEqual([
       {
@@ -68,6 +127,7 @@ describe("AG-UI mapper", () => {
         messageId: "e2-result-0",
         toolCallId: "c1",
         content: '{"n":1}',
+        ...meta("e2", "agent", { toolName: "search" }),
       },
     ]);
     map(event("e3", "agent", [{ functionCall: { name: "lookup" } }]));
@@ -78,7 +138,14 @@ describe("AG-UI mapper", () => {
     ]);
   });
 
-  test("a user-role event carrying only a function response still emits the result", () => {
+  test("a response without a body is an empty object", () => {
+    const { map } = createAgUiMapper();
+    expect(map(event("e1", "agent", [{ functionResponse: { name: "orphan" } }]))).toMatchObject([
+      { type: EventType.TOOL_CALL_RESULT, content: "{}" },
+    ]);
+  });
+
+  test("a user-role event carrying only a function response still emits the result, and no text", () => {
     const { map } = createAgUiMapper();
     map(event("e1", "agent", [{ functionCall: { name: "search" } }]));
     expect(
@@ -105,5 +172,22 @@ describe("AG-UI mapper", () => {
     const e = event("e1", "agent", [{ text: "hello" }]);
     expect(map(e)).toHaveLength(3);
     expect(map(e)).toEqual([]);
+  });
+
+  test("an event without an id gets a unique id, and the same one mapped twice emits once", () => {
+    const { map } = createAgUiMapper();
+    const ids = (events: ReturnType<typeof map>) =>
+      events
+        .filter((e) => e.type === EventType.TEXT_MESSAGE_START)
+        .map((e) => (e as { messageId: string }).messageId);
+    expect(ids(map(event(undefined, "agent", [{ text: "a" }])))).toEqual(["evt-0-text-0"]);
+    expect(ids(map(event(undefined, "agent", [{ text: "b" }])))).toEqual(["evt-1-text-0"]);
+    expect(map(event(undefined, "agent", [{ text: "a" }]))).toEqual([]);
+  });
+
+  test("a whole session maps to the golden fixture the UI reducer is tested against", () => {
+    const { map } = createAgUiMapper();
+    const out = (fixture.adkEvents as unknown as Event[]).flatMap((e) => map(e));
+    expect(JSON.parse(JSON.stringify(out))).toEqual(fixture.agUiEvents);
   });
 });

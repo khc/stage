@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ag-ui/core": "^1.0.5",
     "@base-ui/react": "^1.9.0",
     "@elysiajs/eden": "^1.4.9",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",

@@ -48,6 +48,11 @@ export type SessionsService = {
   ) => Promise<MessageStream>;
 };
 
+// With no run recorded, a session that only holds the user's message is about to start one; one the
+// agent already answered is history, and must not look like a run in progress.
+const noRunStatus = (session: Session) =>
+  session.events.every((event) => event.author === "user") ? "pending" : "idle";
+
 const toEntry = (id: string, event: AGUIEvent): FeedEntry => ({ id, data: JSON.stringify(event) });
 
 export const createSessionsService = ({
@@ -88,18 +93,26 @@ export const createSessionsService = ({
     const mapper = createAgUiMapper();
     // The run id is fixed here; the terminal event reuses it, whatever run is recorded by then.
     const runId = session.run ? `${sessionId}:${session.run.startedAt}` : sessionId;
+    // The client tells runs apart by `startedAt`: the run id is the session's until a run is recorded.
     const started = toEntry("run-started", {
       type: EventType.RUN_STARTED,
       threadId: sessionId,
       runId,
+      timestamp: session.run?.startedAt,
+      metadata: {
+        status: session.run?.status ?? noRunStatus(session),
+        startedAt: session.run?.startedAt,
+      },
     });
-    const finished = (run: { status: string; error?: string }) =>
-      toEntry(
+    const finished = (run: { status: string; startedAt?: number; error?: string }) => {
+      const base = { metadata: { startedAt: run.startedAt } };
+      return toEntry(
         "run-ended",
         run.status === "failed"
-          ? { type: EventType.RUN_ERROR, message: run.error ?? "The run failed" }
-          : { type: EventType.RUN_FINISHED, threadId: sessionId, runId },
+          ? { type: EventType.RUN_ERROR, message: run.error ?? "The run failed", ...base }
+          : { type: EventType.RUN_FINISHED, threadId: sessionId, runId, ...base },
       );
+    };
     const mapped = (events: Event[]): FeedEntry[] =>
       events.flatMap((event) =>
         mapper.map(event).map((agUiEvent, n) => toEntry(`${event.id}:${n}`, agUiEvent)),
@@ -125,7 +138,11 @@ export const createSessionsService = ({
         yield started;
         for await (const entry of live.entries) {
           if (entry !== "idle") {
-            yield* mapped([JSON.parse(entry.data) as Event]);
+            try {
+              yield* mapped([JSON.parse(entry.data) as Event]);
+            } catch {
+              // A payload that is not an event is skipped; the stored events still cover it.
+            }
             continue;
           }
           // The event feed has no end-of-run marker: the recorded run says when the stream is done.
@@ -135,6 +152,8 @@ export const createSessionsService = ({
             yield finished(current.run);
             return;
           }
+          // Without PUBSUB_TOPIC nothing is pushed, so the stored events are the live tail.
+          yield* mapped(current?.events ?? []);
           yield entry;
         }
       })(),

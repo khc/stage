@@ -5,7 +5,6 @@ import type { SessionSummary } from "@/lib/api";
 import {
   executeNewChatSend,
   isAwaitingResumedRun,
-  chatSessionRefetchInterval,
   isAwaitingRunStart,
   pickActiveSessionId,
   shouldPollSessions,
@@ -32,17 +31,19 @@ test("pickActiveSessionId prefers starting session across initial transition, th
 test("isAwaitingRunStart stays true across / -> /assistant/$chatId until run settles", () => {
   const starting = { taskId: "t-new", sessionId: "s-new" };
   expect(isAwaitingRunStart(starting, "t-new", "s-new", undefined)).toBe(true);
-  expect(
-    isAwaitingRunStart(starting, "t-new", "s-new", { run: { status: "running", startedAt: 1 } }),
-  ).toBe(false);
+  expect(isAwaitingRunStart(starting, "t-new", "s-new", { status: "pending" })).toBe(true);
+  expect(isAwaitingRunStart(starting, "t-new", "s-new", { status: "running", startedAt: 1 })).toBe(
+    false,
+  );
   expect(isAwaitingRunStart(starting, "other-task", "s-new", undefined)).toBe(false);
   expect(isAwaitingRunStart(starting, undefined, null, undefined)).toBe(false);
 });
 
-test("isAwaitingResumedRun keeps polling until a newer run than the one resumed shows up", () => {
+test("isAwaitingResumedRun waits until a newer run than the one resumed shows up", () => {
   const resumed = { taskId: "t1", sessionId: "s1", previousStartedAt: 100, sentAt: 1_000 };
   const seen = (startedAt: number, status: "running" | "succeeded" = "succeeded") => ({
-    run: { status, startedAt },
+    status,
+    startedAt,
   });
   // The session still shows the run that finished before the message was sent.
   expect(isAwaitingResumedRun(resumed, "t1", "s1", seen(100), 2_000)).toBe(true);
@@ -66,34 +67,21 @@ test("isAwaitingResumedRun keeps polling until a newer run than the one resumed 
   ).toBe(true);
 });
 
-test("chatSessionRefetchInterval polls a resumed session until its new run has started and finished", () => {
-  const resumed = { taskId: "t1", sessionId: "s1", previousStartedAt: 100, sentAt: 1_000 };
-  const interval = (run?: { status: "running" | "succeeded"; startedAt: number }, now = 2_000) =>
-    chatSessionRefetchInterval({ events: [], run }, null, resumed, "t1", "s1", now);
-  // The session still shows the run that finished before the message: keep polling for the new one.
-  expect(interval({ status: "succeeded", startedAt: 100 })).toBe(2000);
-  // The new run is under way, then finished: the usual polling, then none.
-  expect(interval({ status: "running", startedAt: 900 })).toBe(5000);
-  expect(interval({ status: "succeeded", startedAt: 900 })).toBe(false);
-  // No run ever started within the wait: stop.
-  expect(interval({ status: "succeeded", startedAt: 100 }, 1_000 + 120_000)).toBe(false);
-});
-
 test("shouldPollSessions stops polling once a starting session settles", () => {
   const starting = { taskId: "t-new", sessionId: "s-new" };
-  expect(shouldPollSessions([], starting, "t-new", undefined)).toBe(5000);
+  expect(shouldPollSessions([], starting, "t-new")).toBe(5000);
   expect(
-    shouldPollSessions([], starting, "t-new", { run: { status: "running", startedAt: 1 } }),
+    shouldPollSessions(
+      [{ ...summary("s-new", 20), run: { status: "running", startedAt: 1 } }],
+      starting,
+      "t-new",
+    ),
   ).toBe(5000);
-  expect(
-    shouldPollSessions([], starting, "t-new", { run: { status: "succeeded", startedAt: 1 } }),
-  ).toBe(false);
   expect(
     shouldPollSessions(
       [{ ...summary("s-new", 20), run: { status: "failed", startedAt: 1 } }],
       starting,
       "t-new",
-      undefined,
     ),
   ).toBe(false);
   expect(
@@ -101,10 +89,9 @@ test("shouldPollSessions stops polling once a starting session settles", () => {
       [{ ...summary("s-old", 10), run: { status: "running", startedAt: 1 } }],
       null,
       "t-old",
-      undefined,
     ),
   ).toBe(5000);
-  expect(shouldPollSessions([summary("s-old", 10)], null, "t-old", undefined)).toBe(false);
+  expect(shouldPollSessions([summary("s-old", 10)], null, "t-old")).toBe(false);
 });
 
 test("executeNewChatSend reuses created task and skips already-uploaded files on retry", async () => {

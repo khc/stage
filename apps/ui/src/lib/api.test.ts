@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 
 import {
   ApiError,
@@ -15,6 +15,7 @@ import {
   schemaFields,
   schemaRows,
   schemaSummary,
+  streamAgUi,
   streamMessages,
   takesNoInput,
   taskTitle,
@@ -204,6 +205,104 @@ test("streamMessages parses events, ignores bad data and closes the source", () 
   } finally {
     globalThis.EventSource = original;
   }
+});
+
+describe("streamAgUi", () => {
+  type Handler = (m: { data: string }) => void;
+  type Fake = {
+    url: string;
+    readyState: number;
+    handlers: Record<string, Handler[]>;
+    close: () => void;
+  };
+  const withFake = (run: () => void) => {
+    const instances: Fake[] = [];
+    const original = globalThis.EventSource;
+    globalThis.EventSource = class {
+      url: string;
+      readyState = 0;
+      handlers: Record<string, Handler[]> = {};
+      close = mock(() => {
+        this.readyState = 2;
+      });
+      constructor(url: string) {
+        this.url = url;
+        instances.push(this);
+      }
+      addEventListener(type: string, handler: Handler) {
+        (this.handlers[type] ??= []).push(handler);
+      }
+    } as never;
+    try {
+      run();
+      return instances;
+    } finally {
+      globalThis.EventSource = original;
+    }
+  };
+  const open = () => {
+    const seen = { events: [] as unknown[], ends: 0, errors: 0, order: [] as string[] };
+    let source!: Fake;
+    let stop!: () => void;
+    withFake(() => {
+      stop = streamAgUi("t 1", "s/1", {
+        onEvent: (e) => {
+          seen.events.push(e);
+          seen.order.push("event");
+        },
+        onEnd: () => {
+          seen.ends++;
+          seen.order.push(`end:${source.readyState}`);
+        },
+        onError: () => seen.errors++,
+      });
+    }).forEach((s) => (source = s));
+    return { seen, source, stop };
+  };
+  const send = (source: Fake, data: string) =>
+    source.handlers["message"]!.forEach((h) => h({ data }));
+
+  test("reads the encoded ag-ui path and listens to message events only", () => {
+    const { source } = open();
+    expect(source.url).toBe("/tasks/t%201/sessions/s%2F1/ag-ui");
+    expect(Object.keys(source.handlers).toSorted()).toEqual(["error", "message"]);
+  });
+
+  test("passes events on and drops malformed or untyped data", () => {
+    const { seen, source } = open();
+    send(source, '{"type":"TEXT_MESSAGE_START","messageId":"m"}');
+    send(source, "not json");
+    send(source, "null");
+    send(source, '{"no":"type"}');
+    expect(seen.events).toEqual([{ type: "TEXT_MESSAGE_START", messageId: "m" }]);
+    expect(seen.ends).toBe(0);
+  });
+
+  test("closes the source before it reports the end, on either terminal event", () => {
+    for (const type of ["RUN_FINISHED", "RUN_ERROR"]) {
+      const { seen, source } = open();
+      send(source, JSON.stringify({ type }));
+      expect(seen.order).toEqual(["event", "end:2"]);
+      expect(source.close).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  test("reports an error only once the browser has given up reconnecting", () => {
+    const { seen, source } = open();
+    const fail = () => source.handlers["error"]!.forEach((h) => h({ data: "" }));
+    source.readyState = 0;
+    fail();
+    expect(seen.errors).toBe(0);
+    source.readyState = 2;
+    fail();
+    expect(seen.errors).toBe(1);
+  });
+
+  test("the returned function closes the source", () => {
+    const { source, stop } = open();
+    stop();
+    expect(source.close).toHaveBeenCalled();
+  });
 });
 
 test("deleting a session sends DELETE to the encoded path and accepts 204", async () => {

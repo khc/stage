@@ -1,7 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { sessionRefetchInterval, useSessionStream } from "@/features/tasks/session-parts";
 import {
   api,
   shortJobName,
@@ -9,12 +8,12 @@ import {
   type Api,
   type ModelRef,
   type RunMode,
-  type Session,
   type SessionSummary,
 } from "@/lib/api";
 import { readAssistantSettings } from "@/lib/assistant-settings";
 import { useJobs } from "@/lib/queries";
 
+import type { AgUiRun } from "./assistant-ag-ui";
 import {
   buildTargetOptions,
   resolveDefaultTarget,
@@ -22,6 +21,7 @@ import {
   toChatTitle,
   type AssistantTarget,
 } from "./assistant-model";
+import { shouldRetryResume, useAgUiSession } from "./use-ag-ui-session";
 
 export type StartingSession = { taskId: string; sessionId: string };
 export type PendingTask = { taskId: string; uploadedNames: Set<string> };
@@ -45,20 +45,20 @@ export function isAwaitingRunStart(
   starting: StartingSession | null,
   chatId: string | undefined,
   activeSessionId: string | null,
-  session: Pick<Session, "run"> | undefined,
+  run: AgUiRun | undefined,
 ): boolean {
   return (
     !!chatId &&
     !!starting &&
     starting.taskId === chatId &&
     activeSessionId === starting.sessionId &&
-    !session?.run
+    (!run || run.status === "pending")
   );
 }
 
-// A message resumes a session that already ran, so its cached run is the previous one, finished: the
-// session is then polled for the new run until it appears (the job needs a few seconds to start it),
-// not for as long as the cached run looks done. Gives up after RESUME_WAIT_MS if no run ever starts.
+// A message resumes a session that already ran, so the stream shows the previous run, finished: the
+// stream is then reopened until a run with another start time appears (the job needs a few seconds to
+// start it). Gives up after RESUME_WAIT_MS if no run ever starts.
 export type ResumedRun = {
   taskId: string;
   sessionId: string;
@@ -71,7 +71,7 @@ export function isAwaitingResumedRun(
   resumed: ResumedRun | null,
   chatId: string | undefined,
   activeSessionId: string | null,
-  session: Pick<Session, "run"> | undefined,
+  run: AgUiRun | undefined,
   now = Date.now(),
 ): boolean {
   return (
@@ -79,40 +79,18 @@ export function isAwaitingResumedRun(
     resumed.taskId === chatId &&
     resumed.sessionId === activeSessionId &&
     now - resumed.sentAt < RESUME_WAIT_MS &&
-    session?.run?.startedAt === resumed.previousStartedAt
+    run?.startedAt === resumed.previousStartedAt
   );
-}
-
-// How often the open session is refetched: while its run is under way, while a just-started session has
-// no run yet, and while a resumed one still shows the previous run.
-export function chatSessionRefetchInterval(
-  session: Pick<Session, "run" | "events"> | undefined,
-  starting: StartingSession | null,
-  resumed: ResumedRun | null,
-  chatId: string | undefined,
-  activeSessionId: string | null,
-  now = Date.now(),
-): number | false {
-  const awaitingResume = isAwaitingResumedRun(resumed, chatId, activeSessionId, session, now);
-  return awaitingResume
-    ? 2000
-    : sessionRefetchInterval(
-        session,
-        isAwaitingRunStart(starting, chatId, activeSessionId, session),
-      );
 }
 
 export function shouldPollSessions(
   sessions: SessionSummary[] | undefined,
   starting: StartingSession | null,
   chatId: string | undefined,
-  startingSessionDetail?: Pick<Session, "run">,
 ): number | false {
   if (sessions?.some((s) => s.run?.status === "running")) return 5000;
-  if (startingSessionDetail?.run?.status === "running") return 5000;
   if (!chatId || starting?.taskId !== chatId) return false;
-  const startingSummary = sessions?.find((s) => s.id === starting.sessionId);
-  const run = startingSessionDetail?.run ?? startingSummary?.run;
+  const run = sessions?.find((s) => s.id === starting.sessionId)?.run;
   if (run && run.status !== "running") return false;
   return 5000;
 }
@@ -241,13 +219,8 @@ export function useAssistantChat(
     queryKey: ["sessions", chatId],
     queryFn: () => api.sessions(chatId!),
     enabled: !!chatId,
-    refetchInterval: (query) => {
-      const detail =
-        chatId && startingSession?.taskId === chatId
-          ? queryClient.getQueryData<Session>(["session", chatId, startingSession.sessionId])
-          : undefined;
-      return shouldPollSessions(query.state.data?.sessions, startingSession, chatId, detail);
-    },
+    refetchInterval: (query) =>
+      shouldPollSessions(query.state.data?.sessions, startingSession, chatId),
   });
 
   const documentsQuery = useQuery({
@@ -270,21 +243,12 @@ export function useAssistantChat(
       )
     : null;
 
-  const sessionQuery = useQuery({
-    queryKey: ["session", chatId, activeSessionId],
-    queryFn: () => api.session(chatId!, activeSessionId!),
-    enabled: !!chatId && !!activeSessionId,
-    refetchInterval: (query) =>
-      chatSessionRefetchInterval(
-        query.state.data,
-        startingSession,
-        resumedRun,
-        chatId,
-        activeSessionId,
-      ),
+  const stream = useAgUiSession(chatId ?? "", chatId ? activeSessionId : null);
+  // The send reads the run the stream showed before the message, which the new run must differ from.
+  const streamRun = useRef(stream.run);
+  useEffect(() => {
+    streamRun.current = stream.run;
   });
-
-  useSessionStream(chatId ?? "", chatId ? activeSessionId : null);
 
   const activeTarget: AssistantTarget | undefined = chatId
     ? taskQuery.data?.jobName
@@ -329,12 +293,8 @@ export function useAssistantChat(
       }
 
       if (activeSessionId) {
-        // Read before the resume: the cached run is the one that finished before this message.
-        const previousStartedAt = queryClient.getQueryData<Session>([
-          "session",
-          chatId,
-          activeSessionId,
-        ])?.run?.startedAt;
+        // Read before the resume: the streamed run is the one that finished before this message.
+        const previousStartedAt = streamRun.current?.startedAt;
         await api.resume(chatId, activeSessionId, trimmed, model, mode);
         return {
           taskId: chatId,
@@ -366,7 +326,6 @@ export function useAssistantChat(
           previousStartedAt: result.previousStartedAt,
           sentAt: Date.now(),
         });
-        void queryClient.invalidateQueries({ queryKey: ["session", chatId, result.sessionId] });
       } else if (result.sessionId) {
         setStartingSession({ taskId: chatId, sessionId: result.sessionId });
       }
@@ -413,14 +372,13 @@ export function useAssistantChat(
     resetRemoveDoc();
   }, [chatId, resetSend, resetUpload, resetRemoveDoc]);
 
-  const settledStatus = sessionQuery.data?.run?.status;
+  const settledStatus = stream.run?.status;
   useEffect(() => {
     if (
       startingSession &&
       startingSession.taskId === chatId &&
       activeSessionId === startingSession.sessionId &&
-      settledStatus &&
-      settledStatus !== "running"
+      (settledStatus === "succeeded" || settledStatus === "failed")
     ) {
       // oxlint-disable-next-line react/set-state-in-effect -- the chat's pending send is over once its run settles; this clears the marker after the fact
       setStartingSession(null);
@@ -429,9 +387,18 @@ export function useAssistantChat(
 
   // The job has not written the run yet (a new chat, or a message that resumed a session): the chat
   // is busy even though the session shows no running run.
+  const awaitingResumedRun = isAwaitingResumedRun(resumedRun, chatId, activeSessionId, stream.run);
   const awaitingRun =
-    isAwaitingRunStart(startingSession, chatId, activeSessionId, sessionQuery.data) ||
-    isAwaitingResumedRun(resumedRun, chatId, activeSessionId, sessionQuery.data);
+    isAwaitingRunStart(startingSession, chatId, activeSessionId, stream.run) || awaitingResumedRun;
+
+  // The stream of a resumed session ends with the previous run: reopen it until the new run shows up.
+  const { closed, closes, reconnect } = stream;
+  useEffect(() => {
+    if (!shouldRetryResume(awaitingResumedRun, closed)) return;
+    const timer = setTimeout(reconnect, 2000);
+    return () => clearTimeout(timer);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `closes` re-arms the timer after each replayed end
+  }, [awaitingResumedRun, closed, closes, reconnect]);
 
   const resetDraft = () => {
     pendingTaskRef.current = null;
@@ -451,7 +418,10 @@ export function useAssistantChat(
     sessionsQuery,
     activeSessionId,
     setSelectedSessionId,
-    sessionQuery,
+    turns: stream.turns,
+    run: stream.run,
+    connected: stream.connected,
+    error: stream.error,
     awaitingRun,
     documentsQuery,
     stagedFiles,

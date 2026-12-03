@@ -1,3 +1,4 @@
+import { EventType, type AGUIEvent } from "@ag-ui/core";
 import { treaty } from "@elysiajs/eden";
 import type { App } from "@stage/control-service/app";
 
@@ -226,6 +227,41 @@ export const streamMessages = (
     } catch {
       // Ignore a malformed message; the periodic refetch still has the event.
     }
+  });
+  return () => source.close();
+};
+export type AgUiHandlers = {
+  onEvent: (event: AGUIEvent) => void;
+  // The run ended and the source is already closed.
+  onEnd: () => void;
+  // The browser gave up reconnecting.
+  onError: () => void;
+};
+
+// Opens the session as AG-UI events (SSE). The server replays the stored events first and ends the
+// stream with RUN_FINISHED or RUN_ERROR; the source is closed on that event, because a browser
+// EventSource would otherwise reconnect and replay the session again. Returns a function that closes it.
+export const streamAgUi = (taskId: string, sessionId: string, handlers: AgUiHandlers) => {
+  const source = new EventSource(
+    `/tasks/${encodeURIComponent(taskId)}/sessions/${encodeURIComponent(sessionId)}/ag-ui`,
+  );
+  source.addEventListener("message", (message) => {
+    let event: AGUIEvent;
+    try {
+      event = JSON.parse(message.data) as AGUIEvent;
+    } catch {
+      return;
+    }
+    if (typeof event?.type !== "string") return;
+    handlers.onEvent(event);
+    if (event.type === EventType.RUN_FINISHED || event.type === EventType.RUN_ERROR) {
+      source.close();
+      handlers.onEnd();
+    }
+  });
+  // 2 is EventSource.CLOSED; while it is still connecting the browser retries by itself.
+  source.addEventListener("error", () => {
+    if (source.readyState === 2) handlers.onError();
   });
   return () => source.close();
 };

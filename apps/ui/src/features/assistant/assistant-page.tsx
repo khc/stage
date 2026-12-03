@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import { AssistantComposer } from "./assistant-composer";
 import {
   childTaskCountMap,
-  groupChatTurns,
   isQuickServiceAvailable,
   resolveEffectiveRunMode,
   rootChatTasks,
@@ -27,6 +26,9 @@ import {
 } from "./assistant-model";
 import { AssistantThread } from "./assistant-thread";
 import { useAssistantChat } from "./use-assistant-chat";
+
+// The browser reports no status for a stream it gave up on, so the cause is not known.
+const STREAM_ERROR = new Error("The session stream could not be opened.");
 
 function ThreadList({
   tasks,
@@ -165,20 +167,21 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
     ? chat.targets.agentsByJob[chat.activeTarget.jobName]
     : undefined;
 
-  const events = chat.sessionQuery.data?.events;
-  const turns = useMemo(() => groupChatTurns(events ?? []), [events]);
+  const { turns } = chat;
 
   const activeSessionSummary = chat.sessions.find((s) => s.id === chat.activeSessionId);
-  const runStatus = chat.sessionQuery.data?.run?.status ?? activeSessionSummary?.run?.status;
-  const run = chat.sessionQuery.data?.run ?? activeSessionSummary?.run;
+  // The streamed run once it has arrived; until then the session list's, which also has the mode.
+  const run: { status: string; error?: string } | undefined = chat.connected
+    ? chat.run
+    : activeSessionSummary?.run;
+  const runStatus = run?.status;
   const runFailure = run?.status === "failed" ? (run.error ?? "The run failed.") : undefined;
   const isRunning = runStatus === "running" || chat.sendMutation.isPending || chat.awaitingRun;
-  // An open chat is loading until its session list is in, then until its session is: the empty
-  // state is for a chat with no session, not for one whose session has not arrived yet.
+  // An open chat is loading until its session list is in, then until its stream has connected or
+  // failed: the empty state is for a chat with no session, not for one whose session has not arrived yet.
   const isLoadingSession =
     !!chatId &&
-    (chat.sessionsQuery.isPending ||
-      (!!chat.activeSessionId && chat.sessionQuery.isPending && !chat.sessionQuery.data));
+    (chat.sessionsQuery.isPending || (!!chat.activeSessionId && !chat.connected && !chat.error));
 
   const serviceAvailable = isQuickServiceAvailable(
     chat.targets.jobsQuery.data?.jobs ?? [],
@@ -236,7 +239,7 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
     chat.sendMutation.error ??
     chat.uploadMutation.error ??
     chat.removeDocumentMutation.error ??
-    (chatId ? (chat.taskQuery.error ?? chat.sessionQuery.error) : null);
+    (chatId ? (chat.taskQuery.error ?? (chat.error ? STREAM_ERROR : null)) : null);
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">

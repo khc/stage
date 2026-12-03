@@ -203,6 +203,7 @@ describe("sessions service agUi", () => {
       expect(JSON.parse((entries.at(-1) as { data: string }).data)).toEqual({
         type: "RUN_ERROR",
         message,
+        metadata: { startedAt: 5 },
       });
     }
   });
@@ -285,6 +286,92 @@ describe("sessions service agUi", () => {
     controller.abort();
     expect((await iterator.next()).done).toBe(true);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test("RUN_STARTED reports the recorded run: pending without one, else its status and start", async () => {
+    const started = async (session: unknown) => {
+      const { service } = setupAgUi(session);
+      const [first] = await take(await open(service), 1);
+      return JSON.parse((first as { data: string }).data);
+    };
+    const none = await started({ events: [] });
+    expect(none.metadata).toEqual({ status: "pending" });
+    // A first user message is a run about to start; model events with no run are history.
+    expect((await started({ events: [{ id: "u", author: "user" }] })).metadata).toEqual({
+      status: "pending",
+    });
+    expect((await started({ events: [text("e1", "hi")] })).metadata).toEqual({ status: "idle" });
+    expect(await started({ events: [], run: { status: "running", startedAt: 5 } })).toMatchObject({
+      timestamp: 5,
+      metadata: { status: "running", startedAt: 5 },
+    });
+    expect(await started({ events: [], run: ended })).toMatchObject({
+      metadata: { status: "succeeded", startedAt: 5 },
+    });
+  });
+
+  test("the terminal event carries the start of the run found at the end", async () => {
+    const none = { events: [] };
+    const { service } = setupAgUi(none, none, {
+      events: [],
+      run: { status: "succeeded", startedAt: 9 },
+    });
+    const entries: FeedEntry[] = [];
+    for await (const entry of await open(service)) entries.push(entry);
+    const last = JSON.parse((entries.at(-1) as { data: string }).data);
+    expect(last).toMatchObject({ type: "RUN_FINISHED", metadata: { startedAt: 9 } });
+    const failed = setupAgUi({ events: [], run: { status: "failed", startedAt: 4 } });
+    const out: FeedEntry[] = [];
+    for await (const entry of await open(failed.service)) out.push(entry);
+    expect(JSON.parse((out.at(-1) as { data: string }).data)).toMatchObject({
+      type: "RUN_ERROR",
+      metadata: { startedAt: 4 },
+    });
+  });
+
+  test("an idle tick emits the stored events that appeared since, with no live source", async () => {
+    const running = { events: [text("e1", "a")], run: { status: "running", startedAt: 5 } };
+    const reads = [
+      running,
+      running,
+      { ...running, events: [text("e1", "a"), text("e2", "b")] },
+      { events: [text("e1", "a"), text("e2", "b")], run: ended },
+    ];
+    let read = 0;
+    const service = createSessionsService({
+      sessionsStore: {
+        get: async () => reads[Math.min(read++, reads.length - 1)],
+      } as unknown as SessionsStore,
+    });
+    const entries: FeedEntry[] = [];
+    for await (const entry of await open(service as never)) entries.push(entry);
+    const ids = entries.map((e) => (e === "idle" ? e : e.id));
+    expect(ids).toEqual([
+      "run-started",
+      "e1:0",
+      "e1:1",
+      "e1:2",
+      "e2:0",
+      "e2:1",
+      "e2:2",
+      "idle",
+      "run-ended",
+    ]);
+  });
+
+  test("a malformed live entry is skipped and later ones still arrive", async () => {
+    const running = { events: [], run: { status: "running", startedAt: 5 } };
+    const { service, listeners } = setupAgUi(running, running, running);
+    const iterator = (await open(service))[Symbol.asyncIterator]();
+    await iterator.next(); // RUN_STARTED
+    listeners[0]!("bad", "not json");
+    listeners[0]!("e1", JSON.stringify(text("e1", "ok")));
+    const types: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const entry = (await iterator.next()).value as FeedEntry;
+      if (entry !== "idle") types.push((JSON.parse(entry.data) as { type: string }).type);
+    }
+    expect(types).toEqual(["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END"]);
   });
 
   test("works when called detached from the service object", async () => {

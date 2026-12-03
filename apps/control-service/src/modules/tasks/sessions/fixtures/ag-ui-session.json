@@ -1,0 +1,328 @@
+{
+  "adkEvents": [
+    {
+      "id": "u1",
+      "author": "user",
+      "timestamp": 1000,
+      "content": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Find the docs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a1",
+      "author": "agent",
+      "timestamp": 2000,
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "Need to search",
+            "thought": true
+          },
+          {
+            "functionCall": {
+              "id": "c1",
+              "name": "search",
+              "args": {
+                "q": "docs"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "u2",
+      "author": "user",
+      "timestamp": 3000,
+      "content": {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "c1",
+              "name": "search",
+              "response": {
+                "hits": 2
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2",
+      "author": "agent",
+      "timestamp": 4000,
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "Found two docs."
+          }
+        ]
+      }
+    },
+    {
+      "id": "a3",
+      "author": "agent",
+      "timestamp": 5000,
+      "errorMessage": "quota exceeded",
+      "content": {
+        "role": "model",
+        "parts": []
+      }
+    },
+    {
+      "id": "u3",
+      "author": "user",
+      "timestamp": 6000,
+      "content": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Thanks"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a4",
+      "author": "agent",
+      "timestamp": 7000,
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "You are welcome"
+          }
+        ]
+      }
+    }
+  ],
+  "agUiEvents": [
+    {
+      "type": "TEXT_MESSAGE_START",
+      "messageId": "u1-text-0",
+      "role": "user",
+      "name": "user",
+      "timestamp": 1000,
+      "metadata": {
+        "eventId": "u1",
+        "author": "user"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "messageId": "u1-text-0",
+      "delta": "Find the docs",
+      "timestamp": 1000,
+      "metadata": {
+        "eventId": "u1",
+        "author": "user"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_END",
+      "messageId": "u1-text-0",
+      "timestamp": 1000,
+      "metadata": {
+        "eventId": "u1",
+        "author": "user"
+      }
+    },
+    {
+      "type": "REASONING_START",
+      "messageId": "a1-thought-0",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "REASONING_MESSAGE_START",
+      "messageId": "a1-thought-0",
+      "role": "reasoning",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "REASONING_MESSAGE_CONTENT",
+      "messageId": "a1-thought-0",
+      "delta": "Need to search",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "REASONING_MESSAGE_END",
+      "messageId": "a1-thought-0",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "REASONING_END",
+      "messageId": "a1-thought-0",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TOOL_CALL_START",
+      "toolCallId": "c1",
+      "toolCallName": "search",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TOOL_CALL_ARGS",
+      "toolCallId": "c1",
+      "delta": "{\"q\":\"docs\"}",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TOOL_CALL_END",
+      "toolCallId": "c1",
+      "timestamp": 2000,
+      "metadata": {
+        "eventId": "a1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TOOL_CALL_RESULT",
+      "messageId": "u2-result-0",
+      "toolCallId": "c1",
+      "content": "{\"hits\":2}",
+      "timestamp": 3000,
+      "metadata": {
+        "eventId": "u2",
+        "author": "user",
+        "toolName": "search"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_START",
+      "messageId": "a2-text-0",
+      "role": "assistant",
+      "name": "agent",
+      "timestamp": 4000,
+      "metadata": {
+        "eventId": "a2",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "messageId": "a2-text-0",
+      "delta": "Found two docs.",
+      "timestamp": 4000,
+      "metadata": {
+        "eventId": "a2",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_END",
+      "messageId": "a2-text-0",
+      "timestamp": 4000,
+      "metadata": {
+        "eventId": "a2",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "CUSTOM",
+      "name": "error_message",
+      "value": "quota exceeded",
+      "timestamp": 5000,
+      "metadata": {
+        "eventId": "a3",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_START",
+      "messageId": "u3-text-0",
+      "role": "user",
+      "name": "user",
+      "timestamp": 6000,
+      "metadata": {
+        "eventId": "u3",
+        "author": "user"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "messageId": "u3-text-0",
+      "delta": "Thanks",
+      "timestamp": 6000,
+      "metadata": {
+        "eventId": "u3",
+        "author": "user"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_END",
+      "messageId": "u3-text-0",
+      "timestamp": 6000,
+      "metadata": {
+        "eventId": "u3",
+        "author": "user"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_START",
+      "messageId": "a4-text-0",
+      "role": "assistant",
+      "name": "agent",
+      "timestamp": 7000,
+      "metadata": {
+        "eventId": "a4",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_CONTENT",
+      "messageId": "a4-text-0",
+      "delta": "You are welcome",
+      "timestamp": 7000,
+      "metadata": {
+        "eventId": "a4",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TEXT_MESSAGE_END",
+      "messageId": "a4-text-0",
+      "timestamp": 7000,
+      "metadata": {
+        "eventId": "a4",
+        "author": "agent"
+      }
+    }
+  ]
+}
