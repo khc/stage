@@ -26,7 +26,7 @@ Dashboard (apps/ui) ─► Control service (apps/control-service) ─► Cloud R
 1. `POST /tasks` saves the task contract (name, prompt, job, optional agent and model) to Firestore. Nothing runs yet.
 2. `POST /tasks/:taskId/run` checks the task and starts the job's Cloud Run execution. The only per-run input is `TASK_ID`, plus `SESSION_ID` when it resumes a session. A resume message is queued on the session in Firestore, not passed in the environment. The call answers `202` as soon as the execution is submitted.
 3. The job reads `tasks/{taskId}`, takes a lease on the session, and runs the agent. Each ADK event is written to Firestore and published to the agent-events topic.
-4. The control service replays the stored events and then streams new ones to the client as server-sent events (`GET /tasks/:taskId/sessions/:sessionId/messages`).
+4. The control service replays the stored events and then streams new ones to the client as server-sent events (`GET /tasks/:taskId/sessions/:sessionId/messages`), or as AG-UI events (`.../ag-ui`).
 5. The job records the run as `succeeded` or `failed` on the session and exits.
 
 Design choices behind this flow:

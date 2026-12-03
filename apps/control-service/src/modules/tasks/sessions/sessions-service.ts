@@ -1,6 +1,10 @@
+import { EventType, type AGUIEvent } from "@ag-ui/core";
+import type { Event } from "@google/adk";
+
 import { DependencyError, guard } from "../../../errors";
 import type { SessionEventStream } from "../../../platform/session-event-stream";
 import { createEventFeed, type FeedEntry } from "../../../utils/event-feed";
+import { createAgUiMapper } from "./sessions-ag-ui";
 import { sessionStats, type SessionStats } from "./sessions-stats";
 import type { SessionSummary, SessionsStore } from "./sessions-store";
 
@@ -35,22 +39,25 @@ export type SessionsService = {
     sessionId: string,
     options: { signal: AbortSignal; idleMs: number },
   ) => Promise<MessageStream>;
+  // The same session as AG-UI events: RUN_STARTED, the mapped events, then RUN_FINISHED or RUN_ERROR
+  // once the recorded run has ended. A session with no run stays open until the signal aborts.
+  agUi: (
+    taskId: string,
+    sessionId: string,
+    options: { signal: AbortSignal; idleMs: number },
+  ) => Promise<MessageStream>;
 };
+
+const toEntry = (id: string, event: AGUIEvent): FeedEntry => ({ id, data: JSON.stringify(event) });
 
 export const createSessionsService = ({
   sessionsStore,
   sessionEventStream,
-}: SessionsServiceDeps): SessionsService => ({
-  list: (taskId) => guard("session_error", () => sessionsStore.list(taskId)),
-  get: (taskId, sessionId) => guard("session_error", () => sessionsStore.get(taskId, sessionId)),
-  stats: (taskId, sessionId) =>
-    guard("session_error", async () => {
-      const session = await sessionsStore.get(taskId, sessionId);
-      return session && sessionStats(session);
-    }),
-  delete: (taskId, sessionId) =>
-    guard("session_error", () => sessionsStore.delete(taskId, sessionId)),
-  async messages(taskId, sessionId, { signal, idleMs }) {
+}: SessionsServiceDeps): SessionsService => {
+  const readSession = (taskId: string, sessionId: string) =>
+    guard("session_error", () => sessionsStore.get(taskId, sessionId));
+
+  const messages: SessionsService["messages"] = async (taskId, sessionId, { signal, idleMs }) => {
     const feed = createEventFeed({
       signal,
       idleMs,
@@ -73,5 +80,78 @@ export const createSessionsService = ({
       unsubscribe();
       throw new DependencyError("events_error", err);
     }
-  },
-});
+  };
+
+  const agUi: SessionsService["agUi"] = async (taskId, sessionId, options) => {
+    const session = await readSession(taskId, sessionId);
+    if (!session) return { status: "session_not_found" };
+    const mapper = createAgUiMapper();
+    // The run id is fixed here; the terminal event reuses it, whatever run is recorded by then.
+    const runId = session.run ? `${sessionId}:${session.run.startedAt}` : sessionId;
+    const started = toEntry("run-started", {
+      type: EventType.RUN_STARTED,
+      threadId: sessionId,
+      runId,
+    });
+    const finished = (run: { status: string; error?: string }) =>
+      toEntry(
+        "run-ended",
+        run.status === "failed"
+          ? { type: EventType.RUN_ERROR, message: run.error ?? "The run failed" }
+          : { type: EventType.RUN_FINISHED, threadId: sessionId, runId },
+      );
+    const mapped = (events: Event[]): FeedEntry[] =>
+      events.flatMap((event) =>
+        mapper.map(event).map((agUiEvent, n) => toEntry(`${event.id}:${n}`, agUiEvent)),
+      );
+
+    if (session.run && session.run.status !== "running") {
+      const { run } = session;
+      return {
+        status: "ok",
+        entries: (async function* () {
+          yield started;
+          yield* mapped(session.events);
+          yield finished(run);
+        })(),
+      };
+    }
+
+    const live = await messages(taskId, sessionId, options);
+    if (live.status !== "ok") return live;
+    return {
+      status: "ok",
+      entries: (async function* () {
+        yield started;
+        for await (const entry of live.entries) {
+          if (entry !== "idle") {
+            yield* mapped([JSON.parse(entry.data) as Event]);
+            continue;
+          }
+          // The event feed has no end-of-run marker: the recorded run says when the stream is done.
+          const current = await readSession(taskId, sessionId);
+          if (current?.run && current.run.status !== "running") {
+            yield* mapped(current.events);
+            yield finished(current.run);
+            return;
+          }
+          yield entry;
+        }
+      })(),
+    };
+  };
+
+  return {
+    list: (taskId) => guard("session_error", () => sessionsStore.list(taskId)),
+    get: readSession,
+    stats: (taskId, sessionId) =>
+      guard("session_error", async () => {
+        const session = await sessionsStore.get(taskId, sessionId);
+        return session && sessionStats(session);
+      }),
+    delete: (taskId, sessionId) =>
+      guard("session_error", () => sessionsStore.delete(taskId, sessionId)),
+    messages,
+    agUi,
+  };
+};

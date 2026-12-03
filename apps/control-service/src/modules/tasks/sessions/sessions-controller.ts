@@ -5,7 +5,7 @@ import { KEEPALIVE_MS, toSse } from "../../../utils/sse";
 import { tasksGuard } from "../tasks-guard";
 import type { TasksService } from "../tasks-service";
 import { SessionsModel } from "./sessions-model";
-import type { SessionsService } from "./sessions-service";
+import type { MessageStream, SessionsService } from "./sessions-service";
 
 const tag = "Sessions";
 
@@ -13,6 +13,26 @@ export type SessionsControllerDeps = {
   tasksService: Pick<TasksService, "get">;
   sessionsService: SessionsService;
 };
+
+type OpenFeed = (options: { signal: AbortSignal; idleMs: number }) => Promise<MessageStream>;
+
+// Serves a session feed as Server-Sent Events until the client disconnects; returns the status
+// when there is no such session, before anything is sent.
+async function* streamFeed(request: Request, open: OpenFeed) {
+  const controller = new AbortController();
+  // A disconnect aborts the feed at once, which also unsubscribes from Pub/Sub.
+  request.signal.addEventListener("abort", () => controller.abort(), { once: true });
+  const result = await open({ signal: controller.signal, idleMs: KEEPALIVE_MS });
+  if (result.status !== "ok") return result.status;
+  try {
+    // Elysia sends the response headers with the first chunk, so say something at once: a stream with
+    // nothing to replay would otherwise hold the response (and a browser's `onopen`) until the first idle tick.
+    yield toSse("idle");
+    for await (const entry of result.entries) yield toSse(entry);
+  } finally {
+    controller.abort();
+  }
+}
 
 // Mounted under /tasks: the sessions of a task. tasksGuard has already checked the task exists.
 export const sessionsController = ({ tasksService, sessionsService }: SessionsControllerDeps) =>
@@ -66,22 +86,10 @@ export const sessionsController = ({ tasksService, sessionsService }: SessionsCo
     .get(
       "/:sessionId/messages",
       async function* ({ task, params, request, status }) {
-        const controller = new AbortController();
-        // A disconnect aborts the feed at once, which also unsubscribes from Pub/Sub.
-        request.signal.addEventListener("abort", () => controller.abort(), { once: true });
-        const result = await sessionsService.messages(task.taskId, params.sessionId, {
-          signal: controller.signal,
-          idleMs: KEEPALIVE_MS,
-        });
-        if (result.status !== "ok") return status(404, { error: result.status });
-        try {
-          // Elysia sends the response headers with the first chunk, so say something at once: a stream with
-          // nothing to replay would otherwise hold the response (and a browser's `onopen`) until the first idle tick.
-          yield toSse("idle");
-          for await (const entry of result.entries) yield toSse(entry);
-        } finally {
-          controller.abort();
-        }
+        const failed = yield* streamFeed(request, (options) =>
+          sessionsService.messages(task.taskId, params.sessionId, options),
+        );
+        if (failed) return status(404, { error: failed });
       },
       {
         params: SessionsModel.params,
@@ -89,6 +97,29 @@ export const sessionsController = ({ tasksService, sessionsService }: SessionsCo
           200: {
             description:
               "Server-Sent Events: the stored events first, then live ones, each with its id; a `keepalive` event every 5 seconds when idle.",
+            schema: t.String(),
+            contentType: "text/event-stream",
+          },
+          400: errors.invalid,
+          404: "No such task or session (`task_not_found`, `session_not_found`).",
+          502: errors.dependency,
+        }),
+      },
+    )
+    .get(
+      "/:sessionId/ag-ui",
+      async function* ({ task, params, request, status }) {
+        const failed = yield* streamFeed(request, (options) =>
+          sessionsService.agUi(task.taskId, params.sessionId, options),
+        );
+        if (failed) return status(404, { error: failed });
+      },
+      {
+        params: SessionsModel.params,
+        ...doc(tag, "Stream a session as AG-UI events", {
+          200: {
+            description:
+              "Server-Sent Events, each `data:` one AG-UI event as JSON: `RUN_STARTED`, the session's text, tool calls and tool results, then `RUN_FINISHED` or `RUN_ERROR` once the run has ended, after which the stream closes. A `keepalive` event every 5 seconds when idle.",
             schema: t.String(),
             contentType: "text/event-stream",
           },

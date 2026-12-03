@@ -8,16 +8,16 @@ The control service is an HTTP API on `http://localhost:3000`. While it runs, th
 
 ## Routes
 
-| Group                               | Routes                                                                                                                                  |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| [Tasks](#tasks)                     | `POST /tasks`, `GET /tasks`, `GET /tasks/:taskId`, `DELETE /tasks/:taskId`, `POST /tasks/:taskId/run`                                   |
-| [Sessions](#sessions)               | `GET /tasks/:taskId/sessions`, `GET .../:sessionId`, `GET .../:sessionId/stats`, `GET .../:sessionId/messages`, `DELETE .../:sessionId` |
-| [Documents](#documents)             | `GET`, `POST /tasks/:taskId/documents`, `GET`, `DELETE .../:documentId`                                                                 |
-| [Jobs and agents](#jobs-and-agents) | `GET /jobs`, `GET /jobs/:jobName/agents`, `GET /jobs/:jobName/agents/:agentName/card`, `POST /jobs/:jobName/register`                   |
-| [Providers](#providers)             | `GET`, `POST /providers`, `GET`, `PATCH`, `DELETE /providers/:providerId`, `POST /providers/models`                                     |
-| [Events](#events)                   | `GET /events`, `GET /tasks/:taskId/sessions/:sessionId/messages`                                                                        |
-| [A2A](agents.md#a2a-gateway)        | `GET /a2a/:job/:agent/.well-known/agent-card.json`, `POST /a2a/:job/:agent`                                                             |
-| Health                              | `GET /health`                                                                                                                           |
+| Group                               | Routes                                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Tasks](#tasks)                     | `POST /tasks`, `GET /tasks`, `GET /tasks/:taskId`, `DELETE /tasks/:taskId`, `POST /tasks/:taskId/run`                                                               |
+| [Sessions](#sessions)               | `GET /tasks/:taskId/sessions`, `GET .../:sessionId`, `GET .../:sessionId/stats`, `GET .../:sessionId/messages`, `GET .../:sessionId/ag-ui`, `DELETE .../:sessionId` |
+| [Documents](#documents)             | `GET`, `POST /tasks/:taskId/documents`, `GET`, `DELETE .../:documentId`                                                                                             |
+| [Jobs and agents](#jobs-and-agents) | `GET /jobs`, `GET /jobs/:jobName/agents`, `GET /jobs/:jobName/agents/:agentName/card`, `POST /jobs/:jobName/register`                                               |
+| [Providers](#providers)             | `GET`, `POST /providers`, `GET`, `PATCH`, `DELETE /providers/:providerId`, `POST /providers/models`                                                                 |
+| [Events](#events)                   | `GET /events`, `GET /tasks/:taskId/sessions/:sessionId/messages`, `GET /tasks/:taskId/sessions/:sessionId/ag-ui`                                                    |
+| [A2A](agents.md#a2a-gateway)        | `GET /a2a/:job/:agent/.well-known/agent-card.json`, `POST /a2a/:job/:agent`                                                                                         |
+| Health                              | `GET /health`                                                                                                                                                       |
 
 ## Tasks
 
@@ -169,7 +169,7 @@ See [Configuration](configuration.md#models-and-providers) for how a model is ch
 
 ## Events
 
-Two Server-Sent Events streams show what is happening.
+Three Server-Sent Events streams show what is happening.
 
 ### Session events
 
@@ -182,6 +182,20 @@ Two Server-Sent Events streams show what is happening.
 - The service creates one ephemeral Pub/Sub subscription per process on the first stream and shares it between clients. It expires after 24 hours without a consumer. Events published before the first stream are served from Firestore, so none is missed.
 
 Through the dashboard's dev server the same stream is at `http://localhost:5173/tasks/:taskId/sessions/:sessionId/messages`.
+
+### Session as AG-UI events
+
+`GET /tasks/:taskId/sessions/:sessionId/ag-ui` streams the same session as [AG-UI](https://docs.ag-ui.com) events, for a consumer that does not want to read ADK events. Each message's `data` is one AG-UI event as JSON. It is read-only: it is not the AG-UI `POST` + `RunAgentInput` endpoint, so a stock `HttpAgent` cannot call it unchanged.
+
+```bash
+curl -N "localhost:3000/tasks/$TASK_ID/sessions/<sessionId>/ag-ui"
+```
+
+- **One run per stream:** `RUN_STARTED` (`threadId` is the session id, `runId` is `<sessionId>:<run start time>`), then the session's events, then `RUN_FINISHED` or `RUN_ERROR` (with the run's error) once the recorded run has ended, after which the stream closes. A session with no run yet stays open until the client disconnects. The end of a run is noticed on the next idle tick, so it can arrive up to 5 seconds after the last event.
+- **Mapping:** model text becomes `TEXT_MESSAGE_START`, `TEXT_MESSAGE_CONTENT` and `TEXT_MESSAGE_END` (one message per text part, with the whole text); a function call becomes `TOOL_CALL_START`, `TOOL_CALL_ARGS` and `TOOL_CALL_END`; a function response becomes `TOOL_CALL_RESULT`, linked to its call by id or, failing that, by tool name.
+- **Not included:** user messages, thoughts and state events.
+- **A resumed session:** a stream opened before the resumed run has started describes the previous run and ends at once. Reconnect to follow the new one.
+- A `keepalive` event is sent every 5 seconds when idle, and a missing task or session answers `404` before the stream starts, as for `/messages`.
 
 ### Platform events
 

@@ -61,6 +61,16 @@ const sessionsService = (overrides: Partial<SessionsService> = {}): SessionsServ
           })(),
         }
       : { status: "session_not_found" },
+  agUi: async (taskId, id) =>
+    taskId === task.taskId && id === "s1"
+      ? {
+          status: "ok",
+          entries: (async function* () {
+            yield { id: "run-started", data: '{"type":"RUN_STARTED"}' };
+            yield { id: "run-ended", data: '{"type":"RUN_FINISHED"}' };
+          })(),
+        }
+      : { status: "session_not_found" },
   ...overrides,
 });
 const doc = {
@@ -737,6 +747,25 @@ describe("session stats and messages", () => {
     });
     expect(
       await call(appWith(), "/tasks/00000000-0000-4000-8000-000000000000/sessions/s1/messages"),
+    ).toEqual({ status: 404, body: { error: "task_not_found" } });
+  });
+
+  test("GET ag-ui streams AG-UI events as Server-Sent Events and ends after the terminal event", async () => {
+    const res = await appWith().handle(new Request(`http://localhost${base}/s1/ag-ui`));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    expect(await res.text()).toBe(
+      'event: keepalive\ndata: \n\nid: run-started\ndata: {"type":"RUN_STARTED"}\n\nid: run-ended\ndata: {"type":"RUN_FINISHED"}\n\n',
+    );
+  });
+
+  test("GET ag-ui answers 404 session_not_found, and 404 task_not_found for an unknown task", async () => {
+    expect(await call(appWith(), `${base}/nope/ag-ui`)).toEqual({
+      status: 404,
+      body: { error: "session_not_found" },
+    });
+    expect(
+      await call(appWith(), "/tasks/00000000-0000-4000-8000-000000000000/sessions/s1/ag-ui"),
     ).toEqual({ status: 404, body: { error: "task_not_found" } });
   });
 

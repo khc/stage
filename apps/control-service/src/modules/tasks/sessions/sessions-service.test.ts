@@ -130,3 +130,167 @@ describe("sessions service stats", () => {
     expect(await service.stats("t", "nope")).toBeUndefined();
   });
 });
+
+describe("sessions service agUi", () => {
+  const text = (id: string, body: string) => ({
+    id,
+    author: "agent",
+    content: { role: "model", parts: [{ text: body }] },
+  });
+  const ended = { status: "succeeded", startedAt: 5 };
+  // The mock answers the reads in order: agUi's own first, then messages' history, then each idle re-read.
+  const setupAgUi = (...sessions: unknown[]) => {
+    const unsubscribe = mock(() => {});
+    const listeners: StreamListener[] = [];
+    const subscribe = mock(async (_t: string, _s: string, listener: StreamListener) => {
+      listeners.push(listener);
+      return unsubscribe;
+    });
+    let read = 0;
+    const get = mock(
+      async (_t: string, _s: string) => sessions[Math.min(read++, sessions.length - 1)],
+    );
+    const service = createSessionsService({
+      sessionsStore: { get } as unknown as SessionsStore,
+      sessionEventStream: subscribe as unknown as SessionEventStream,
+    });
+    return { service, get, subscribe, unsubscribe, listeners };
+  };
+  const open = async (
+    service: ReturnType<typeof setupAgUi>["service"],
+    controller = new AbortController(),
+  ) => {
+    const result = await service.agUi("t", "s1", { signal: controller.signal, idleMs: 10 });
+    if (result.status !== "ok") throw new Error("expected a stream");
+    return result.entries;
+  };
+  const types = (entries: FeedEntry[]) =>
+    entries.map((e) => (e === "idle" ? e : (JSON.parse(e.data) as { type: string }).type));
+
+  test("a finished run replays the stored events, then finishes, without subscribing", async () => {
+    const { service, subscribe } = setupAgUi({ events: [text("e1", "hi")], run: ended });
+    const entries: FeedEntry[] = [];
+    for await (const entry of await open(service)) entries.push(entry);
+    expect(types(entries)).toEqual([
+      "RUN_STARTED",
+      "TEXT_MESSAGE_START",
+      "TEXT_MESSAGE_CONTENT",
+      "TEXT_MESSAGE_END",
+      "RUN_FINISHED",
+    ]);
+    expect(entries.map((e) => (e as { id: string }).id)).toEqual([
+      "run-started",
+      "e1:0",
+      "e1:1",
+      "e1:2",
+      "run-ended",
+    ]);
+    expect(JSON.parse((entries[0] as { data: string }).data)).toMatchObject({
+      threadId: "s1",
+      runId: "s1:5",
+    });
+    expect(subscribe).not.toHaveBeenCalled();
+  });
+
+  test("a failed run ends with its error, or a fixed message", async () => {
+    for (const [error, message] of [
+      ["boom", "boom"],
+      [undefined, "The run failed"],
+    ] as const) {
+      const { service } = setupAgUi({ events: [], run: { status: "failed", startedAt: 5, error } });
+      const entries: FeedEntry[] = [];
+      for await (const entry of await open(service)) entries.push(entry);
+      expect(JSON.parse((entries.at(-1) as { data: string }).data)).toEqual({
+        type: "RUN_ERROR",
+        message,
+      });
+    }
+  });
+
+  test("a missing session is reported", async () => {
+    const { service } = setupAgUi(undefined);
+    expect(
+      await service.agUi("t", "s1", { signal: new AbortController().signal, idleMs: 10 }),
+    ).toEqual({
+      status: "session_not_found",
+    });
+  });
+
+  test("a running session streams live events, then finishes on the idle after its run ends", async () => {
+    const running = { events: [text("e1", "a")], run: { status: "running", startedAt: 5 } };
+    const { service, listeners, unsubscribe } = setupAgUi(running, running, running, {
+      events: [text("e1", "a"), text("e2", "b")],
+      run: ended,
+    });
+    const iterator = (await open(service))[Symbol.asyncIterator]();
+    const entries: FeedEntry[] = [];
+    for (let i = 0; i < 5; i++) entries.push((await iterator.next()).value as FeedEntry);
+    expect(types(entries)).toEqual([
+      "RUN_STARTED",
+      "TEXT_MESSAGE_START",
+      "TEXT_MESSAGE_CONTENT",
+      "TEXT_MESSAGE_END",
+      "idle",
+    ]);
+    listeners[0]!("e2", JSON.stringify(text("e2", "b")));
+    const rest: FeedEntry[] = [];
+    for (let next = await iterator.next(); !next.done; next = await iterator.next())
+      rest.push(next.value);
+    expect(types(rest).filter((t) => t !== "idle")).toEqual([
+      "TEXT_MESSAGE_START",
+      "TEXT_MESSAGE_CONTENT",
+      "TEXT_MESSAGE_END",
+      "RUN_FINISHED",
+    ]);
+    expect(JSON.parse((rest.at(-1) as { data: string }).data)).toMatchObject({ runId: "s1:5" });
+    // The end of the stream is the caller's to release, as with messages.
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  test("stored events missing from the live feed are drained before the terminal event", async () => {
+    const running = { events: [text("e1", "a")], run: { status: "running", startedAt: 5 } };
+    const { service } = setupAgUi(running, running, {
+      events: [text("e1", "a"), text("e2", "late")],
+      run: ended,
+    });
+    const entries: FeedEntry[] = [];
+    for await (const entry of await open(service)) entries.push(entry);
+    const ids = entries.filter((e) => e !== "idle").map((e) => (e as { id: string }).id);
+    expect(ids.slice(-4)).toEqual(["e2:0", "e2:1", "e2:2", "run-ended"]);
+  });
+
+  test("with no run yet, the run id is fixed at the start and reused when the run ends", async () => {
+    const none = { events: [] };
+    const { service } = setupAgUi(none, none, {
+      events: [],
+      run: { status: "succeeded", startedAt: 9 },
+    });
+    const entries: FeedEntry[] = [];
+    for await (const entry of await open(service)) entries.push(entry);
+    const data = entries
+      .filter((e) => e !== "idle")
+      .map((e) => JSON.parse((e as { data: string }).data));
+    expect(data[0]).toMatchObject({ type: "RUN_STARTED", runId: "s1" });
+    expect(data.at(-1)).toMatchObject({ type: "RUN_FINISHED", runId: "s1" });
+  });
+
+  test("with no run that ever appears, the stream stays open until the signal aborts", async () => {
+    const none = { events: [] };
+    const { service, unsubscribe } = setupAgUi(none);
+    const controller = new AbortController();
+    const iterator = (await open(service, controller))[Symbol.asyncIterator]();
+    const seen: FeedEntry[] = [];
+    for (let i = 0; i < 4; i++) seen.push((await iterator.next()).value as FeedEntry);
+    expect(types(seen)).toEqual(["RUN_STARTED", "idle", "idle", "idle"]);
+    controller.abort();
+    expect((await iterator.next()).done).toBe(true);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test("works when called detached from the service object", async () => {
+    const { service } = setupAgUi({ events: [], run: ended });
+    const { agUi } = service;
+    const result = await agUi("t", "s1", { signal: new AbortController().signal, idleMs: 10 });
+    expect(result.status).toBe("ok");
+  });
+});
