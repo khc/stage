@@ -12,6 +12,7 @@ import {
 } from "@google/adk";
 import { createTaskAgent } from "@stage/agents/runtime";
 import { describeAgents } from "@stage/agents/spec";
+import { RENDER_UI_TOOL } from "@stage/tools/render-ui";
 
 import { agentSet, createOrchestratorAgent, orchestratorAgent } from "./agents";
 import { RemoteAgentsToolset } from "./remote-agents";
@@ -24,6 +25,13 @@ test("the orchestrator is the default agent and takes and returns plain text", (
     inputSchema: { type: "string" },
     outputSchema: { type: "string" },
   });
+});
+
+test("the orchestrator can show a surface and is told how", () => {
+  expect(orchestratorAgent.tools.map((tool) => (tool as { name?: string }).name)).toContain(
+    RENDER_UI_TOOL,
+  );
+  expect(String(orchestratorAgent.instruction)).toContain(RENDER_UI_TOOL);
 });
 
 test("the instruction picks agents by description, treats replies as data and has no hardcoded agent names", () => {
@@ -150,11 +158,15 @@ test("calls the agent its model chose over A2A and answers from its reply", asyn
           (declaration) => declaration.name,
         ),
       );
-      expect(names).toEqual(["generic-agents__assistant"]);
+      expect(names).toEqual(["generic-agents__assistant", RENDER_UI_TOOL]);
       // The first step must hand the request to an agent: the model may not answer or decline itself.
       expect<string | undefined>(request.config?.toolConfig?.functionCallingConfig?.mode).toBe(
         "ANY",
       );
+      // It may show a surface only after an agent has answered, so the first call is a delegation.
+      expect(request.config?.toolConfig?.functionCallingConfig?.allowedFunctionNames).toEqual([
+        "generic-agents__assistant",
+      ]);
       return {
         content: {
           role: "model",
