@@ -137,8 +137,12 @@
   }
 }
 
-/* A2UI surfaces from an agent: the library's own variables point at the app's palette tokens. */
+/* A2UI surfaces from an agent, drawn like the app's own shadcn parts: the library's variables point at the
+   palette tokens, so every palette and both modes apply, and a few rules give its Button, TextField and Card
+   the look of Button, Input and Card. The rules repeat the library's class chain to win its specificity.
+   Reference > Components shows all of it. */
 .a2ui-themed {
+  color-scheme: light;
   --a2ui-color-primary: var(--primary);
   --a2ui-color-on-primary: var(--primary-foreground);
   --a2ui-color-background: var(--card);
@@ -146,11 +150,91 @@
   --a2ui-color-surface: var(--card);
   --a2ui-color-on-surface: var(--card-foreground);
   --a2ui-color-secondary: var(--secondary);
-  --a2ui-color-on-secondary: var(--secondary-foreground);
+  --a2ui-color-on-secondary: var(--foreground);
+  --a2ui-color-secondary-hover: var(--muted);
   --a2ui-color-border: var(--border);
-  --a2ui-color-input: var(--background);
+  --a2ui-color-input: transparent;
   --a2ui-color-on-input: var(--foreground);
-  --a2ui-border-radius: var(--radius);
+  --a2ui-border-radius: var(--radius-lg);
   --a2ui-font-family-title: var(--font-sans);
+  --a2ui-font-size-m: 0.875rem;
+  --a2ui-font-size-s: 0.875rem;
+  --a2ui-font-size-xs: 0.75rem;
+  --a2ui-text-caption-color: var(--muted-foreground);
+  --a2ui-column-gap: 0.75rem;
+  --a2ui-row-gap: 0.5rem;
+  --a2ui-card-padding: 1rem;
+  --a2ui-card-margin: 0;
+  --a2ui-card-border: none;
+  --a2ui-card-border-radius: var(--radius-xl);
+  --a2ui-card-box-shadow: 0 0 0 1px var(--border);
+  --a2ui-divider-spacing: 0.25rem;
+  --a2ui-button-margin: 0;
+  --a2ui-button-padding: 0 0.75rem;
+  --a2ui-button-border-radius: var(--radius-lg);
+  --a2ui-button-border: 1px solid var(--border);
+  --a2ui-button-background: var(--background);
+  --a2ui-button-font-weight: 500;
+  --a2ui-textfield-border: 1px solid var(--input);
+  --a2ui-textfield-border-radius: var(--radius-lg);
+  --a2ui-textfield-padding: 0.25rem 0.625rem;
+  --a2ui-textfield-label-font-weight: 500;
+  --a2ui-textfield-color-border-focus: var(--ring);
   font-family: var(--font-sans);
+}
+
+.dark .a2ui-themed {
+  color-scheme: dark;
+  --a2ui-color-input: color-mix(in oklab, var(--input) 30%, transparent);
+  --a2ui-color-secondary-hover: color-mix(in oklab, var(--input) 50%, transparent);
+  --a2ui-button-border: 1px solid var(--input);
+  --a2ui-button-background: color-mix(in oklab, var(--input) 30%, transparent);
+}
+
+/* A row centres its children unless the surface sets `align`: mixed sizes (a caption beside a value,
+   a button beside text) then share a middle line. */
+.a2ui-themed a2ui-basic-row {
+  align-items: center;
+}
+
+.a2ui-themed a2ui-basic-button .a2ui-button {
+  min-height: 2rem;
+  border: var(--a2ui-button-border);
+  transition: background-color 0.15s;
+}
+
+/* The primary action is the Stage gradient of the app's default Button. */
+.a2ui-themed a2ui-basic-button .a2ui-button.a2ui-button-primary {
+  border-color: transparent;
+  background-image: linear-gradient(120deg, var(--primary), var(--primary-via), var(--primary-end));
+}
+
+.a2ui-themed a2ui-basic-button .a2ui-button.a2ui-button-primary:hover {
+  filter: brightness(1.1);
+}
+
+.a2ui-themed a2ui-basic-button .a2ui-button.a2ui-button-borderless {
+  padding: var(--a2ui-button-padding);
+  border-color: transparent;
+}
+
+.a2ui-themed a2ui-basic-textfield .a2ui-textfield {
+  min-height: 2rem;
+  font-size: var(--a2ui-font-size-m);
+}
+
+.a2ui-themed a2ui-basic-textfield .a2ui-textfield::placeholder {
+  color: var(--muted-foreground);
+}
+
+.a2ui-themed a2ui-basic-textfield .a2ui-textfield:focus {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+/* Touch: the same larger hit area as the app's own controls. */
+@media (max-width: 767px) {
+  .a2ui-themed a2ui-basic-button .a2ui-button,
+  .a2ui-themed a2ui-basic-textfield .a2ui-textfield {
+    min-height: 2.75rem;
+  }
 }

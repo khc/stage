@@ -20,7 +20,8 @@ function ExampleSurface({ example }: { example: Example }) {
       <figcaption>
         <Overline>{example.title}</Overline>
       </figcaption>
-      <div className="rounded-xl border bg-muted/40 p-4">
+      {/* The chat's surface wrapper keeps a top margin; here the box centres the surface itself. */}
+      <div className="grid min-h-20 flex-1 content-center rounded-xl border bg-muted/40 p-4 [&_.a2ui-themed]:mt-0">
         <LazyA2uiSurfaces messages={messages} own={messages} onAction={showAction} />
       </div>
       <Collapsible>
@@ -41,7 +42,7 @@ function ExampleSurface({ example }: { example: Example }) {
 
 function Examples({ examples }: { examples: Example[] }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
       {examples.map((example) => (
         <ExampleSurface key={example.title} example={example} />
       ))}
