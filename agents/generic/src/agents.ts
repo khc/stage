@@ -1,7 +1,11 @@
 import { FunctionTool, LlmAgent } from "@google/adk";
 import { createModel } from "@stage/agents/model";
 import type { AgentSet } from "@stage/agents/spec";
-import { RENDER_UI_INSTRUCTION, createRenderUiTool } from "@stage/tools/render-ui";
+import {
+  RENDER_UI_INSTRUCTION,
+  createRenderUiTool,
+  limitRenderUiRetries,
+} from "@stage/tools/render-ui";
 import { z } from "zod";
 
 import {
@@ -30,6 +34,7 @@ export const assistantAgent = new LlmAgent({
     RENDER_UI_INSTRUCTION,
   ].join("\n"),
   tools: [getCurrentTime, renderUi],
+  beforeModelCallback: limitRenderUiRetries,
 });
 
 export const agentSet: AgentSet = {

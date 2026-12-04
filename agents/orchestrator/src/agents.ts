@@ -9,7 +9,12 @@ import {
 import { createAgentRegistry } from "@stage/agents/agent-registry";
 import { createModel } from "@stage/agents/model";
 import type { AgentSet } from "@stage/agents/spec";
-import { RENDER_UI_INSTRUCTION, RENDER_UI_TOOL, createRenderUiTool } from "@stage/tools/render-ui";
+import {
+  RENDER_UI_INSTRUCTION,
+  RENDER_UI_TOOL,
+  createRenderUiTool,
+  limitRenderUiRetries,
+} from "@stage/tools/render-ui";
 import { z } from "zod";
 
 import { RemoteAgentsToolset } from "./remote-agents";
@@ -68,7 +73,7 @@ export const createOrchestratorAgent = ({
       "Chooses among the other registered agents by the request, calls them over A2A and answers from their replies.",
     instruction,
     tools: [toolset, renderUi],
-    beforeModelCallback: mustDelegateFirst,
+    beforeModelCallback: [mustDelegateFirst, limitRenderUiRetries],
   });
 
 // The registry and its Firestore client are built when a run first asks for the tools, so importing

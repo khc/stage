@@ -6,7 +6,9 @@ import {
   RENDER_UI_EXAMPLE,
   RENDER_UI_INSTRUCTION,
   RENDER_UI_TOOL,
+  MAX_RENDER_UI_FAILURES,
   createRenderUiTool,
+  limitRenderUiRetries,
 } from "./render-ui";
 
 const run = (messages: unknown) =>
@@ -663,4 +665,70 @@ test("the instruction has a Table stand alone, and a Card only around a larger c
   expect(RENDER_UI_INSTRUCTION).toMatch(
     /Table[^.]*alone[^.]*Card only when[^.]*larger composition/i,
   );
+});
+
+// A model that cannot write valid messages called render_ui 37 times until the run's time budget
+// ended it, with no answer. After MAX_RENDER_UI_FAILURES failures in one invocation the tool is
+// no longer offered, so the model answers in text.
+const toolResponse = (
+  response: Record<string, unknown>,
+  invocationId = "i1",
+  name = RENDER_UI_TOOL,
+) => ({
+  invocationId,
+  content: { role: "user", parts: [{ functionResponse: { name, response } }] },
+});
+const failed = (invocationId = "i1") => toolResponse({ error: "invalid_a2ui" }, invocationId);
+
+const offered = (events: unknown[]) => {
+  const request = {
+    contents: [],
+    config: {
+      tools: [{ functionDeclarations: [{ name: RENDER_UI_TOOL }, { name: "other_tool" }] }],
+      systemInstruction: "Be brief.",
+    },
+  };
+  const result = limitRenderUiRetries({
+    context: { invocationId: "i1", invocationContext: { session: { events } } } as never,
+    request: request as never,
+  });
+  expect(result).toBeUndefined();
+  const names = request.config.tools.flatMap((tool) =>
+    tool.functionDeclarations.map((declaration) => declaration.name),
+  );
+  return { names, systemInstruction: request.config.systemInstruction };
+};
+
+test("render_ui stays offered below the failure limit", () => {
+  const events = Array.from({ length: MAX_RENDER_UI_FAILURES - 1 }, () => failed());
+  const { names, systemInstruction } = offered(events);
+  expect(names).toEqual([RENDER_UI_TOOL, "other_tool"]);
+  expect(systemInstruction).toBe("Be brief.");
+});
+
+test("render_ui is withdrawn after the failure limit, and the model is told to answer in text", () => {
+  const events = Array.from({ length: MAX_RENDER_UI_FAILURES }, () => failed());
+  const { names, systemInstruction } = offered(events);
+  expect(names).toEqual(["other_tool"]);
+  expect(systemInstruction).toContain("Be brief.");
+  expect(systemInstruction).toMatch(/render_ui .*unavailable.*answer in text/i);
+});
+
+test("failures count across successes, so a model that alternates is still stopped", () => {
+  const ok = toolResponse({ messages: [] });
+  const events = [failed(), ok, failed(), ok, failed()];
+  expect(offered(events).names).toEqual(["other_tool"]);
+});
+
+test("only render_ui failures of this invocation count", () => {
+  const events = [
+    failed("i0"),
+    failed("i0"),
+    failed("i0"),
+    toolResponse({ error: "x" }, "i1", "other_tool"),
+    toolResponse({ error: "x" }, "i1", "other_tool"),
+    toolResponse({ messages: [] }),
+    failed(),
+  ];
+  expect(offered(events).names).toEqual([RENDER_UI_TOOL, "other_tool"]);
 });

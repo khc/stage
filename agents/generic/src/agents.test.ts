@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { describeAgents } from "@stage/agents/spec";
-import { RENDER_UI_TOOL } from "@stage/tools/render-ui";
+import { RENDER_UI_TOOL, limitRenderUiRetries } from "@stage/tools/render-ui";
 
 import { agentSet, assistantAgent, getCurrentTime } from "./agents";
 
@@ -44,4 +44,8 @@ test("the assistant can show a surface and is told how", () => {
   );
   expect(assistantAgent.instruction).toContain(RENDER_UI_TOOL);
   expect(assistantAgent.instruction).toContain("get_current_time");
+});
+
+test("the assistant stops offering render_ui once it keeps failing", () => {
+  expect(assistantAgent.canonicalBeforeModelCallbacks).toContain(limitRenderUiRetries);
 });

@@ -12,7 +12,7 @@ import {
 } from "@google/adk";
 import { createTaskAgent } from "@stage/agents/runtime";
 import { describeAgents } from "@stage/agents/spec";
-import { RENDER_UI_TOOL } from "@stage/tools/render-ui";
+import { MAX_RENDER_UI_FAILURES, RENDER_UI_TOOL } from "@stage/tools/render-ui";
 
 import { agentSet, createOrchestratorAgent, orchestratorAgent } from "./agents";
 import { RemoteAgentsToolset } from "./remote-agents";
@@ -394,4 +394,58 @@ test("the gateway is sent no mode, so it waits for the agent's reply", async () 
 test("every agent supports both run modes, so it can run on the app's service or as a job", () => {
   for (const info of describeAgents(agentSet.agents))
     expect(info.modes).toEqual(["quick", "workflow"]);
+});
+
+test("stops offering render_ui after it keeps failing, so the run ends with an answer", async () => {
+  const toolset = new RemoteAgentsToolset({
+    registry: () => ({ listAll: async () => [] }),
+    env: { GATEWAY_URL: "http://127.0.0.1:1", JOB_NAME: "orchestrator-agents" },
+  });
+  const toolNames = (request: LlmRequest) =>
+    (request.config?.tools ?? []).flatMap((tool) =>
+      ((tool as { functionDeclarations?: { name?: string }[] }).functionDeclarations ?? []).map(
+        (declaration) => declaration.name,
+      ),
+    );
+  const badSurface = (): LlmResponse => ({
+    content: {
+      role: "model",
+      parts: [{ functionCall: { name: RENDER_UI_TOOL, args: { messages: "[{" } } }],
+    },
+  });
+  const failingCalls = Array.from(
+    { length: MAX_RENDER_UI_FAILURES },
+    () => (request: LlmRequest) => {
+      expect(toolNames(request)).toContain(RENDER_UI_TOOL);
+      return badSurface();
+    },
+  );
+  const model = new ScriptedModel([
+    ...failingCalls,
+    (request) => {
+      expect(toolNames(request)).not.toContain(RENDER_UI_TOOL);
+      expect(JSON.stringify(request.config?.systemInstruction)).toContain("answer in text");
+      return { content: { role: "model", parts: [{ text: "The cast, as text." }] } };
+    },
+  ]);
+  const sessions = new RecordingSessions();
+  const runner = new Runner({
+    agent: createOrchestratorAgent({ model, toolset }),
+    appName: "orchestrator-test",
+    sessionService: sessions,
+  });
+  const session = await runner.sessionService.createSession({
+    appName: "orchestrator-test",
+    userId: "u",
+  });
+
+  let reply = "";
+  for await (const event of runner.runAsync({
+    userId: "u",
+    sessionId: session.id,
+    newMessage: { role: "user", parts: [{ text: "cast of friends in table" }] },
+  }))
+    if (isFinalResponse(event) && event.content?.parts?.length) reply = stringifyContent(event);
+
+  expect(reply).toBe("The cast, as text.");
 });

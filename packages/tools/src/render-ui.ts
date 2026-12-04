@@ -1,4 +1,10 @@
-import { FunctionTool } from "@google/adk";
+import {
+  FunctionTool,
+  appendInstructions,
+  getFunctionResponses,
+  type LlmRequest,
+  type SingleBeforeModelCallback,
+} from "@google/adk";
 import { z } from "zod";
 
 // The A2UI 1.0 Basic catalog, limited to what a chat answer needs. The component names and their
@@ -574,3 +580,31 @@ export const createRenderUiTool = () =>
     }),
     execute: ({ messages }) => validateRenderUi(messages),
   });
+
+// A model that cannot write valid messages called render_ui 37 times until the run's time budget
+// ended it, with no answer. After this many failed calls in one invocation the tool is no longer
+// offered, so the model answers in text. Failures are counted, not consecutive ones: a model that
+// alternates between a broken surface and a tiny valid one is stopped too.
+export const MAX_RENDER_UI_FAILURES = 3;
+
+const withoutRenderUi = (tools: NonNullable<LlmRequest["config"]>["tools"]) =>
+  (tools ?? []).flatMap((tool) => {
+    if (!("functionDeclarations" in tool)) return [tool];
+    const functionDeclarations = (tool.functionDeclarations ?? []).filter(
+      ({ name }) => name !== RENDER_UI_TOOL,
+    );
+    return functionDeclarations.length ? [{ ...tool, functionDeclarations }] : [];
+  });
+
+export const limitRenderUiRetries: SingleBeforeModelCallback = ({ context, request }) => {
+  const failures = context.invocationContext.session.events
+    .filter((event) => event.invocationId === context.invocationId)
+    .flatMap(getFunctionResponses)
+    .filter(({ name, response }) => name === RENDER_UI_TOOL && response?.error !== undefined);
+  if (failures.length < MAX_RENDER_UI_FAILURES) return undefined;
+  request.config = { ...request.config, tools: withoutRenderUi(request.config?.tools) };
+  appendInstructions(request, [
+    `${RENDER_UI_TOOL} is unavailable: it failed ${failures.length} times. Do not call it; answer in text.`,
+  ]);
+  return undefined;
+};
