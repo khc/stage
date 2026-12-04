@@ -544,13 +544,26 @@ export const RENDER_UI_INSTRUCTION = [
   `If the tool returns an error, fix the messages and call it again. Example: ${JSON.stringify(RENDER_UI_EXAMPLE)}`,
 ].join("\n");
 
+// Some models send a long array argument as its JSON text. The declaration still says array; a string
+// that is not a JSON array falls through to the array check and is rejected there.
+const jsonText = (value: unknown) => {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
 export const createRenderUiTool = () =>
   new FunctionTool({
     name: RENDER_UI_TOOL,
     description:
       "Shows an interactive A2UI surface (text, layout, card, button, inputs, tabs, modal, icons, table) in the chat. Returns the validated messages, or an error to fix and send again.",
     parameters: z.object({
-      messages: z.array(z.record(z.string(), z.unknown())).describe("A2UI 1.0 messages."),
+      messages: z
+        .preprocess(jsonText, z.array(z.record(z.string(), z.unknown())))
+        .describe("A2UI 1.0 messages."),
     }),
     execute: ({ messages }) => validateRenderUi(messages),
   });

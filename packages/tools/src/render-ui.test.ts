@@ -183,6 +183,24 @@ test("the example in the instruction passes validation", async () => {
   expect(RENDER_UI_INSTRUCTION).toContain(JSON.stringify(RENDER_UI_EXAMPLE));
 });
 
+test("accepts the messages as JSON text, which some models send for an array", async () => {
+  const messages = [create(), update([text("Hi")])];
+  const fromText = await run(JSON.stringify(messages));
+  expect(fromText).toEqual(await run(messages));
+  expect(fromText.messages).toHaveLength(2);
+});
+
+test("a string that is not a JSON array is still rejected", async () => {
+  await expect(run("not json")).rejects.toThrow("messages");
+  await expect(run('{"version":"1.0"}')).rejects.toThrow("messages");
+});
+
+test("the declaration still tells the model that messages is an array", () => {
+  // oxlint-disable-next-line no-underscore-dangle -- the only way to read the declaration ADK sends
+  const declaration = createRenderUiTool()._getDeclaration();
+  expect(String(declaration.parameters?.properties?.messages?.type)).toBe("ARRAY");
+});
+
 test("the function declaration has no open object schema, which Gemini rejects", () => {
   // oxlint-disable-next-line no-underscore-dangle -- the only way to read the declaration ADK sends
   const declaration = createRenderUiTool()._getDeclaration();
