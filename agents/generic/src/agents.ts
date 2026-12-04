@@ -1,6 +1,7 @@
 import { FunctionTool, LlmAgent } from "@google/adk";
 import { createModel } from "@stage/agents/model";
 import type { AgentSet } from "@stage/agents/spec";
+import { RENDER_UI_INSTRUCTION, createRenderUiTool } from "@stage/tools/render-ui";
 import { z } from "zod";
 
 import {
@@ -18,13 +19,17 @@ export const getCurrentTime = new FunctionTool({
   execute: ({ city }) => ({ city, time: new Date().toISOString() }),
 });
 
+const renderUi = createRenderUiTool();
+
 export const assistantAgent = new LlmAgent({
   name: "assistant",
   model: createModel(process.env),
   description: "A simple assistant that can tell the current time.",
-  instruction:
+  instruction: [
     "You are a helpful assistant. Use get_current_time when asked about the time in a city.",
-  tools: [getCurrentTime],
+    RENDER_UI_INSTRUCTION,
+  ].join("\n"),
+  tools: [getCurrentTime, renderUi],
 });
 
 export const agentSet: AgentSet = {

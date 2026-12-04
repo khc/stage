@@ -56,6 +56,7 @@ Anything an agent does is shown with the AI Elements patterns, built on `Trace`.
 - The prompt input is an `InputGroup` with a textarea, `Attachment` chips, a `+` attach button, the agent picker as a radio `DropdownMenu` and a round send button. Enter sends and Shift+Enter adds a line; show the hint with `Kbd`.
 - The empty thread uses `Empty` and one-click starter prompts as outline `Button`s.
 - The model for a message is chosen with `ModelPicker` (`features/models/model-picker.tsx`) beside the send button, preselected to the task's default model. A change in a session that already has messages asks for confirmation first, because the whole conversation is re-sent to the new model.
+- A surface the agent shows with `render_ui` (A2UI 1.0) is rendered by `assistant-a2ui.tsx` through `LazyA2uiSurfaces`, so the renderer loads only for a chat that has one. It uses the library's Basic catalog cut down to the seven components `render_ui` allows and no functions (`surfaceCatalog`), with no Markdown renderer, themed by the `.a2ui-themed` class that points the `--a2ui-*` variables at the palette tokens; do not add components to it or style its parts by hand. A click goes to the agent as the next message through `api.resume` (`a2ui-action.ts`) and is shown as the action name with the agent's message beside it, and is ignored while a run is going. The `render_ui` call itself is not shown as a tool step.
 - Keep a new agent step type in `agent-trace.tsx` so the chat and the task session render it the same way.
 
 ## Visual rules

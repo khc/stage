@@ -92,6 +92,134 @@
       }
     },
     {
+      "id": "r1",
+      "author": "agent",
+      "timestamp": 6500,
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "functionCall": {
+              "id": "c2",
+              "name": "render_ui",
+              "args": {
+                "messages": [
+                  {
+                    "version": "1.0",
+                    "createSurface": {
+                      "surfaceId": "form",
+                      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+                    }
+                  },
+                  {
+                    "version": "1.0",
+                    "updateComponents": {
+                      "surfaceId": "form",
+                      "components": [
+                        {
+                          "id": "root",
+                          "component": "Column",
+                          "children": [
+                            "hello",
+                            "go"
+                          ]
+                        },
+                        {
+                          "id": "hello",
+                          "component": "Text",
+                          "text": "Pick one"
+                        },
+                        {
+                          "id": "go",
+                          "component": "Button",
+                          "child": "go_label",
+                          "action": {
+                            "event": {
+                              "name": "go",
+                              "userMessage": "Go"
+                            }
+                          }
+                        },
+                        {
+                          "id": "go_label",
+                          "component": "Text",
+                          "text": "Go"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "r2",
+      "author": "user",
+      "timestamp": 6600,
+      "content": {
+        "role": "user",
+        "parts": [
+          {
+            "functionResponse": {
+              "id": "c2",
+              "name": "render_ui",
+              "response": {
+                "messages": [
+                  {
+                    "version": "1.0",
+                    "createSurface": {
+                      "surfaceId": "form",
+                      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+                    }
+                  },
+                  {
+                    "version": "1.0",
+                    "updateComponents": {
+                      "surfaceId": "form",
+                      "components": [
+                        {
+                          "id": "root",
+                          "component": "Column",
+                          "children": [
+                            "hello",
+                            "go"
+                          ]
+                        },
+                        {
+                          "id": "hello",
+                          "component": "Text",
+                          "text": "Pick one"
+                        },
+                        {
+                          "id": "go",
+                          "component": "Button",
+                          "child": "go_label",
+                          "action": {
+                            "event": {
+                              "name": "go",
+                              "userMessage": "Go"
+                            }
+                          }
+                        },
+                        {
+                          "id": "go_label",
+                          "component": "Text",
+                          "text": "Go"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "a4",
       "author": "agent",
       "timestamp": 7000,
@@ -291,6 +419,105 @@
       "timestamp": 6000,
       "metadata": {
         "eventId": "u3",
+        "author": "user"
+      }
+    },
+    {
+      "type": "TOOL_CALL_START",
+      "toolCallId": "c2",
+      "toolCallName": "render_ui",
+      "timestamp": 6500,
+      "metadata": {
+        "eventId": "r1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TOOL_CALL_ARGS",
+      "toolCallId": "c2",
+      "delta": "{\"messages\":[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"form\",\"catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\"}},{\"version\":\"1.0\",\"updateComponents\":{\"surfaceId\":\"form\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"hello\",\"go\"]},{\"id\":\"hello\",\"component\":\"Text\",\"text\":\"Pick one\"},{\"id\":\"go\",\"component\":\"Button\",\"child\":\"go_label\",\"action\":{\"event\":{\"name\":\"go\",\"userMessage\":\"Go\"}}},{\"id\":\"go_label\",\"component\":\"Text\",\"text\":\"Go\"}]}}]}",
+      "timestamp": 6500,
+      "metadata": {
+        "eventId": "r1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TOOL_CALL_END",
+      "toolCallId": "c2",
+      "timestamp": 6500,
+      "metadata": {
+        "eventId": "r1",
+        "author": "agent"
+      }
+    },
+    {
+      "type": "TOOL_CALL_RESULT",
+      "messageId": "r2-result-0",
+      "toolCallId": "c2",
+      "content": "{\"messages\":[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"form\",\"catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\"}},{\"version\":\"1.0\",\"updateComponents\":{\"surfaceId\":\"form\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"hello\",\"go\"]},{\"id\":\"hello\",\"component\":\"Text\",\"text\":\"Pick one\"},{\"id\":\"go\",\"component\":\"Button\",\"child\":\"go_label\",\"action\":{\"event\":{\"name\":\"go\",\"userMessage\":\"Go\"}}},{\"id\":\"go_label\",\"component\":\"Text\",\"text\":\"Go\"}]}}]}",
+      "timestamp": 6600,
+      "metadata": {
+        "eventId": "r2",
+        "author": "user",
+        "toolName": "render_ui"
+      }
+    },
+    {
+      "type": "CUSTOM",
+      "name": "a2ui",
+      "value": {
+        "toolCallId": "c2",
+        "messages": [
+          {
+            "version": "1.0",
+            "createSurface": {
+              "surfaceId": "form",
+              "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+            }
+          },
+          {
+            "version": "1.0",
+            "updateComponents": {
+              "surfaceId": "form",
+              "components": [
+                {
+                  "id": "root",
+                  "component": "Column",
+                  "children": [
+                    "hello",
+                    "go"
+                  ]
+                },
+                {
+                  "id": "hello",
+                  "component": "Text",
+                  "text": "Pick one"
+                },
+                {
+                  "id": "go",
+                  "component": "Button",
+                  "child": "go_label",
+                  "action": {
+                    "event": {
+                      "name": "go",
+                      "userMessage": "Go"
+                    }
+                  }
+                },
+                {
+                  "id": "go_label",
+                  "component": "Text",
+                  "text": "Go"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "timestamp": 6600,
+      "metadata": {
+        "eventId": "r2",
         "author": "user"
       }
     },

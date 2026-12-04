@@ -1,3 +1,4 @@
+import type { ActionPayload } from "@a2ui/web_core/v1_0";
 import { Link } from "@tanstack/react-router";
 import { CircleAlert, Workflow } from "lucide-react";
 
@@ -35,9 +36,11 @@ import { OutputText } from "@/features/tasks/session-parts";
 import { parseJsonObject, type AgentInfo } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { LazyA2uiSurfaces } from "./assistant-a2ui-lazy";
 import {
   parseDelegation,
   targetLabel,
+  threadA2ui,
   turnCopyText,
   type AssistantTarget,
   type ChatTurn,
@@ -105,6 +108,7 @@ export function AssistantThread({
   childCount = 0,
   taskId,
   onStarterSelect,
+  onA2uiAction,
 }: {
   turns: ChatTurn[];
   agents?: AgentInfo[];
@@ -117,6 +121,8 @@ export function AssistantThread({
   childCount?: number;
   taskId?: string;
   onStarterSelect: (prompt: string) => void;
+  // A click on an agent's surface; ignored while a run is going.
+  onA2uiAction?: (action: ActionPayload) => void;
 }) {
   if (isLoadingSession) {
     return (
@@ -160,6 +166,7 @@ export function AssistantThread({
   }
 
   const lastTurn = turns.at(-1);
+  const surfaceMessages = threadA2ui(turns);
   const showWorkingIndicator =
     isRunning && (!lastTurn || lastTurn.kind === "user" || !lastTurn.textSegments.length);
 
@@ -224,6 +231,14 @@ export function AssistantThread({
                             {segment}
                           </Markdown>
                         ),
+                      )}
+                      {turn.a2ui.length > 0 && (
+                        <LazyA2uiSurfaces
+                          messages={surfaceMessages}
+                          own={turn.a2ui}
+                          onAction={onA2uiAction}
+                          running={isRunning}
+                        />
                       )}
                       {turn.errorMessage && (
                         <Alert variant="destructive">

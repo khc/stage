@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { describeAgents } from "@stage/agents/spec";
+import { RENDER_UI_TOOL } from "@stage/tools/render-ui";
 
 import { agentSet, assistantAgent, getCurrentTime } from "./agents";
 
@@ -35,4 +36,12 @@ test("the assistant supports both run modes and the document analyser stays job 
   const infos = describeAgents(agentSet.agents);
   expect(infos.find((info) => info.name === "assistant")?.modes).toEqual(["quick", "workflow"]);
   expect(infos.find((info) => info.name === "document-analyser")).not.toHaveProperty("modes");
+});
+
+test("the assistant can show a surface and is told how", () => {
+  expect(assistantAgent.tools.map((tool) => (tool as { name: string }).name)).toContain(
+    RENDER_UI_TOOL,
+  );
+  expect(assistantAgent.instruction).toContain(RENDER_UI_TOOL);
+  expect(assistantAgent.instruction).toContain("get_current_time");
 });

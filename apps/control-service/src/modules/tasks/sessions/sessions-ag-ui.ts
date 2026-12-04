@@ -8,6 +8,17 @@ export type AgUiMapper = {
 
 const isUser = (event: Event) => event.author === "user" || event.content?.role === "user";
 
+// RENDER_UI_TOOL of @stage/tools/render-ui; this service does not depend on that package. The tool
+// validates its messages, so only the result of a successful call is passed on to the chat.
+const RENDER_UI_TOOL = "render_ui";
+
+const a2uiMessages = (toolName: string, response: unknown): unknown[] | undefined => {
+  if (toolName !== RENDER_UI_TOOL || typeof response !== "object" || response === null)
+    return undefined;
+  const { messages } = response as { messages?: unknown };
+  return Array.isArray(messages) && messages.length ? messages : undefined;
+};
+
 // Maps the whole ADK events of a session to AG-UI events. Every emitted event carries the ADK
 // timestamp and `metadata.eventId` / `metadata.author`, so a client can rebuild a chat turn from them.
 // ADK delivers function results in user-role events, so a user event keeps its function responses.
@@ -99,6 +110,15 @@ export const createAgUiMapper = (): AgUiMapper => {
           content: JSON.stringify(response ?? {}),
           ...base({ toolName: name }),
         });
+        const surface = a2uiMessages(name, response);
+        if (surface) {
+          out.push({
+            type: EventType.CUSTOM,
+            name: "a2ui",
+            value: { toolCallId, messages: surface },
+            ...base(),
+          });
+        }
       }
     }
     if (event.errorMessage) {

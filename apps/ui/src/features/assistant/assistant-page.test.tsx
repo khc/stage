@@ -70,6 +70,7 @@ test("AssistantThread renders user and Markdown assistant turns without raw tech
         },
       ],
       textSegments: ["Here is the **key result**:\n\n- Item A"],
+      a2ui: [],
     },
   ];
 
@@ -215,4 +216,21 @@ test("AssistantComposer renders the Job/Service toggle and disables Service when
   const enabledServiceTab = tabTag(availableHtml, "Cloud Run service");
   expect(enabledServiceTab).toContain('aria-selected="true"');
   expect(enabledServiceTab).not.toMatch(/disabled=""|data-disabled/);
+});
+
+test("AssistantThread shows the loading state where a surface will render", () => {
+  const turns: ChatTurn[] = [
+    {
+      id: "a1",
+      kind: "assistant",
+      author: "assistant",
+      thoughts: [],
+      tools: [],
+      textSegments: ["Fill this in"],
+      a2ui: [{ version: "1.0", createSurface: { surfaceId: "s1" } }],
+    },
+  ];
+  const html = renderToStaticMarkup(<AssistantThread turns={turns} onStarterSelect={() => {}} />);
+  expect(html).toContain("Fill this in");
+  expect(html).toContain("Loading interface…");
 });

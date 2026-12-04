@@ -136,3 +136,21 @@
     transform: translate(calc(var(--drift-x) * -0.55), calc(var(--drift-y) * -0.4));
   }
 }
+
+/* A2UI surfaces from an agent: the library's own variables point at the app's palette tokens. */
+.a2ui-themed {
+  --a2ui-color-primary: var(--primary);
+  --a2ui-color-on-primary: var(--primary-foreground);
+  --a2ui-color-background: var(--card);
+  --a2ui-color-on-background: var(--card-foreground);
+  --a2ui-color-surface: var(--card);
+  --a2ui-color-on-surface: var(--card-foreground);
+  --a2ui-color-secondary: var(--secondary);
+  --a2ui-color-on-secondary: var(--secondary-foreground);
+  --a2ui-color-border: var(--border);
+  --a2ui-color-input: var(--background);
+  --a2ui-color-on-input: var(--foreground);
+  --a2ui-border-radius: var(--radius);
+  --a2ui-font-family-title: var(--font-sans);
+  font-family: var(--font-sans);
+}

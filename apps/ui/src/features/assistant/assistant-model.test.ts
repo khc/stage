@@ -15,6 +15,7 @@ import {
   rootChatTasks,
   targetKey,
   targetLabel,
+  threadA2ui,
   toChatTitle,
   turnCopyText,
 } from "./assistant-model";
@@ -247,4 +248,50 @@ test("isQuickServiceAvailable and resolveEffectiveRunMode enforce job quickServi
   expect(resolveEffectiveRunMode("quick", true)).toBe("quick");
   expect(resolveEffectiveRunMode("quick", false)).toBe("workflow");
   expect(resolveEffectiveRunMode("workflow", true)).toBe("workflow");
+});
+
+test("groupChatTurns collects the messages of a render_ui result and hides the tool", () => {
+  const messages = [{ version: "1.0", createSurface: { surfaceId: "s1" } }];
+  const events: SessionEvent[] = [
+    { id: "e1", author: "user", content: { role: "user", parts: [{ text: "Show a form" }] } },
+    {
+      id: "e2",
+      author: "assistant",
+      content: {
+        role: "model",
+        parts: [{ functionCall: { name: "render_ui", args: { messages } } }],
+      },
+    },
+    {
+      id: "e3",
+      author: "user",
+      content: {
+        role: "user",
+        parts: [{ functionResponse: { name: "render_ui", response: { messages } } }],
+      },
+    },
+    {
+      id: "e4",
+      author: "assistant",
+      content: {
+        role: "model",
+        parts: [{ functionCall: { name: "render_ui", args: { messages: [] } } }],
+      },
+    },
+    {
+      id: "e5",
+      author: "user",
+      content: {
+        role: "user",
+        parts: [
+          {
+            functionResponse: { name: "render_ui", response: { error: "invalid_a2ui" } },
+          },
+        ],
+      },
+    },
+  ];
+  const [, turn] = groupChatTurns(events);
+  expect(turn).toMatchObject({ kind: "assistant", a2ui: messages, tools: [] });
+  expect(threadA2ui(groupChatTurns(events))).toEqual(messages);
 });

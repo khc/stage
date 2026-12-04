@@ -1,6 +1,7 @@
 import { EventType, type AGUIEvent } from "@ag-ui/core";
 
-import type { ChatTurn, ToolActivity } from "./assistant-model";
+import { userTurnText } from "./a2ui-action";
+import { RENDER_UI_TOOL, type ChatTurn, type ToolActivity } from "./assistant-model";
 
 // The run the stream describes. `pending` is a session whose run is not recorded yet, `idle` one
 // with history and no recorded run.
@@ -13,7 +14,8 @@ export type AgUiRun = {
 type Stamp = { eventId: string; author?: string; timestamp?: number };
 type Entry =
   | (Stamp & { key: string; kind: "user" | "text" | "thought" | "error"; text: string })
-  | (Stamp & { key: string; kind: "tool"; tool: ToolActivity });
+  | (Stamp & { key: string; kind: "tool"; tool: ToolActivity })
+  | (Stamp & { key: string; kind: "a2ui"; messages: unknown[] });
 type Open =
   | (Stamp & { kind: "user" | "text" | "thought"; text: string })
   | (Stamp & { kind: "tool"; name: string; args: string });
@@ -179,6 +181,18 @@ const reduce = (state: AgUiState, event: AGUIEvent): AgUiState => {
       };
     }
     case EventType.CUSTOM: {
+      if (event.name === "a2ui") {
+        const { toolCallId, messages } = (event.value ?? {}) as {
+          toolCallId?: unknown;
+          messages?: unknown;
+        };
+        if (typeof toolCallId !== "string" || !Array.isArray(messages)) return state;
+        const stamp = stampOf(event, event.name);
+        return {
+          ...state,
+          entries: upsert(state, { ...stamp, key: `${toolCallId}-a2ui`, kind: "a2ui", messages }),
+        };
+      }
       if (event.name !== "error_message") return state;
       const stamp = stampOf(event, event.name);
       return {
@@ -215,7 +229,12 @@ export const agUiToTurns = ({ entries }: AgUiState): ChatTurn[] => {
   for (const entry of entries) {
     if (entry.kind === "user") {
       current = null;
-      turns.push({ id: entry.eventId, kind: "user", text: entry.text, timestamp: entry.timestamp });
+      turns.push({
+        id: entry.eventId,
+        kind: "user",
+        text: userTurnText(entry.text),
+        timestamp: entry.timestamp,
+      });
       continue;
     }
     if (!current) {
@@ -226,6 +245,7 @@ export const agUiToTurns = ({ entries }: AgUiState): ChatTurn[] => {
         textSegments: [],
         tools: [],
         thoughts: [],
+        a2ui: [],
         timestamp: entry.timestamp,
       };
       turns.push(current);
@@ -234,8 +254,10 @@ export const agUiToTurns = ({ entries }: AgUiState): ChatTurn[] => {
     if (entry.timestamp != null) current.timestamp = entry.timestamp;
     if (entry.kind === "text") current.textSegments.push(entry.text);
     else if (entry.kind === "thought") current.thoughts.push(entry.text);
-    else if (entry.kind === "tool") current.tools.push(entry.tool);
-    else
+    else if (entry.kind === "a2ui") current.a2ui.push(...entry.messages);
+    else if (entry.kind === "tool") {
+      if (entry.tool.name !== RENDER_UI_TOOL) current.tools.push(entry.tool);
+    } else
       current.errorMessage = current.errorMessage
         ? `${current.errorMessage}\n${entry.text}`
         : entry.text;

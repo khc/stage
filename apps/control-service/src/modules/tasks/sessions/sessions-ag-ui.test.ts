@@ -167,6 +167,79 @@ describe("AG-UI mapper", () => {
     ).toMatchObject([{ type: EventType.TOOL_CALL_RESULT, toolCallId: "e1-tool-0", content: "1" }]);
   });
 
+  describe("render_ui", () => {
+    const messages = [
+      { version: "1.0", createSurface: { surfaceId: "s1" } },
+      { version: "1.0", updateComponents: { surfaceId: "s1", components: [] } },
+    ];
+    const render = (id: string, response: unknown, callId = "c1") =>
+      event(
+        id,
+        "user",
+        [{ functionResponse: { id: callId, name: "render_ui", response } }],
+        "user",
+      );
+
+    test("a result with messages is followed by one a2ui event carrying its call id", () => {
+      const { map } = createAgUiMapper();
+      map(event("e1", "agent", [{ functionCall: { id: "c1", name: "render_ui" } }]));
+      const out = map(render("e2", { messages }));
+      expect(out.map((e) => e.type)).toEqual([EventType.TOOL_CALL_RESULT, EventType.CUSTOM]);
+      expect(out[1]).toEqual({
+        type: EventType.CUSTOM,
+        name: "a2ui",
+        value: { toolCallId: "c1", messages },
+        ...meta("e2", "user"),
+      });
+    });
+
+    test("an error result and a result with no messages emit no a2ui event", () => {
+      const { map } = createAgUiMapper();
+      expect(map(render("e1", { error: "invalid_a2ui", detail: "x" })).map((e) => e.type)).toEqual([
+        EventType.TOOL_CALL_RESULT,
+      ]);
+      expect(map(render("e2", { messages: [] })).map((e) => e.type)).toEqual([
+        EventType.TOOL_CALL_RESULT,
+      ]);
+      expect(map(render("e3", "ok")).map((e) => e.type)).toEqual([EventType.TOOL_CALL_RESULT]);
+    });
+
+    test("another tool that returns messages is not an a2ui surface", () => {
+      const { map } = createAgUiMapper();
+      const other = event(
+        "e1",
+        "user",
+        [{ functionResponse: { id: "c1", name: "search", response: { messages } } }],
+        "user",
+      );
+      expect(map(other).map((e) => e.type)).toEqual([EventType.TOOL_CALL_RESULT]);
+    });
+
+    test("two render_ui results in one event give two a2ui events with their own call ids", () => {
+      const { map } = createAgUiMapper();
+      const both = event(
+        "e1",
+        "user",
+        [
+          { functionResponse: { id: "c1", name: "render_ui", response: { messages } } },
+          { functionResponse: { id: "c2", name: "render_ui", response: { messages } } },
+        ],
+        "user",
+      );
+      const ids = map(both)
+        .filter((e) => e.type === EventType.CUSTOM)
+        .map((e) => (e as unknown as { value: { toolCallId: string } }).value.toolCallId);
+      expect(ids).toEqual(["c1", "c2"]);
+    });
+
+    test("an event that was already mapped emits no second a2ui event", () => {
+      const { map } = createAgUiMapper();
+      const e = render("e1", { messages });
+      expect(map(e)).toHaveLength(2);
+      expect(map(e)).toEqual([]);
+    });
+  });
+
   test("an event that was already mapped emits nothing", () => {
     const { map } = createAgUiMapper();
     const e = event("e1", "agent", [{ text: "hello" }]);

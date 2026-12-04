@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./exa-search": "./src/exa-search.ts"
+    "./exa-search": "./src/exa-search.ts",
+    "./render-ui": "./src/render-ui.ts"
   },
   "scripts": {
     "typecheck": "bun check"

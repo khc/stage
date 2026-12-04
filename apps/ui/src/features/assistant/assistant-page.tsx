@@ -1,3 +1,4 @@
+import type { ActionPayload } from "@a2ui/web_core/v1_0";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, MessageSquare, PanelLeft, Search } from "lucide-react";
@@ -16,6 +17,7 @@ import { NEW_CHAT_EVENT, useNav } from "@/lib/nav";
 import { useProviders, useTasks } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
+import { a2uiActionText } from "./a2ui-action";
 import { AssistantComposer } from "./assistant-composer";
 import {
   childTaskCountMap,
@@ -216,6 +218,19 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
     );
   };
 
+  // A click on an agent's surface goes to the agent as the next message, unless a run is going.
+  const handleA2uiAction = (action: ActionPayload) => {
+    const text = a2uiActionText(action, { running: isRunning });
+    if (!text || !chat.activeTarget) return;
+    chat.sendMutation.mutate({
+      text,
+      target: chat.activeTarget,
+      files: [],
+      model,
+      mode: effectiveRunMode,
+    });
+  };
+
   // The "New chat" button in the top bar asks for a clean draft; it navigates to / itself.
   useEffect(() => {
     const onNewChat = () => {
@@ -341,6 +356,7 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
           childCount={chatId ? (childCounts.get(chatId) ?? 0) : 0}
           taskId={chatId}
           onStarterSelect={(prompt) => setDraft(prompt)}
+          onA2uiAction={handleA2uiAction}
         />
         <AssistantComposer
           value={draft}

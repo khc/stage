@@ -6,7 +6,7 @@ import type { SessionEvent } from "@/lib/api";
 
 import fixture from "../../../../control-service/src/modules/tasks/sessions/fixtures/ag-ui-session.json";
 import { agUiToTurns, initialAgUiState, reduceAgUi, type AgUiState } from "./assistant-ag-ui";
-import { groupChatTurns } from "./assistant-model";
+import { groupChatTurns, threadA2ui } from "./assistant-model";
 
 const ev = (event: Record<string, unknown>) => event as unknown as AGUIEvent;
 const stamp = (eventId: string, author = "agent", extra = {}) => ({
@@ -44,6 +44,7 @@ test("model text becomes an assistant turn", () => {
       textSegments: ["hello"],
       tools: [],
       thoughts: [],
+      a2ui: [],
       timestamp: 10,
     },
   ]);
@@ -208,4 +209,90 @@ test("the golden session folds to the turns groupChatTurns builds from its ADK e
   const fromEvents = groupChatTurns(fixture.adkEvents as unknown as SessionEvent[]);
   expect(fromStream.length).toBeGreaterThan(2);
   expect(strip(fromStream)).toEqual(strip(fromEvents));
+});
+
+const surface = (id: string) => [
+  { version: "1.0", createSurface: { surfaceId: id } },
+  { version: "1.0", updateComponents: { surfaceId: id, components: [] } },
+];
+const a2ui = (toolCallId: string, messages: unknown[], eventId = "e2") =>
+  ev({
+    type: EventType.CUSTOM,
+    name: "a2ui",
+    value: { toolCallId, messages },
+    ...stamp(eventId, "user"),
+  });
+const rendered = (toolCallId: string, messages: unknown[], eventId = "e2") => [
+  ...call(toolCallId, "render_ui", "{}", "e1"),
+  result(toolCallId, JSON.stringify({ messages }), eventId, { toolName: "render_ui" }),
+  a2ui(toolCallId, messages, eventId),
+];
+
+test("an a2ui event puts the surface messages on the turn and keeps render_ui out of the tools", () => {
+  const turns = agUiToTurns(
+    fold([...rendered("c1", surface("s1")), ...message("m1", "assistant", "Here", "e3")]),
+  );
+  expect(turns).toHaveLength(1);
+  expect(turns[0]).toMatchObject({
+    kind: "assistant",
+    a2ui: surface("s1"),
+    textSegments: ["Here"],
+    tools: [],
+  });
+});
+
+test("two a2ui events of one ADK event are kept apart, and a replay changes nothing", () => {
+  const events = [a2ui("c1", surface("s1")), a2ui("c2", surface("s2"))];
+  const once = fold(events);
+  expect(agUiToTurns(once)[0]).toMatchObject({ a2ui: [...surface("s1"), ...surface("s2")] });
+  expect(fold(events, once)).toEqual(once);
+});
+
+test("an a2ui event without a call id or messages is ignored", () => {
+  const state = fold([
+    ev({
+      type: EventType.CUSTOM,
+      name: "a2ui",
+      value: { messages: surface("s1") },
+      ...stamp("e1"),
+    }),
+    ev({
+      type: EventType.CUSTOM,
+      name: "a2ui",
+      value: { toolCallId: "c1", messages: "x" },
+      ...stamp("e1"),
+    }),
+    ev({ type: EventType.CUSTOM, name: "a2ui", value: null, ...stamp("e1") }),
+  ]);
+  expect(state.entries).toEqual([]);
+});
+
+test("a later turn can update a surface of an earlier one: the thread list holds both", () => {
+  const update = [{ version: "1.0", updateDataModel: { surfaceId: "s1", path: "/a", value: 1 } }];
+  const turns = agUiToTurns(
+    fold([
+      ...rendered("c1", surface("s1")),
+      ...message("u1", "user", "go", "e5"),
+      a2ui("c2", update, "e6"),
+    ]),
+  );
+  expect(turns.map((t) => t.kind)).toEqual(["assistant", "user", "assistant"]);
+  expect(turns[0]).toMatchObject({ a2ui: surface("s1") });
+  expect(turns[2]).toMatchObject({ a2ui: update });
+  expect(threadA2ui(turns)).toEqual([...surface("s1"), ...update]);
+});
+
+test("a user message that is an a2ui action shows its name and message, as groupChatTurns does", () => {
+  const text = JSON.stringify({
+    version: "1.0",
+    action: { name: "go", userMessage: "Go ahead", surfaceId: "s1" },
+  });
+  expect(agUiToTurns(fold(message("u1", "user", text)))[0]).toMatchObject({
+    kind: "user",
+    text: "go: Go ahead",
+  });
+  const events = [
+    { id: "u1", author: "user", content: { role: "user", parts: [{ text }] } },
+  ] as unknown as SessionEvent[];
+  expect(groupChatTurns(events)[0]).toMatchObject({ kind: "user", text: "go: Go ahead" });
 });

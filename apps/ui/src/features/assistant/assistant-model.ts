@@ -9,6 +9,8 @@ import {
   type Task,
 } from "@/lib/api";
 
+import { userTurnText } from "./a2ui-action";
+
 export const isQuickServiceAvailable = (jobs: Job[], jobName?: string): boolean =>
   !!jobName && !!jobs.find((job) => shortJobName(job) === jobName)?.quickService;
 
@@ -53,6 +55,18 @@ export type ToolActivity = {
   pending: boolean;
 };
 
+// The tool an agent calls to show a surface: RENDER_UI_TOOL of @stage/tools/render-ui, which this app
+// does not depend on (a test ties the two). The chat shows its surface, not the call.
+export const RENDER_UI_TOOL = "render_ui";
+
+// The A2UI messages a tool result carries; none for an error result.
+export const surfaceMessages = (toolName: string, response: unknown): unknown[] | undefined => {
+  if (toolName !== RENDER_UI_TOOL || typeof response !== "object" || response === null)
+    return undefined;
+  const { messages } = response as { messages?: unknown };
+  return Array.isArray(messages) && messages.length ? messages : undefined;
+};
+
 export type ChatTurn =
   | {
       id: string;
@@ -67,9 +81,15 @@ export type ChatTurn =
       textSegments: string[];
       tools: ToolActivity[];
       thoughts: string[];
+      // The A2UI messages the turn's agent sent, in order.
+      a2ui: unknown[];
       errorMessage?: string;
       timestamp?: number;
     };
+
+// Every A2UI message of a thread: a later turn can update a surface an earlier turn created.
+export const threadA2ui = (turns: readonly ChatTurn[]): unknown[] =>
+  turns.flatMap((turn) => (turn.kind === "assistant" ? turn.a2ui : []));
 
 export const targetKey = (target: AssistantTarget): string =>
   JSON.stringify([target.jobName, target.agentName ?? null]);
@@ -249,7 +269,7 @@ export function groupChatTurns(events: SessionEvent[]): ChatTurn[] {
         turns.push({
           id: event.id ?? `user-${i}`,
           kind: "user",
-          text,
+          text: userTurnText(text),
           timestamp: event.timestamp,
         });
         continue;
@@ -266,6 +286,7 @@ export function groupChatTurns(events: SessionEvent[]): ChatTurn[] {
         textSegments: [],
         tools: [],
         thoughts: [],
+        a2ui: [],
         timestamp: event.timestamp,
       };
     }
@@ -286,7 +307,7 @@ export function groupChatTurns(events: SessionEvent[]): ChatTurn[] {
         if (part.text.trim()) currentAssistant.textSegments.push(part.text);
       }
 
-      if (part.functionCall) {
+      if (part.functionCall && part.functionCall.name !== RENDER_UI_TOOL) {
         currentAssistant.tools.push({
           id: `${event.id ?? i}-tool-${currentAssistant.tools.length}`,
           name: part.functionCall.name ?? "Tool",
@@ -297,6 +318,12 @@ export function groupChatTurns(events: SessionEvent[]): ChatTurn[] {
 
       if (part.functionResponse) {
         const name = part.functionResponse.name ?? "Tool";
+        if (name === RENDER_UI_TOOL) {
+          currentAssistant.a2ui.push(
+            ...(surfaceMessages(name, part.functionResponse.response) ?? []),
+          );
+          continue;
+        }
         const pendingIndex = currentAssistant.tools.findLastIndex(
           (tool) => tool.pending && tool.name === name,
         );
