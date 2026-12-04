@@ -13,6 +13,7 @@ import {
 import { readAssistantSettings } from "@/lib/assistant-settings";
 import { useJobs } from "@/lib/queries";
 
+import { userTurnText } from "./a2ui-action";
 import type { AgUiRun } from "./assistant-ag-ui";
 import {
   buildTargetOptions,
@@ -20,6 +21,7 @@ import {
   resolveSavedTarget,
   toChatTitle,
   type AssistantTarget,
+  type ChatTurn,
 } from "./assistant-model";
 import { shouldRetryResume, useAgUiSession } from "./use-ag-ui-session";
 
@@ -39,6 +41,29 @@ export function pickActiveSessionId(
   }
   const latest = sessions.toSorted((a, b) => b.lastUpdateTime - a.lastUpdateTime)[0];
   return latest?.id ?? null;
+}
+
+// A message the user has sent that the event stream does not show yet: the job writes it to the
+// session only once the run starts. `userTurns` is how many user turns the stream had when it was sent.
+export type PendingMessage = { text: string; userTurns: number; chatId?: string };
+
+const countUserTurns = (turns: ChatTurn[]) => turns.filter((turn) => turn.kind === "user").length;
+
+// The pending message after the chat changed to `chatId`: one sent from a new chat (no id yet) stays
+// while the page moves to that chat; one sent in another chat is dropped.
+export function keepPendingMessage(
+  pending: PendingMessage | null,
+  chatId: string | undefined,
+): PendingMessage | null {
+  if (!pending) return null;
+  return pending.chatId === chatId || (pending.chatId === undefined && chatId) ? pending : null;
+}
+
+// The turns with the sent message added at the end until the stream has a user turn more than it
+// had at the send, which is that message.
+export function withPendingMessage(turns: ChatTurn[], pending: PendingMessage | null): ChatTurn[] {
+  if (!pending || countUserTurns(turns) > pending.userTurns) return turns;
+  return [...turns, { id: "pending-message", kind: "user", text: userTurnText(pending.text) }];
 }
 
 export function isAwaitingRunStart(
@@ -207,6 +232,7 @@ export function useAssistantChat(
   const [resumedRun, setResumedRun] = useState<ResumedRun | null>(null);
   const [targetOverride, setTargetOverride] = useState<AssistantTarget | undefined>(undefined);
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
+  const [pendingMessage, setPendingMessage] = useState<PendingMessage | null>(null);
   const pendingTaskRef = useRef<PendingTask | null>(null);
 
   const taskQuery = useQuery({
@@ -257,6 +283,14 @@ export function useAssistantChat(
     : (targetOverride ?? targets.defaultTarget);
 
   const sendMutation = useMutation({
+    // The message shows in the thread at once; a failed send takes it back.
+    onMutate: ({ text }) =>
+      setPendingMessage({
+        text: text.trim(),
+        userTurns: countUserTurns(stream.turns),
+        chatId,
+      }),
+    onError: () => setPendingMessage(null),
     mutationFn: async ({
       text,
       target,
@@ -367,6 +401,7 @@ export function useAssistantChat(
     setStagedFiles([]);
     pendingTaskRef.current = null;
     setStartingSession((prev) => (prev && prev.taskId === chatId ? prev : null));
+    setPendingMessage((prev) => keepPendingMessage(prev, chatId));
     resetSend();
     resetUpload();
     resetRemoveDoc();
@@ -402,6 +437,7 @@ export function useAssistantChat(
 
   const resetDraft = () => {
     pendingTaskRef.current = null;
+    setPendingMessage(null);
     setStagedFiles([]);
     setTargetOverride(undefined);
     resetSend();
@@ -418,7 +454,7 @@ export function useAssistantChat(
     sessionsQuery,
     activeSessionId,
     setSelectedSessionId,
-    turns: stream.turns,
+    turns: withPendingMessage(stream.turns, pendingMessage),
     run: stream.run,
     connected: stream.connected,
     error: stream.error,

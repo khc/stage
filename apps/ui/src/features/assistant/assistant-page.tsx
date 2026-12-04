@@ -206,6 +206,8 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
   const handleSubmit = () => {
     if (!chat.activeTarget || !draft.trim()) return;
     const text = draft;
+    // The composer empties at once and gets the text back if the send fails.
+    setDraft("");
     chat.sendMutation.mutate(
       {
         text,
@@ -215,7 +217,7 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
         mode: effectiveRunMode,
       },
       {
-        onSuccess: () => setDraft(""),
+        onError: () => setDraft((current) => current || text),
       },
     );
   };

@@ -93,7 +93,8 @@ export function AssistantThread({
   );
   const live = useMemo(() => liveSubagents(subagents), [subagents]);
 
-  if (isLoadingSession) {
+  // Turns already there (a message just sent) are shown rather than hidden behind the spinner.
+  if (isLoadingSession && !turns.length) {
     return (
       <div className="flex flex-1 items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
         <Spinner />

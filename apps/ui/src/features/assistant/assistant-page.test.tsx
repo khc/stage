@@ -310,3 +310,17 @@ test("AssistantThread shows the work of a finished delegation without a click", 
   expect(html).toContain("Delegated to");
   expect(html).toContain("Work");
 });
+
+test("AssistantThread keeps showing the turns while the conversation is still loading, so a message just sent does not vanish", () => {
+  const turns: ChatTurn[] = [{ id: "pending-message", kind: "user", text: "just sent" }];
+  const html = renderToStaticMarkup(
+    <AssistantThread turns={turns} isLoadingSession onStarterSelect={() => {}} />,
+  );
+  expect(html).toContain("just sent");
+  expect(html).not.toContain("Loading conversation");
+
+  const empty = renderToStaticMarkup(
+    <AssistantThread turns={[]} isLoadingSession onStarterSelect={() => {}} />,
+  );
+  expect(empty).toContain("Loading conversation");
+});

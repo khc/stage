@@ -2,12 +2,15 @@ import { expect, mock, test } from "bun:test";
 
 import type { SessionSummary } from "@/lib/api";
 
+import type { ChatTurn } from "./assistant-model";
 import {
   executeNewChatSend,
   isAwaitingResumedRun,
   isAwaitingRunStart,
+  keepPendingMessage,
   pickActiveSessionId,
   shouldPollSessions,
+  withPendingMessage,
   type PendingTask,
 } from "./use-assistant-chat";
 
@@ -195,4 +198,43 @@ test("executeNewChatSend gives the new task its default model and starts the ses
     files: [],
   });
   expect(Object.keys(create.mock.calls[0]![0] as object)).not.toContain("defaultModel");
+});
+
+const userTurn = (id: string, text: string): ChatTurn => ({ id, kind: "user", text });
+const reply: ChatTurn = {
+  id: "a1",
+  kind: "assistant",
+  textSegments: ["hi"],
+  tools: [],
+  thoughts: [],
+  a2ui: [],
+};
+
+test("a sent message shows at once, after the turns already there, until the stream has it", () => {
+  const before = [userTurn("u1", "first"), reply];
+  const pending = { text: "second", userTurns: 1 };
+  expect(withPendingMessage(before, pending)).toEqual([
+    ...before,
+    expect.objectContaining({ kind: "user", text: "second" }),
+  ]);
+  // The stream now has a second user turn: the real one replaces the local copy.
+  const streamed = [...before, userTurn("u2", "second")];
+  expect(withPendingMessage(streamed, pending)).toBe(streamed);
+  expect(withPendingMessage(before, null)).toBe(before);
+});
+
+test("a pending message is shown as the user's turn text, so an agent surface click reads as its action", () => {
+  const [turn] = withPendingMessage([], { text: "hello", userTurns: 0 });
+  expect(turn).toMatchObject({ kind: "user", text: "hello" });
+});
+
+test("a message sent from a new chat survives the page moving to that chat; one from another chat does not", () => {
+  const fromNew = { text: "hi", userTurns: 0 };
+  const inChat = { text: "hi", userTurns: 2, chatId: "chat-1" };
+  expect(keepPendingMessage(fromNew, undefined)).toBe(fromNew);
+  expect(keepPendingMessage(fromNew, "chat-1")).toBe(fromNew);
+  expect(keepPendingMessage(inChat, "chat-1")).toBe(inChat);
+  expect(keepPendingMessage(inChat, "chat-2")).toBeNull();
+  expect(keepPendingMessage(inChat, undefined)).toBeNull();
+  expect(keepPendingMessage(null, "chat-1")).toBeNull();
 });
