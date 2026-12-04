@@ -628,3 +628,13 @@ test("the instruction names every component it allows", () => {
   for (const name of RENDER_UI_COMPONENTS) expect(RENDER_UI_INSTRUCTION).toContain(name);
   expect(RENDER_UI_INSTRUCTION).toContain("@path");
 });
+
+test("the instruction tells the model not to repeat a surface's data in its text", () => {
+  expect(RENDER_UI_INSTRUCTION).toMatch(/do not repeat[^.]*Markdown table/i);
+});
+
+test("the instruction has a Table stand alone, and a Card only around a larger composition", () => {
+  expect(RENDER_UI_INSTRUCTION).toMatch(
+    /Table[^.]*alone[^.]*Card only when[^.]*larger composition/i,
+  );
+});
