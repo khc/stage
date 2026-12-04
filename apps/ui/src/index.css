@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource/abril-fatface";
+/* The A2UI Icon component draws its names as ligatures of this font, which loads only when one is shown. */
+@import "@fontsource/material-icons/latin-400.css";
 
 /* Color themes: one file per palette, picked with data-palette on <html>. stage is the default and must come first. */
 @import "./themes/stage.css";
@@ -163,11 +165,6 @@
   --a2ui-text-caption-color: var(--muted-foreground);
   --a2ui-column-gap: 0.75rem;
   --a2ui-row-gap: 0.5rem;
-  --a2ui-card-padding: 1rem;
-  --a2ui-card-margin: 0;
-  --a2ui-card-border: none;
-  --a2ui-card-border-radius: var(--radius-xl);
-  --a2ui-card-box-shadow: 0 0 0 1px var(--border);
   --a2ui-divider-spacing: 0.25rem;
   --a2ui-button-margin: 0;
   --a2ui-button-padding: 0 0.75rem;
@@ -180,6 +177,9 @@
   --a2ui-textfield-padding: 0.25rem 0.625rem;
   --a2ui-textfield-label-font-weight: 500;
   --a2ui-textfield-color-border-focus: var(--ring);
+  --a2ui-icon-size: 1.25rem;
+  --a2ui-list-gap: 0.5rem;
+  --a2ui-list-padding: 0;
   font-family: var(--font-sans);
 }
 

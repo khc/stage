@@ -14,12 +14,86 @@ export const RENDER_UI_COMPONENTS = [
   "Divider",
   "Button",
   "TextField",
+  "Icon",
+  "List",
+  "Tabs",
+  "Modal",
+  "CheckBox",
+  "ChoicePicker",
+  "Slider",
+  "DateTimeInput",
+] as const;
+
+// The Basic catalog's built-in icon names. The renderer turns each into a font ligature, so only these
+// draw an icon; the catalog's `{ svgPath }` form, which draws any path, is not offered.
+export const RENDER_UI_ICONS = [
+  "accountCircle",
+  "add",
+  "arrowBack",
+  "arrowForward",
+  "attachFile",
+  "calendarToday",
+  "call",
+  "camera",
+  "check",
+  "close",
+  "delete",
+  "download",
+  "edit",
+  "event",
+  "error",
+  "fastForward",
+  "favorite",
+  "favoriteOff",
+  "folder",
+  "help",
+  "home",
+  "info",
+  "locationOn",
+  "lock",
+  "lockOpen",
+  "mail",
+  "menu",
+  "moreVert",
+  "moreHoriz",
+  "notificationsOff",
+  "notifications",
+  "pause",
+  "payment",
+  "person",
+  "phone",
+  "photo",
+  "play",
+  "print",
+  "refresh",
+  "rewind",
+  "search",
+  "send",
+  "settings",
+  "share",
+  "shoppingCart",
+  "skipNext",
+  "skipPrevious",
+  "star",
+  "starHalf",
+  "starOff",
+  "stop",
+  "upload",
+  "visibility",
+  "visibilityOff",
+  "volumeDown",
+  "volumeMute",
+  "volumeOff",
+  "volumeUp",
+  "warning",
 ] as const;
 
 const maxMessages = 50;
 const maxBytes = 64 * 1024;
 const maxComponents = 50;
 const maxDepth = 20;
+const maxOptions = 50;
+const maxTabs = 10;
 const common = ["id", "component", "weight"];
 const properties: Record<string, string[]> = {
   Text: [...common, "text", "variant"],
@@ -29,6 +103,14 @@ const properties: Record<string, string[]> = {
   Divider: [...common, "axis"],
   Button: [...common, "child", "variant", "action"],
   TextField: [...common, "label", "value", "placeholder", "variant"],
+  Icon: [...common, "name"],
+  List: [...common, "children", "direction", "align"],
+  Tabs: [...common, "tabs"],
+  Modal: [...common, "trigger", "content"],
+  CheckBox: [...common, "label", "value"],
+  ChoicePicker: [...common, "label", "options", "value", "variant", "displayStyle", "filterable"],
+  Slider: [...common, "label", "value", "min", "max", "steps"],
+  DateTimeInput: [...common, "label", "value", "enableDate", "enableTime", "min", "max"],
 };
 const payloadKeys: Record<string, string[]> = {
   createSurface: ["surfaceId", "catalogId", "components", "dataModel"],
@@ -47,6 +129,11 @@ const enums: Record<string, Record<string, string[]>> = {
   Divider: { axis: ["horizontal", "vertical"] },
   Button: { variant: ["default", "primary", "borderless"] },
   TextField: { variant: ["longText", "number", "shortText", "obscured"] },
+  List: { direction: ["vertical", "horizontal"], align },
+  ChoicePicker: {
+    variant: ["multipleSelection", "mutuallyExclusive"],
+    displayStyle: ["checkbox", "chips"],
+  },
 };
 const forbiddenSegments = new Set(["__proto__", "constructor", "prototype"]);
 // The renderer rejects any other component id (UAX #31: XID_Start or _, then XID_Continue).
@@ -146,6 +233,103 @@ const checkValues = (name: string, component: Json): string | undefined => {
   return undefined;
 };
 
+// A value that is a literal of the right kind or a binding to the data model, and nothing that calls a function.
+const isText = (value: unknown): value is string => typeof value === "string";
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const dynamic = (literal: (value: unknown) => boolean) => (value: unknown) =>
+  literal(value) || isBinding(value);
+const dynamicText = dynamic(isText);
+const dynamicList = dynamic(
+  (value) => Array.isArray(value) && value.length <= maxOptions && value.every(isText),
+);
+const exactly = (value: unknown, keys: string[]): value is Json =>
+  isObject(value) && Object.keys(value).length === keys.length && keys.every((key) => key in value);
+const isOption = (option: unknown) =>
+  exactly(option, ["label", "value"]) && dynamicText(option.label) && isText(option.value);
+const isTab = (tab: unknown) =>
+  exactly(tab, ["title", "child"]) && dynamicText(tab.title) && isId(tab.child);
+const listOf = (item: (value: unknown) => boolean, max: number) => (value: unknown) =>
+  Array.isArray(value) && value.length >= 1 && value.length <= max && value.every(item);
+
+// What each property of the interactive components may be, with the hint the model is told, and which
+// must be there: the renderer drops a surface whose component lacks one, and the tool would report success.
+type Shape = [guard: (value: unknown) => boolean, hint: string];
+const shapes: Record<string, { required: string[]; values: Record<string, Shape> }> = {
+  Icon: {
+    required: ["name"],
+    values: {
+      name: [(v) => RENDER_UI_ICONS.includes(v as never), `one of ${RENDER_UI_ICONS.join(", ")}`],
+    },
+  },
+  List: { required: ["children"], values: {} },
+  Tabs: {
+    required: ["tabs"],
+    values: {
+      tabs: [
+        listOf(isTab, maxTabs),
+        `1 to ${maxTabs} items of exactly { title, child }: a title text and a child id`,
+      ],
+    },
+  },
+  Modal: {
+    required: ["trigger", "content"],
+    values: { trigger: [isId, "a component id"], content: [isId, "a component id"] },
+  },
+  CheckBox: {
+    required: ["label", "value"],
+    values: {
+      label: [dynamicText, "text or a binding"],
+      value: [dynamic((v) => typeof v === "boolean"), "true, false or a binding"],
+    },
+  },
+  ChoicePicker: {
+    required: ["options", "value"],
+    values: {
+      label: [dynamicText, "text or a binding"],
+      options: [
+        listOf(isOption, maxOptions),
+        `1 to ${maxOptions} items of exactly { label, value }: a label text and a value string`,
+      ],
+      value: [dynamicList, "a list of option value strings or a binding"],
+      filterable: [(v) => typeof v === "boolean", "true or false"],
+    },
+  },
+  Slider: {
+    required: ["value", "max"],
+    values: {
+      label: [dynamicText, "text or a binding"],
+      value: [dynamic(isNumber), "a number or a binding"],
+      min: [isNumber, "a number"],
+      max: [isNumber, "a number"],
+      steps: [(v) => Number.isInteger(v) && (v as number) >= 1, "an integer of 1 or more"],
+    },
+  },
+  DateTimeInput: {
+    required: ["value"],
+    values: {
+      label: [dynamicText, "text or a binding"],
+      value: [dynamicText, 'an ISO 8601 string ("" when unset) or a binding'],
+      enableDate: [(v) => typeof v === "boolean", "true or false"],
+      enableTime: [(v) => typeof v === "boolean", "true or false"],
+      min: [dynamicText, "an ISO 8601 string or a binding"],
+      max: [dynamicText, "an ISO 8601 string or a binding"],
+    },
+  },
+};
+
+const checkShape = (name: string, component: Json): string | undefined => {
+  const shape = shapes[name];
+  if (!shape) return undefined;
+  const label = `${name} "${String(component.id)}"`;
+  const missing = shape.required.find((key) => component[key] === undefined);
+  if (missing) return `${label} needs ${missing}`;
+  for (const [key, [guard, hint]] of Object.entries(shape.values))
+    if (component[key] !== undefined && !guard(component[key]))
+      return `${label} ${key} must be ${hint}`;
+  return undefined;
+};
+
 const checkComponent = (component: unknown): string | undefined => {
   if (!isObject(component)) return "a component must be an object";
   if (!isId(component.id))
@@ -162,7 +346,8 @@ const checkComponent = (component: unknown): string | undefined => {
     (name === "Button" ? checkAction(component.action) : undefined);
   if (problem) return problem;
   if (hasFunction(component)) return "function calls and function bindings are not allowed";
-  return hasUnsafeBinding(component) ? unsafeBindingMessage : undefined;
+  if (hasUnsafeBinding(component)) return unsafeBindingMessage;
+  return checkShape(name as string, component);
 };
 
 const checkMessage = (message: unknown): string | undefined => {
@@ -225,7 +410,14 @@ const checkTree = (surfaces: Map<string, Json[]>): string | undefined => {
       return `a surface has more than ${maxComponents} components in one call`;
     const seen = new Set<string>();
     for (const component of components) {
-      const refs = [component.child, ...((component.children as unknown[] | undefined) ?? [])];
+      const tabs = (component.tabs as { child?: unknown }[] | undefined) ?? [];
+      const refs = [
+        component.child,
+        component.trigger,
+        component.content,
+        ...((component.children as unknown[] | undefined) ?? []),
+        ...tabs.map((tab) => tab.child),
+      ];
       for (const ref of refs.filter((id): id is string => id !== undefined)) {
         if (seen.has(ref))
           return `component "${ref}" is a child more than one time; use each id once as a child`;
@@ -309,7 +501,9 @@ export const RENDER_UI_INSTRUCTION = [
   `Use ${RENDER_UI_TOOL} to show a small interactive form or card next to your answer when plain text is not enough.`,
   `Send A2UI 1.0 messages: each is { "version": "1.0", <one of createSurface | updateComponents | updateDataModel | deleteSurface>: {...} }.`,
   `createSurface needs a surfaceId; give the surface a component with id "root" in the same call.`,
-  `Allowed components: ${RENDER_UI_COMPONENTS.join(", ")}. Children are referenced by id (Column and Row: "children": [ids]; Card and Button: "child": id).`,
+  `Allowed components: ${RENDER_UI_COMPONENTS.join(", ")}. Children are referenced by id (Column, Row and List: "children": [ids]; Card and Button: "child": id; Tabs: "tabs": [{ "title", "child": id }], at most ${maxTabs}; Modal: "trigger": id, which opens the dialog and sends no action, and "content": id).`,
+  `Inputs keep their value in the data model: give CheckBox, Slider, ChoicePicker (a list of the chosen option values) and DateTimeInput (an ISO 8601 string, "" when unset) a "value" of { "@path": "/x" }, set the starting values with updateDataModel or the createSurface dataModel, and return them through a Button action context of { "@path": "/x" } bindings. ChoicePicker takes "options": [{ "label", "value" }], at most ${maxOptions}. Slider needs "max".`,
+  `Icon's "name" is one of: ${RENDER_UI_ICONS.join(", ")}.`,
   `Text is plain text only: no Markdown, no links, no images, no HTML. A Button needs "action": { "event": { "name", "userMessage"?, "context"? } } and nothing else; function calls are rejected. The event context holds plain values or { "@path": "/x" } bindings only.`,
   `Use each component id as a child once, and send at most ${maxComponents} components per surface in a call. Enum properties take the catalog's values (Text variant: caption or body; Button variant: default, primary or borderless).`,
   `When the user presses a button you get a user message {"version":"1.0","action":{"name","surfaceId","sourceComponentId","context"}}: answer it, and change the surface with updateComponents or updateDataModel instead of creating it again.`,
@@ -320,7 +514,7 @@ export const createRenderUiTool = () =>
   new FunctionTool({
     name: RENDER_UI_TOOL,
     description:
-      "Shows an interactive A2UI surface (text, layout, card, button, text field) in the chat. Returns the validated messages, or an error to fix and send again.",
+      "Shows an interactive A2UI surface (text, layout, card, button, inputs, tabs, modal, icons) in the chat. Returns the validated messages, or an error to fix and send again.",
     parameters: z.object({
       messages: z.array(z.record(z.string(), z.unknown())).describe("A2UI 1.0 messages."),
     }),

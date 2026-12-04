@@ -7,6 +7,8 @@ import {
 } from "@a2ui/web_core/v1_0";
 import { useEffect, useState } from "react";
 
+import { RunningContext, shadcnComponents } from "./a2ui-shadcn";
+
 type Surface = Parameters<typeof A2uiSurface>[0]["surface"];
 
 // RENDER_UI_COMPONENTS of @stage/tools/render-ui. The renderer gets only these and no function, so what
@@ -20,14 +22,32 @@ export const SURFACE_COMPONENTS = [
   "Divider",
   "Button",
   "TextField",
+  "Icon",
+  "List",
+  "Tabs",
+  "Modal",
+  "CheckBox",
+  "ChoicePicker",
+  "Slider",
+  "DateTimeInput",
 ];
+// The catalog's Lit parts, except the ones the app draws itself with shadcn (a2ui-shadcn.tsx).
 export const surfaceCatalog = basicCatalog.derive({
   catalogId: basicCatalog.id,
-  components: SURFACE_COMPONENTS,
+  components: SURFACE_COMPONENTS.map(
+    (name) => shadcnComponents.find((component) => component.name === name) ?? name,
+  ),
   functions: [],
 });
 
-type Component = { id?: unknown; child?: unknown; children?: unknown };
+type Component = {
+  id?: unknown;
+  child?: unknown;
+  children?: unknown;
+  trigger?: unknown;
+  content?: unknown;
+  tabs?: unknown;
+};
 type Payload = { surfaceId?: unknown; components?: unknown };
 
 const maxSurfaceComponents = 50;
@@ -36,8 +56,14 @@ const maxSurfaceComponents = 50;
 // thread: calls that each pass the tool's check cannot together build a shared-child tree.
 const fitsBudget = (components: Map<string, Component>) => {
   if (components.size > maxSurfaceComponents) return false;
-  const refs = [...components.values()].flatMap(({ child, children }) =>
-    [child, ...(Array.isArray(children) ? children : [])].filter((ref) => ref !== undefined),
+  const refs = [...components.values()].flatMap(({ child, children, trigger, content, tabs }) =>
+    [
+      child,
+      trigger,
+      content,
+      ...(Array.isArray(children) ? children : []),
+      ...(Array.isArray(tabs) ? tabs.map((tab: { child?: unknown } | null) => tab?.child) : []),
+    ].filter((ref) => ref !== undefined),
   );
   return new Set(refs).size === refs.length;
 };
@@ -137,12 +163,14 @@ export default function A2uiSurfaces({
     ids.has(surface.id),
   );
   return (
-    <div className="a2ui-themed mt-2 space-y-2">
-      {surfaces.map((surface) => (
-        <div key={surface.id} inert={running}>
-          <A2uiSurface surface={surface as unknown as Surface} />
-        </div>
-      ))}
-    </div>
+    <RunningContext.Provider value={running === true}>
+      <div className="a2ui-themed mt-2 space-y-2">
+        {surfaces.map((surface) => (
+          <div key={surface.id} inert={running}>
+            <A2uiSurface surface={surface as unknown as Surface} />
+          </div>
+        ))}
+      </div>
+    </RunningContext.Provider>
   );
 }

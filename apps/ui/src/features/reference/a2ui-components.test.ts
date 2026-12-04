@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import {
   RENDER_UI_CATALOG_ID,
   RENDER_UI_COMPONENTS,
+  validateRenderUi,
 } from "../../../../../packages/tools/src/render-ui";
 import { SURFACE_COMPONENTS, createSurfaceFeed } from "../assistant/assistant-a2ui";
 import { a2uiComponents, compositions, toMessages } from "./a2ui-components";
@@ -39,4 +40,10 @@ test("the examples ask for the catalog the tool forces", () => {
     createSurface: { catalogId: string };
   }[];
   expect(open?.createSurface.catalogId).toBe(RENDER_UI_CATALOG_ID);
+});
+
+test("every example is also one the render_ui tool lets through, so an agent can send it", () => {
+  const examples = [...a2uiComponents.flatMap((doc) => doc.examples), ...compositions];
+  for (const example of examples)
+    expect(validateRenderUi(toMessages(example)), example.title).not.toHaveProperty("error");
 });

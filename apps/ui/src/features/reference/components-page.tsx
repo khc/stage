@@ -10,7 +10,10 @@ import { LazyA2uiSurfaces } from "@/features/assistant/assistant-a2ui-lazy";
 
 import { a2uiComponents, compositions, toMessages, type Example } from "./a2ui-components";
 
-const showAction = (action: { name: string }) => toast(`Action: ${action.name}`);
+const showAction = ({ name, context }: { name: string; context?: Record<string, unknown> }) =>
+  toast(`Action: ${name}`, {
+    description: context && Object.keys(context).length ? JSON.stringify(context) : undefined,
+  });
 
 // One surface as the chat draws it, with the messages an agent would send for it.
 function ExampleSurface({ example }: { example: Example }) {

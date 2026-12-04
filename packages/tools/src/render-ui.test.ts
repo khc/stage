@@ -35,7 +35,7 @@ const invalid = async (messages: unknown, detail?: RegExp) => {
   if (detail) expect(result.detail).toMatch(detail);
 };
 
-test("names the tool and lists the seven components", () => {
+test("names the tool and lists the components it allows", () => {
   expect(RENDER_UI_TOOL).toBe("render_ui");
   expect(createRenderUiTool().name).toBe(RENDER_UI_TOOL);
   expect(RENDER_UI_COMPONENTS).toEqual([
@@ -46,6 +46,14 @@ test("names the tool and lists the seven components", () => {
     "Divider",
     "Button",
     "TextField",
+    "Icon",
+    "List",
+    "Tabs",
+    "Modal",
+    "CheckBox",
+    "ChoicePicker",
+    "Slider",
+    "DateTimeInput",
   ]);
 });
 
@@ -95,7 +103,7 @@ test("a createSurface needs a root component in the same call", async () => {
   await invalid([create(), update([text("x", "title")])], /root/);
 });
 
-test("only the seven components and their own properties are accepted", async () => {
+test("only the allowed components and their own properties are accepted", async () => {
   await invalid(
     [create(), update([{ id: "root", component: "Image", url: "https://e.example/a.png" }])],
     /Image/,
@@ -335,4 +343,215 @@ test("two components with the same id in one message are rejected: the renderer 
   expect(
     (await run([create(), update([text("one")]), update([text("two")])])).error,
   ).toBeUndefined();
+});
+
+const ok = async (...components: unknown[]) => {
+  const result = await run([create(), update(components)]);
+  expect(result.error, JSON.stringify(result)).toBeUndefined();
+};
+const bad = (components: unknown[], detail: RegExp) =>
+  invalid([create(), update(components)], detail);
+const at = (path: string) => ({ "@path": path });
+
+test("Icon takes one of the built-in names and nothing else: no path, no binding", async () => {
+  await ok({ id: "root", component: "Icon", name: "calendarToday" });
+  await bad([{ id: "root", component: "Icon", name: "calendar_today" }], /name/);
+  await bad([{ id: "root", component: "Icon", name: { svgPath: "M0 0h24v24H0z" } }], /name/);
+  await bad([{ id: "root", component: "Icon", name: at("/icon") }], /name/);
+  await bad([{ id: "root", component: "Icon" }], /name/);
+});
+
+test("List and Modal reference their children by id, each used once", async () => {
+  await ok(
+    {
+      id: "root",
+      component: "List",
+      children: ["a", "b"],
+      direction: "horizontal",
+      align: "center",
+    },
+    text("x", "a"),
+    text("y", "b"),
+  );
+  await bad(
+    [{ id: "root", component: "List", children: ["a"], direction: "diagonal" }],
+    /direction/,
+  );
+  await bad([{ id: "root", component: "List" }], /children/);
+  await ok(
+    { id: "root", component: "Modal", trigger: "open", content: "body" },
+    { id: "open", component: "Button", child: "label", action: { event: { name: "x" } } },
+    text("Open", "label"),
+    text("Inside", "body"),
+  );
+  await bad([{ id: "root", component: "Modal", trigger: "open" }], /content/);
+  await bad([{ id: "root", component: "Modal", trigger: "a", content: { id: "b" } }], /content/);
+  await bad(
+    [
+      { id: "root", component: "Column", children: ["m", "t"] },
+      { id: "m", component: "Modal", trigger: "t", content: "b" },
+      text("x", "t"),
+      text("y", "b"),
+    ],
+    /more than one/,
+  );
+});
+
+test("Tabs are a short list of { title, child }, each child used once", async () => {
+  const tabs = [
+    { title: "One", child: "a" },
+    { title: at("/second"), child: "b" },
+  ];
+  await ok({ id: "root", component: "Tabs", tabs }, text("x", "a"), text("y", "b"));
+  await bad([{ id: "root", component: "Tabs", tabs: [] }], /tabs/);
+  await bad([{ id: "root", component: "Tabs" }], /tabs/);
+  await bad(
+    [{ id: "root", component: "Tabs", tabs: [{ title: "x", child: "a", extra: 1 }] }],
+    /tabs/,
+  );
+  await bad([{ id: "root", component: "Tabs", tabs: [{ title: 1, child: "a" }] }], /tabs/);
+  await bad(
+    [{ id: "root", component: "Tabs", tabs: [{ title: "x", child: { id: "a" } }] }],
+    /tabs/,
+  );
+  const many = Array.from({ length: 11 }, (_, i) => ({ title: `t${i}`, child: `c${i}` }));
+  await bad([{ id: "root", component: "Tabs", tabs: many }], /tabs/);
+  await bad(
+    [
+      {
+        id: "root",
+        component: "Tabs",
+        tabs: [
+          { title: "x", child: "a" },
+          { title: "y", child: "a" },
+        ],
+      },
+      text("x", "a"),
+    ],
+    /more than one/,
+  );
+});
+
+test("CheckBox and Slider take a literal or a data binding, and a function is rejected", async () => {
+  await ok({ id: "root", component: "CheckBox", label: "Agree", value: at("/agree") });
+  await ok({ id: "root", component: "CheckBox", label: "Agree", value: true });
+  await bad([{ id: "root", component: "CheckBox", label: "Agree", value: "yes" }], /value/);
+  await bad([{ id: "root", component: "CheckBox", value: true }], /label/);
+  await ok({
+    id: "root",
+    component: "Slider",
+    label: "Volume",
+    value: at("/v"),
+    min: 0,
+    max: 10,
+    steps: 5,
+  });
+  await bad([{ id: "root", component: "Slider", value: 1 }], /max/);
+  await bad([{ id: "root", component: "Slider", value: "1", max: 10 }], /value/);
+  await bad([{ id: "root", component: "Slider", value: 1, max: 10, steps: 0 }], /steps/);
+  await bad([{ id: "root", component: "Slider", value: 1, max: 10, steps: 1.5 }], /steps/);
+  await bad([{ id: "root", component: "Slider", value: 1, max: "10" }], /max/);
+  await bad(
+    [
+      {
+        id: "root",
+        component: "CheckBox",
+        label: "x",
+        value: { "@call": "not", args: { value: true } },
+      },
+    ],
+    /function/,
+  );
+});
+
+test("ChoicePicker takes options of { label, value } and a value list or binding", async () => {
+  const options = [
+    { label: "Red", value: "r" },
+    { label: "Blue", value: "b" },
+  ];
+  await ok({
+    id: "root",
+    component: "ChoicePicker",
+    label: "Colour",
+    options,
+    value: at("/colour"),
+    variant: "multipleSelection",
+    displayStyle: "chips",
+    filterable: true,
+  });
+  await ok({ id: "root", component: "ChoicePicker", options, value: ["r"] });
+  await bad([{ id: "root", component: "ChoicePicker", value: ["r"] }], /options/);
+  await bad([{ id: "root", component: "ChoicePicker", options }], /value/);
+  await bad([{ id: "root", component: "ChoicePicker", options, value: "r" }], /value/);
+  await bad([{ id: "root", component: "ChoicePicker", options, value: [1] }], /value/);
+  await bad(
+    [{ id: "root", component: "ChoicePicker", options: [{ label: "Red" }], value: [] }],
+    /options/,
+  );
+  await bad(
+    [
+      {
+        id: "root",
+        component: "ChoicePicker",
+        options: [{ label: "R", value: "r", x: 1 }],
+        value: [],
+      },
+    ],
+    /options/,
+  );
+  await bad(
+    [{ id: "root", component: "ChoicePicker", options, value: [], variant: "many" }],
+    /variant/,
+  );
+  await bad(
+    [{ id: "root", component: "ChoicePicker", options, value: [], displayStyle: "grid" }],
+    /displayStyle/,
+  );
+  await bad(
+    [{ id: "root", component: "ChoicePicker", options, value: [], filterable: "yes" }],
+    /filterable/,
+  );
+  const many = Array.from({ length: 51 }, (_, i) => ({ label: `o${i}`, value: `${i}` }));
+  await bad([{ id: "root", component: "ChoicePicker", options: many, value: [] }], /options/);
+});
+
+test("DateTimeInput takes an ISO string or binding and booleans for what it asks", async () => {
+  await ok({
+    id: "root",
+    component: "DateTimeInput",
+    label: "When",
+    value: at("/when"),
+    enableDate: true,
+    enableTime: true,
+    min: "2025-01-01",
+    max: "2025-12-31",
+  });
+  await ok({ id: "root", component: "DateTimeInput", value: "" });
+  await bad([{ id: "root", component: "DateTimeInput" }], /value/);
+  await bad([{ id: "root", component: "DateTimeInput", value: 5 }], /value/);
+  await bad(
+    [{ id: "root", component: "DateTimeInput", value: "", enableDate: "yes" }],
+    /enableDate/,
+  );
+  await bad([{ id: "root", component: "DateTimeInput", value: "", min: 3 }], /min/);
+});
+
+test("the text of the new components is plain too: no Markdown link or HTML", async () => {
+  await bad(
+    [{ id: "root", component: "CheckBox", label: "[x](https://e.example)", value: true }],
+    /plain/,
+  );
+  await bad(
+    [{ id: "root", component: "ChoicePicker", options: [{ label: "<b>", value: "a" }], value: [] }],
+    /plain/,
+  );
+  await bad(
+    [{ id: "root", component: "Tabs", tabs: [{ title: "![i](u)", child: "a" }] }, text("x", "a")],
+    /plain/,
+  );
+});
+
+test("the instruction names every component it allows", () => {
+  for (const name of RENDER_UI_COMPONENTS) expect(RENDER_UI_INSTRUCTION).toContain(name);
+  expect(RENDER_UI_INSTRUCTION).toContain("@path");
 });
