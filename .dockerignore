@@ -4,6 +4,7 @@
 **/.plans
 **/.sidecar
 **/*.test.ts
+**/*.test.tsx
 docker
 .dockerignore
 **/dist
