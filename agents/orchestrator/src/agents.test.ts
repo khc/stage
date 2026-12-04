@@ -10,6 +10,7 @@ import {
   type LlmRequest,
   type LlmResponse,
 } from "@google/adk";
+import { createTaskAgent } from "@stage/agents/runtime";
 import { describeAgents } from "@stage/agents/spec";
 
 import { agentSet, createOrchestratorAgent, orchestratorAgent } from "./agents";
@@ -208,6 +209,68 @@ test("calls the agent its model chose over A2A and answers from its reply", asyn
   // The request names the task and the session of this run as the parent of the delegated task.
   expect((sent[0] as { message: { metadata: unknown } }).message.metadata).toMatchObject({
     "stage:parent": { taskId: "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10", sessionId: session.id },
+  });
+});
+
+test("sends the parent reference through the runtime when TASK_ID is absent from env (serve mode)", async () => {
+  const toolset = new RemoteAgentsToolset({
+    registry: () => ({
+      listAll: async () => [
+        { jobName: "orchestrator-agents", name: "orchestrator" },
+        {
+          jobName: "generic-agents",
+          name: "assistant",
+          description: "Answers questions",
+          inputSchema: { type: "string" },
+        },
+      ],
+    }),
+    env: {
+      GATEWAY_URL: `http://127.0.0.1:${gateway.port}`,
+      JOB_NAME: "orchestrator-agents",
+    },
+  });
+  const model = new ScriptedModel([
+    {
+      content: {
+        role: "model",
+        parts: [
+          {
+            functionCall: {
+              name: "generic-agents__assistant",
+              args: { request: "cast of friends" },
+            },
+          },
+        ],
+      },
+    },
+    { content: { role: "model", parts: [{ text: "Done" }] } },
+  ]);
+  const taskId = "2a9e7c10-4b8d-4f6a-9c31-7e5d2a1b8f04";
+  const sessions = new InMemorySessionService();
+  const session = await sessions.createSession({ appName: "stage", userId: "user" });
+  const runner = new Runner({
+    agent: createOrchestratorAgent({ model, toolset }),
+    appName: "stage",
+    sessionService: sessions,
+  });
+  const sessionService = Object.assign(sessions, {
+    getSession: async () => Object.assign(session, { taskId }),
+    startRun: async () => {},
+    finishRun: async () => {},
+  });
+  const run = createTaskAgent(
+    { sessionService, runAsync: runner.runAsync.bind(runner) } as never,
+    undefined,
+    undefined,
+    undefined,
+    "quick",
+  );
+
+  sent.length = 0;
+  expect(await run("cast of friends", taskId, session.id)).toBe("Done");
+  expect((sent[0] as { message: { metadata: unknown } }).message.metadata).toMatchObject({
+    "stage:parent": { taskId, sessionId: session.id },
   });
 });
 

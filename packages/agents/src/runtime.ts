@@ -4,6 +4,7 @@ import { annotateJob } from "@stage/http/otel";
 
 import { publisherFromEnv, type PublishEvent } from "./event-publisher";
 import { runWithModel } from "./model";
+import { parentRefSchema, runWithParent } from "./parent-ref";
 import type { RunMode } from "./run-mode";
 import { FirestoreSessionService, toSessionName } from "./session-service";
 import { checkInput, type AgentSet } from "./spec";
@@ -110,8 +111,11 @@ export const createTaskAgent =
     let reply: string;
     try {
       const llm = await resolveModel?.();
-      const run = () =>
+      const parent = parentRefSchema.safeParse({ taskId, sessionId: session.id });
+      const runSessionOnce = () =>
         runSession(runner, owner, session.id, message, taskId, publish, abortSignal);
+      const run = () =>
+        parent.success ? runWithParent(parent.data, runSessionOnce) : runSessionOnce();
       reply = await (llm ? runWithModel(llm, run) : run());
     } catch (err) {
       await runner.sessionService

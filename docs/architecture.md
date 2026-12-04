@@ -88,5 +88,6 @@ The root `package.json` pins `@google/genai` (2.32.0), `google-gax` (6.17.0) and
 
 - [Configuration](configuration.md): environment variables
 - [API](api.md): the routes the dashboard uses
+- [Data models](data-models.md) for service schemas, Firestore records, and event payloads
 - [Agents](agents.md): agent apps, registry and run modes
 - [Naming rules](naming-rules.md): resource, image and agent names

@@ -15,6 +15,15 @@ tasks:
       - task: build:control-service
       - task: build:ui
 
+  build:affected:
+    desc: Build only the images whose files changed in git (staged, unstaged and untracked, against HEAD; rules in scripts/affected-builds.ts)
+    vars:
+      BUILDS:
+        sh: bun scripts/affected-builds.ts {{.JOBS}}
+    cmds:
+      - for: { var: BUILDS, split: "\n" }
+        cmd: task {{.ITEM}}
+
   build:agents:
     desc: Build the agent images, one per job in JOBS; run register-agents afterwards if the agents changed
     cmds:

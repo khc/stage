@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 
 import { createRoutedLlm } from "./model";
+import { currentParent, type ParentRef } from "./parent-ref";
 import { createRunAgent, createTaskAgent } from "./runtime";
 import type { AgentSet } from "./spec";
 
@@ -382,4 +383,26 @@ test("passes no abort signal to the runner when none is given", async () => {
   const sessionService = { createSession: mock(async () => ({ id: "s1" })), ...runs() };
   await createTaskAgent({ sessionService, runAsync } as never)("hi");
   expect(runAsync.mock.calls[0]![0]).not.toHaveProperty("abortSignal");
+});
+
+test("exposes the run's task and session as the async parent context during execution", async () => {
+  let seen: ParentRef | undefined;
+  const { run } = setup(async function* () {
+    seen = currentParent();
+    yield reply("ok");
+  });
+  const taskId = crypto.randomUUID();
+  await run("hi", taskId);
+  expect(seen).toEqual({ taskId, sessionId: "s1" });
+  expect(currentParent()).toBeUndefined();
+});
+
+test("exposes no parent context when the run has no valid task id", async () => {
+  let seen: ParentRef | undefined = { taskId: crypto.randomUUID(), sessionId: "stale" };
+  const { run } = setup(async function* () {
+    seen = currentParent();
+    yield reply("ok");
+  });
+  await run("hi");
+  expect(seen).toBeUndefined();
 });

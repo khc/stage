@@ -68,9 +68,11 @@ A run uses the first of these that is set:
 | ---------------- | -------------------------------------------------------------------- |
 | `google`         | Gemini API                                                           |
 | `google-express` | Vertex AI express-mode key. Generation only, with no model-list call |
-| `openai`         | Any OpenAI-compatible server, with a `baseUrl`                       |
+| `openai`         | OpenAI or a compatible Chat Completions server                       |
 
 A model is selectable when its provider is enabled, the model is in the provider's `models` list, and it is not in `disabledModels`. Otherwise the API answers `400 unknown_model`. A provider's API key is write-only: responses show `hasApiKey` and `apiKeyHint`.
+
+See the [AI model reference](models.md) for bundled model IDs, provider discovery, and what happens when a saved model becomes unavailable.
 
 ## Event streaming
 

@@ -9,7 +9,7 @@ import {
 } from "@google/adk";
 import { RemoteA2AAgent, type RemoteA2AAgentConfig } from "@google/adk/a2a";
 import type { AgentRegistry, JsonSchema } from "@stage/agents/agent-registry";
-import { A2A_PARENT_KEY, parentRefSchema } from "@stage/agents/parent-ref";
+import { A2A_PARENT_KEY, currentParent, parentRefSchema } from "@stage/agents/parent-ref";
 import { A2A_MODE_KEY, type RunMode } from "@stage/agents/run-mode";
 import { agentNameSchema } from "@stage/agents/spec";
 import { z } from "zod";
@@ -81,12 +81,14 @@ export class RemoteAgentsToolset extends BaseToolset {
   // ADK asks for the tools on every model request; the registry is read once per invocation.
   async getTools(context?: ReadonlyContext): Promise<BaseTool[]> {
     const invocationId = context?.invocationId;
-    if (this.cached && this.cached.invocationId === invocationId) return this.cached.tools;
+    if (invocationId && this.cached?.invocationId === invocationId) return this.cached.tools;
     const tools = this.load(context?.sessionId);
-    this.cached = { invocationId, tools };
-    tools.catch(() => {
-      if (this.cached?.tools === tools) this.cached = undefined;
-    });
+    if (invocationId) {
+      this.cached = { invocationId, tools };
+      tools.catch(() => {
+        if (this.cached?.tools === tools) this.cached = undefined;
+      });
+    }
     return tools;
   }
 
@@ -101,8 +103,9 @@ export class RemoteAgentsToolset extends BaseToolset {
     const resolveAgentCardOptions =
       env.GATEWAY_ALLOW_INSECURE === "true" ? { allowInsecureRpc: true } : undefined;
     // Every request names the task and the session of this run, so the gateway can record the task
-    // it creates as a sub-task. A job runs under TASK_ID; without a valid one nothing is sent.
-    const parent = parentRefSchema.safeParse({ taskId: env.TASK_ID, sessionId });
+    // it creates as a sub-task. The runtime sets the parent in async context (needed on a shared
+    // quick service host, where TASK_ID is not in env); a standalone run falls back to TASK_ID.
+    const parent = parentRefSchema.safeParse(currentParent() ?? { taskId: env.TASK_ID, sessionId });
     // An agent with modes gets one remote agent per mode, because the callbacks are fixed per agent:
     // parallel calls to the same agent in different modes must not share a mutable mode.
     const callbacksFor = (mode?: RunMode) => {

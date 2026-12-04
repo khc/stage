@@ -2,6 +2,7 @@ import { expect, mock, test } from "bun:test";
 
 import { FunctionTool, type ReadonlyContext } from "@google/adk";
 import { RemoteA2AAgent, type RemoteA2AAgentConfig } from "@google/adk/a2a";
+import { runWithParent } from "@stage/agents/parent-ref";
 
 import { RemoteAgentsToolset } from "./remote-agents";
 
@@ -155,6 +156,30 @@ test("names the orchestrator's task and session in every request to another agen
     existing: 1,
     "stage:parent": { taskId, sessionId: "s-1" },
   });
+});
+
+test("uses the runtime's async parent context when TASK_ID is not set in env (serve mode)", async () => {
+  const otherTaskId = "2a9e7c10-4b8d-4f6a-9c31-7e5d2a1b8f04";
+  const { toolset, configs } = setup();
+  await Promise.all([
+    runWithParent({ taskId, sessionId: "s-1" }, () => toolset.getTools(context("i1", "s-1"))),
+    runWithParent({ taskId: otherTaskId, sessionId: "s-2" }, () =>
+      toolset.getTools(context("i2", "s-2")),
+    ),
+  ]);
+  const metas = await Promise.all(configs.map(metadataOf));
+  expect(metas).toContainEqual({ "stage:parent": { taskId, sessionId: "s-1" } });
+  expect(metas).toContainEqual({ "stage:parent": { taskId: otherTaskId, sessionId: "s-2" } });
+});
+
+test("does not reuse cached tools across calls without an invocation id", async () => {
+  const otherTaskId = "2a9e7c10-4b8d-4f6a-9c31-7e5d2a1b8f04";
+  const { toolset, configs } = setup();
+  await runWithParent({ taskId, sessionId: "s-1" }, () => toolset.getTools());
+  await runWithParent({ taskId: otherTaskId, sessionId: "s-2" }, () => toolset.getTools());
+  const metas = await Promise.all(configs.map(metadataOf));
+  expect(metas).toContainEqual({ "stage:parent": { taskId, sessionId: "s-1" } });
+  expect(metas).toContainEqual({ "stage:parent": { taskId: otherTaskId, sessionId: "s-2" } });
 });
 
 test.each([

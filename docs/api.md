@@ -2,9 +2,11 @@
 
 The control service is an HTTP API on `http://localhost:3000`. While it runs, the interactive reference (Scalar) is at <http://localhost:3000/docs> and the OpenAPI 3.1 document is at <http://localhost:3000/openapi.json>. Both are generated from the routes, and the dashboard's types come from the same source. This page explains how the routes fit together; the generated reference lists every field.
 
+The [data model reference](data-models.md) describes the request bodies, response shapes, and stored records behind these routes.
+
 - **There is no authentication yet.** Keep the service on `127.0.0.1`.
 - **Errors** are JSON: `{ "error": "<code>" }` with a snake_case code. A failing dependency (Firestore, Cloud Run, Pub/Sub) answers `502` with a short code and no detail, which is logged on the server. Every response carries an `x-request-id` header.
-- **Ids** in paths must be UUIDs, except session ids, which are matched exactly. Task ids are normalised to lowercase. An invalid id answers `400`.
+- **Path IDs** use UUIDs for tasks and providers. Session IDs are matched exactly, and document IDs are lowercase SHA-256 checksums. Job and agent paths use names. Task IDs are normalised to lowercase. Invalid path parameters answer `400`.
 
 ## Routes
 
@@ -56,7 +58,7 @@ Deleting does not stop runs in progress, and open event streams stay open until 
 
 ### Run a task
 
-`POST /tasks/:taskId/run` needs no body. It starts the task's job and answers `202`:
+`POST /tasks/:taskId/run` needs no body. It starts the task's job and answers `202` with an `operation`. When the request supplies a message and creates a new session, the response also includes `sessionId`:
 
 ```json
 { "operation": "<Cloud Run operation name>", "sessionId": "<session id>" }
@@ -69,7 +71,7 @@ The optional JSON body picks the host and the model:
 | Field                  | Meaning                                                                                                                                  |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`                 | `workflow` (default) starts the Cloud Run job in the background. `quick` calls the agent's service. See [run modes](agents.md#run-modes) |
-| `model`                | `{ "providerId", "model" }` for this run only                                                                                            |
+| `model`                | `{ "providerId", "model" }` for the supplied `message` only. Include a `message` when selecting a model.                                 |
 | `sessionId`, `message` | Resume a session, see below                                                                                                              |
 
 A body that is not JSON, or a `mode` in the query string, answers `400 invalid_request`. A body with an invalid `mode` answers `400 invalid_mode`.
