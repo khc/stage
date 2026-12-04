@@ -54,6 +54,10 @@ const ProvidersPage = lazyNamed(
   () => import("@/features/settings/providers-page"),
   "ProvidersPage",
 );
+const ComponentsPage = lazyNamed(
+  () => import("@/features/reference/components-page"),
+  "ComponentsPage",
+);
 const NewTaskDialog = lazyNamed(() => import("@/features/tasks/new-task-dialog"), "NewTaskDialog");
 const TaskSheet = lazyNamed(() => import("@/features/tasks/task-sheet"), "TaskSheet");
 const TasksPanel = lazyNamed(() => import("@/features/tasks/tasks-panel"), "TasksPanel");
@@ -100,6 +104,12 @@ const captions: Record<string, Caption> = {
     title: "Providers",
     subtitle: "Configure model providers and API credentials.",
   },
+  "/reference/components": {
+    crumb: "Components",
+    eyebrow: "A2UI",
+    title: "Components",
+    subtitle: "Every component an agent can show with render_ui, as the chat draws it.",
+  },
   "/settings/assistant": {
     crumb: "Assistant",
     eyebrow: "Preferences",
@@ -122,10 +132,12 @@ function Shell() {
   const section = `/${pathname.split("/")[1]}`;
   const isAssistant = useIsAssistant();
   const isSettings = section === "/settings";
+  const isReference = section === "/reference";
   const tasksQuery = useTasks();
   const jobsQuery = useJobs();
   const { crumb, eyebrow, title, subtitle } =
-    captions[isAssistant ? "/" : isSettings ? pathname : section] ?? captions["/overview"]!;
+    captions[isAssistant ? "/" : isSettings || isReference ? pathname : section] ??
+    captions["/overview"]!;
   const jobs = jobsQuery.data?.jobs ?? [];
   const openJob = search.job ? jobs.find((job) => shortJobName(job) === search.job) : undefined;
   const refreshing = tasksQuery.isFetching || jobsQuery.isFetching;
@@ -158,7 +170,7 @@ function Shell() {
             aria-label="Breadcrumb"
             className="flex items-center gap-1 text-sm text-muted-foreground"
           >
-            {isSettings ? "Settings" : "Workspace"}
+            {isSettings ? "Settings" : isReference ? "Reference" : "Workspace"}
             <ChevronRight className="size-3.5" />
             <strong className="font-medium text-foreground">{crumb}</strong>
           </nav>
@@ -455,6 +467,11 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: "/settings/assistant",
     component: AssistantSettingsPage,
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/reference/components",
+    component: ComponentsPage,
   }),
 ]);
 

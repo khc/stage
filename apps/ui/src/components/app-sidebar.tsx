@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BookOpen, Bot, KeyRound, Layers3, LayoutDashboard, Server } from "lucide-react";
+import { BookOpen, Bot, KeyRound, Layers3, LayoutDashboard, Server, Shapes } from "lucide-react";
 import type * as React from "react";
 
 import { FontPicker } from "@/components/font-picker";
@@ -147,6 +147,16 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuItem>
               <span className="block px-2 py-1.5 text-sm font-medium">Reference</span>
               <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-1.5">
+                <SidebarMenuSubItem>
+                  <SidebarMenuSubButton
+                    className={navItem}
+                    isActive={pathname === "/reference/components"}
+                    render={<Link to="/reference/components" />}
+                  >
+                    <Shapes />
+                    <span>Components</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
                 <SidebarMenuSubItem>
                   <SidebarMenuSubButton
                     className={navItem}

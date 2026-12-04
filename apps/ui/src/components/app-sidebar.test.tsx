@@ -60,5 +60,8 @@ test("AppSidebar renders the Assistant link on top of the left side panel before
   expect(html).toMatch(/<a[^>]*href="\/tasks"[^>]*>.*?<svg.*?Tasks/);
   expect(html).toMatch(/<a[^>]*href="\/jobs"[^>]*>.*?<svg.*?Jobs/);
   expect(html).toMatch(/<a[^>]*href="\/settings\/providers"[^>]*>.*?<svg.*?Providers/);
+  expect(html).toMatch(/<a[^>]*href="\/reference\/components"[^>]*>.*?<svg.*?Components/);
+  expect(html.indexOf("Components")).toBeGreaterThan(referenceIdx);
+  expect(html.indexOf("Components")).toBeLessThan(html.indexOf("API reference"));
   expect(html).toMatch(/<a[^>]*href="\/docs"[^>]*>.*?<svg.*?API reference/);
 });
