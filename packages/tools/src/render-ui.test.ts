@@ -54,6 +54,7 @@ test("names the tool and lists the components it allows", () => {
     "ChoicePicker",
     "Slider",
     "DateTimeInput",
+    "Table",
   ]);
 });
 
@@ -548,6 +549,78 @@ test("the text of the new components is plain too: no Markdown link or HTML", as
   await bad(
     [{ id: "root", component: "Tabs", tabs: [{ title: "![i](u)", child: "a" }] }, text("x", "a")],
     /plain/,
+  );
+});
+
+const columns = [
+  { key: "name", title: "Name", sortable: true },
+  { key: "qty", title: "Qty" },
+];
+
+test("Table takes columns of { key, title, sortable? } and rows of plain cells, or a binding to them", async () => {
+  await ok({
+    id: "root",
+    component: "Table",
+    columns,
+    rows: [
+      { name: "Tea", qty: 2 },
+      { name: "Milk", qty: null },
+    ],
+  });
+  await ok({ id: "root", component: "Table", label: "Order", columns, rows: at("/rows") });
+  await ok({ id: "root", component: "Table", columns: [{ key: "a", title: at("/t") }], rows: [] });
+  await bad([{ id: "root", component: "Table", rows: [] }], /needs columns/);
+  await bad([{ id: "root", component: "Table", columns }], /needs rows/);
+  await bad([{ id: "root", component: "Table", columns: [], rows: [] }], /columns/);
+  await bad([{ id: "root", component: "Table", columns: [{ key: "a" }], rows: [] }], /columns/);
+  await bad(
+    [{ id: "root", component: "Table", columns: [{ key: "a b", title: "A" }], rows: [] }],
+    /columns/,
+  );
+  await bad(
+    [{ id: "root", component: "Table", columns: [{ key: "__proto__", title: "A" }], rows: [] }],
+    /columns/,
+  );
+  await bad(
+    [
+      {
+        id: "root",
+        component: "Table",
+        columns: [{ key: "a", title: "A", sortable: "yes" }],
+        rows: [],
+      },
+    ],
+    /columns/,
+  );
+  await bad(
+    [{ id: "root", component: "Table", columns: [{ key: "a", title: "A", width: 3 }], rows: [] }],
+    /columns/,
+  );
+  await bad([{ id: "root", component: "Table", columns, rows: [["Tea", 2]] }], /rows/);
+  await bad([{ id: "root", component: "Table", columns, rows: [{ name: { a: 1 } }] }], /rows/);
+  await bad([{ id: "root", component: "Table", columns, rows: [{ name: [1] }] }], /rows/);
+  await bad([{ id: "root", component: "Table", columns, rows: "x" }], /rows/);
+  await bad([{ id: "root", component: "Table", columns, rows: [], children: ["a"] }], /children/);
+});
+
+test("Table has at most 12 columns and 100 rows, and its cells are plain text", async () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `c${i}`, title: "T" }));
+  await ok({ id: "root", component: "Table", columns: many(12), rows: [] });
+  await bad([{ id: "root", component: "Table", columns: many(13), rows: [] }], /columns/);
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `r${i}` }));
+  await ok({ id: "root", component: "Table", columns, rows: rows(100) });
+  await bad([{ id: "root", component: "Table", columns, rows: rows(101) }], /rows/);
+  await bad(
+    [{ id: "root", component: "Table", columns, rows: [{ name: "[x](https://e.example)" }] }],
+    /plain/,
+  );
+  await bad(
+    [{ id: "root", component: "Table", columns: [{ key: "a", title: "<b>" }], rows: [] }],
+    /plain/,
+  );
+  await bad(
+    [{ id: "root", component: "Table", columns, rows: [{ name: { "@call": "openUrl" } }] }],
+    /function/,
   );
 });
 

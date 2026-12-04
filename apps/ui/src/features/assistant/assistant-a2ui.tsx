@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { RunningContext, shadcnComponents } from "./a2ui-shadcn";
+import { tableComponent } from "./a2ui-table";
 
 type Surface = Parameters<typeof A2uiSurface>[0]["surface"];
 
@@ -30,12 +31,15 @@ export const SURFACE_COMPONENTS = [
   "ChoicePicker",
   "Slider",
   "DateTimeInput",
+  "Table",
 ];
-// The catalog's Lit parts, except the ones the app draws itself with shadcn (a2ui-shadcn.tsx).
+// The catalog's Lit parts, except the ones the app draws itself with shadcn (a2ui-shadcn.tsx), and the
+// Table, which the Basic catalog does not have (a2ui-table.tsx).
+const ownComponents = [...shadcnComponents, tableComponent];
 export const surfaceCatalog = basicCatalog.derive({
   catalogId: basicCatalog.id,
   components: SURFACE_COMPONENTS.map(
-    (name) => shadcnComponents.find((component) => component.name === name) ?? name,
+    (name) => ownComponents.find((component) => component.name === name) ?? name,
   ),
   functions: [],
 });

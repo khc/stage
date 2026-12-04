@@ -493,6 +493,90 @@ export const a2uiComponents: ComponentDoc[] = [
       },
     ],
   },
+  {
+    name: "Table",
+    summary:
+      "Stage's own component, not the Basic catalog's: a header of column names over rows of plain cells. A column marked sortable sorts the rows when its name is pressed: ascending, descending, then the given order. Rows are paged ten to a page.",
+    properties: "label, columns (key, title, sortable), rows",
+    examples: [
+      {
+        title: "Sortable columns",
+        components: [
+          {
+            id: "root",
+            component: "Table",
+            label: "Stock",
+            columns: [
+              { key: "item", title: "Item", sortable: true },
+              { key: "qty", title: "Quantity", sortable: true },
+              { key: "note", title: "Note" },
+            ],
+            rows: [
+              { item: "Pear", qty: 10, note: "Ripe" },
+              { item: "Apple", qty: 9 },
+              { item: "Fig", qty: 100, note: "Dried" },
+              { item: "Cherry", qty: null, note: "Out of season" },
+            ],
+          },
+        ],
+      },
+      {
+        title: "Rows from the data model",
+        data: {
+          orders: [
+            { id: "1042", customer: "Ada Lovelace", total: 120.5 },
+            { id: "1043", customer: "Grace Hopper", total: 89 },
+            { id: "1044", customer: "Alan Turing", total: 240 },
+          ],
+        },
+        components: [
+          {
+            id: "root",
+            component: "Table",
+            columns: [
+              { key: "id", title: "Order" },
+              { key: "customer", title: "Customer", sortable: true },
+              { key: "total", title: "Total", sortable: true },
+            ],
+            rows: { "@path": "/orders" },
+          },
+        ],
+      },
+      {
+        title: "Twelve rows, paged",
+        components: [
+          {
+            id: "root",
+            component: "Table",
+            columns: [
+              { key: "month", title: "Month" },
+              { key: "visits", title: "Visits", sortable: true },
+            ],
+            rows: [
+              "January",
+              "February",
+              "March",
+              "April",
+              "May",
+              "June",
+              "July",
+              "August",
+              "September",
+              "October",
+              "November",
+              "December",
+            ].map((month, i) => ({ month, visits: (i * 37 + 11) % 100 })),
+          },
+        ],
+      },
+      {
+        title: "No rows",
+        components: [
+          { id: "root", component: "Table", columns: [{ key: "a", title: "Name" }], rows: [] },
+        ],
+      },
+    ],
+  },
 ];
 
 // Components together, the way an agent builds a surface.

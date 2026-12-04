@@ -26,6 +26,13 @@ import {
   withTime,
 } from "./a2ui-shadcn";
 import {
+  SurfaceTable,
+  toColumns,
+  toRows,
+  type TableInitialState,
+  type TableProps,
+} from "./a2ui-table";
+import {
   SURFACE_COMPONENTS,
   surfaceCatalog,
   createSurfaceFeed,
@@ -214,7 +221,7 @@ test("a Tab or Modal child that another component already holds is a shared chil
 });
 
 // The parts the app draws with shadcn (a2ui-shadcn.tsx) replace the catalog's Lit elements of the same names.
-test("seven components are drawn by shadcn parts and the rest stay the catalog's Lit elements", () => {
+test("seven components are drawn by shadcn parts, the Table is the app's own, and the rest stay the catalog's Lit elements", () => {
   const shadcn = new Set([
     "Card",
     "CheckBox",
@@ -223,6 +230,7 @@ test("seven components are drawn by shadcn parts and the rest stay the catalog's
     "DateTimeInput",
     "Tabs",
     "Modal",
+    "Table",
   ]);
   for (const [name, component] of surfaceCatalog.components)
     expect(isWebComponentImplementation(component as never)).toBe(!shadcn.has(name));
@@ -342,4 +350,176 @@ test("a dialog without a label is named by the first text of its content", () =>
   const title = firstText(content);
   resolver.dispose();
   expect(title).toBe("head");
+});
+
+const rowsOf = (...values: unknown[]) => values;
+
+test("a table's rows are the objects of its list, and only a column marked sortable sorts", () => {
+  expect(toRows(rowsOf({ a: 1 }, 5, "x", null, ["y"], { b: 2 }))).toEqual([{ a: 1 }, { b: 2 }]);
+  expect(toRows(undefined)).toEqual([]);
+  expect(toRows({ a: 1 })).toEqual([]);
+  const columns = toColumns([
+    { key: "a", title: "A", sortable: true },
+    { key: "b", title: "B" },
+  ]);
+  expect(columns.map((c) => [c.id, c.enableSorting])).toEqual([
+    ["a", true],
+    ["b", false],
+  ]);
+});
+
+const markup = (props: TableProps, initialState?: TableInitialState) =>
+  renderToStaticMarkup(<SurfaceTable {...props} initialState={initialState} />);
+
+test("a table draws its column names as the header and one body row for each object", () => {
+  const html = markup({
+    label: "Stock",
+    columns: [
+      { key: "name", title: "Name", sortable: true },
+      { key: "qty", title: "Qty" },
+    ],
+    rows: [
+      { name: "pear", qty: 10 },
+      { name: "apple", qty: null, extra: "ignored" },
+    ],
+  });
+  expect(html).toMatch(/<caption [^>]*sr-only[^>]*>Stock<\/caption>/);
+  expect(html.match(/<th /g)).toHaveLength(2);
+  // only the sortable column has a button in its header
+  expect(html.match(/<th [^>]*>.*?<\/th>/g)?.map((th) => th.includes("<button"))).toEqual([
+    true,
+    false,
+  ]);
+  expect(html.indexOf("pear")).toBeLessThan(html.indexOf("apple"));
+  expect(html).not.toContain("ignored");
+  expect(html).not.toContain("No results.");
+});
+
+test("a table with no rows says so, and a missing list of columns draws no header cell", () => {
+  expect(markup({ columns: [{ key: "a", title: "A" }], rows: [] })).toContain("No results.");
+  expect(markup({ columns: [{ key: "a", title: "A" }], rows: "not a list" })).toContain(
+    "No results.",
+  );
+  expect(markup({ rows: [] }).match(/<th /g)).toBeNull();
+});
+
+test("a table surface is accepted by the renderer, bound columns and rows included", () => {
+  const feed = createSurfaceFeed();
+  const errors = feed.processor.processMessagesWithErrors([
+    {
+      version: "1.0",
+      createSurface: {
+        surfaceId: "s",
+        catalogId: surfaceCatalog.id,
+        dataModel: { rows: [{ n: "x" }], title: "N" },
+      },
+    },
+    components([
+      {
+        id: "root",
+        component: "Table",
+        label: "Things",
+        columns: [{ key: "n", title: { "@path": "/title" }, sortable: true }],
+        rows: { "@path": "/rows" },
+      },
+    ]),
+  ] as never);
+  expect(errors).toEqual([]);
+  expect(feed.processor.getSurface("s")?.componentsModel.get("root")?.type).toBe("Table");
+  // a column without a key is the catalog's to reject, not the part's
+  expect(
+    createSurfaceFeed().processor.processMessagesWithErrors([
+      open,
+      components([{ id: "root", component: "Table", columns: [{ title: "A" }], rows: [] }]),
+    ] as never),
+  ).not.toEqual([]);
+});
+
+const numbered = (n: number) => Array.from({ length: n }, (_, i) => ({ n: `row${i + 1}` }));
+const bodyRows = (html: string) => html.match(/<tbody.*<\/tbody>/)?.[0].match(/<tr /g)?.length;
+
+test("a table looks like the shadcn Data Table: a bordered frame, and a footer with the count and Previous, Next", () => {
+  const html = markup({ columns: [{ key: "n", title: "N" }], rows: numbered(3) });
+  expect(html).toContain("overflow-hidden rounded-md border");
+  expect(html).toContain("3 row(s)");
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Previous<\/button>/);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Next<\/button>/);
+});
+
+test("a table shows ten rows to a page and lets the Next button reach the rest", () => {
+  const html = markup({ columns: [{ key: "n", title: "N" }], rows: numbered(25) });
+  expect(bodyRows(html)).toBe(10);
+  expect(html).toContain("25 row(s)");
+  expect(html).toContain("row10");
+  expect(html).not.toContain("row11");
+  expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*>Next<\/button>/);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Previous<\/button>/);
+});
+
+// The first cell of each body row, in the order drawn.
+const firstCells = (html: string) =>
+  (
+    html
+      .match(/<tbody.*<\/tbody>/)?.[0]
+      .split("<tr ")
+      .slice(1) ?? []
+  ).map((row) => row.match(/<td[^>]*>(.*?)<\/td>/)?.[1]?.replace(/<[^>]*>/g, ""));
+
+const stock = {
+  columns: [
+    { key: "name", title: "Name", sortable: true },
+    { key: "qty", title: "Qty", sortable: true },
+    { key: "note", title: "Note" },
+  ],
+  rows: [
+    { name: "plum", qty: null },
+    { name: "lime" },
+    { name: "kiwi", qty: "" },
+    { name: "pear", qty: 10 },
+    { name: "apple", qty: 9 },
+    { name: "fig", qty: 100 },
+  ],
+};
+const sortedBy = (id: string, desc: boolean) => markup(stock, { sorting: [{ id, desc }] });
+
+test("a sorted column draws its rows in order, as text and as numbers, and says so in aria-sort", () => {
+  expect(firstCells(markup(stock))).toEqual(["plum", "lime", "kiwi", "pear", "apple", "fig"]);
+  expect(firstCells(sortedBy("name", false))).toEqual([
+    "apple",
+    "fig",
+    "kiwi",
+    "lime",
+    "pear",
+    "plum",
+  ]);
+  expect(firstCells(sortedBy("name", true))).toEqual([
+    "plum",
+    "pear",
+    "lime",
+    "kiwi",
+    "fig",
+    "apple",
+  ]);
+  // 9, 10, 100: numbers sort as numbers, not as text
+  expect(firstCells(sortedBy("qty", false)).slice(0, 3)).toEqual(["apple", "pear", "fig"]);
+  expect(firstCells(sortedBy("qty", true)).slice(0, 3)).toEqual(["fig", "pear", "apple"]);
+  expect(sortedBy("name", false)).toContain('aria-sort="ascending"');
+  expect(sortedBy("name", true)).toContain('aria-sort="descending"');
+  expect(markup(stock)).not.toContain("aria-sort");
+});
+
+test("an empty or missing cell sorts last, whichever way the column sorts", () => {
+  const empty = ["plum", "lime", "kiwi"];
+  expect(firstCells(sortedBy("qty", false)).slice(3).toSorted()).toEqual(empty.toSorted());
+  expect(firstCells(sortedBy("qty", true)).slice(3).toSorted()).toEqual(empty.toSorted());
+});
+
+test("a table on its last page shows the rest of the rows and only Previous is left to press", () => {
+  const html = markup(
+    { columns: [{ key: "n", title: "N" }], rows: numbered(25) },
+    { pagination: { pageIndex: 2, pageSize: 10 } },
+  );
+  expect(firstCells(html)).toEqual(["row21", "row22", "row23", "row24", "row25"]);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Next<\/button>/);
+  expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*>Previous<\/button>/);
 });

@@ -22,6 +22,7 @@ export const RENDER_UI_COMPONENTS = [
   "ChoicePicker",
   "Slider",
   "DateTimeInput",
+  "Table",
 ] as const;
 
 // The Basic catalog's built-in icon names. The renderer turns each into a font ligature, so only these
@@ -94,6 +95,8 @@ const maxComponents = 50;
 const maxDepth = 20;
 const maxOptions = 50;
 const maxTabs = 10;
+const maxColumns = 12;
+const maxRows = 100;
 const common = ["id", "component", "weight"];
 const properties: Record<string, string[]> = {
   Text: [...common, "text", "variant"],
@@ -111,6 +114,7 @@ const properties: Record<string, string[]> = {
   ChoicePicker: [...common, "label", "options", "value", "variant", "displayStyle", "filterable"],
   Slider: [...common, "label", "value", "min", "max", "steps"],
   DateTimeInput: [...common, "label", "value", "enableDate", "enableTime", "min", "max"],
+  Table: [...common, "label", "columns", "rows"],
 };
 const payloadKeys: Record<string, string[]> = {
   createSurface: ["surfaceId", "catalogId", "components", "dataModel"],
@@ -249,6 +253,20 @@ const isOption = (option: unknown) =>
   exactly(option, ["label", "value"]) && dynamicText(option.label) && isText(option.value);
 const isTab = (tab: unknown) =>
   exactly(tab, ["title", "child"]) && dynamicText(tab.title) && isId(tab.child);
+// A column's key names a field of every row, and a row is a plain object read by those keys.
+const columnKey = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const isColumn = (column: unknown) =>
+  isObject(column) &&
+  !unexpected(column, ["key", "title", "sortable"]) &&
+  typeof column.key === "string" &&
+  columnKey.test(column.key) &&
+  !forbiddenSegments.has(column.key) &&
+  dynamicText(column.title) &&
+  (column.sortable === undefined || typeof column.sortable === "boolean");
+const isRow = (row: unknown) =>
+  isObject(row) &&
+  Object.values(row).every(isPlain) &&
+  !Object.keys(row).some((key) => forbiddenSegments.has(key));
 const listOf = (item: (value: unknown) => boolean, max: number) => (value: unknown) =>
   Array.isArray(value) && value.length >= 1 && value.length <= max && value.every(item);
 
@@ -314,6 +332,20 @@ const shapes: Record<string, { required: string[]; values: Record<string, Shape>
       enableTime: [(v) => typeof v === "boolean", "true or false"],
       min: [dynamicText, "an ISO 8601 string or a binding"],
       max: [dynamicText, "an ISO 8601 string or a binding"],
+    },
+  },
+  Table: {
+    required: ["columns", "rows"],
+    values: {
+      label: [dynamicText, "text or a binding"],
+      columns: [
+        listOf(isColumn, maxColumns),
+        `1 to ${maxColumns} items of { key, title, sortable? }: a key of letters, digits and _, a title text and true or false`,
+      ],
+      rows: [
+        dynamic((v) => Array.isArray(v) && v.length <= maxRows && v.every(isRow)),
+        `a list of at most ${maxRows} objects of text, number, boolean or null cells, or a binding`,
+      ],
     },
   },
 };
@@ -503,6 +535,7 @@ export const RENDER_UI_INSTRUCTION = [
   `createSurface needs a surfaceId; give the surface a component with id "root" in the same call.`,
   `Allowed components: ${RENDER_UI_COMPONENTS.join(", ")}. Children are referenced by id (Column, Row and List: "children": [ids]; Card and Button: "child": id; Tabs: "tabs": [{ "title", "child": id }], at most ${maxTabs}; Modal: "trigger": id, which opens the dialog and sends no action, and "content": id).`,
   `Inputs keep their value in the data model: give CheckBox, Slider, ChoicePicker (a list of the chosen option values) and DateTimeInput (an ISO 8601 string, "" when unset) a "value" of { "@path": "/x" }, set the starting values with updateDataModel or the createSurface dataModel, and return them through a Button action context of { "@path": "/x" } bindings. ChoicePicker takes "options": [{ "label", "value" }], at most ${maxOptions}. Slider needs "max".`,
+  `Table: "columns": [{ "key", "title", "sortable"? }], at most ${maxColumns}, and "rows": a list of objects keyed by the column keys with text, number, boolean or null cells, at most ${maxRows}, or a { "@path": "/x" } binding to one; a sortable column sorts the rows when its header is pressed.`,
   `Icon's "name" is one of: ${RENDER_UI_ICONS.join(", ")}.`,
   `Text is plain text only: no Markdown, no links, no images, no HTML. A Button needs "action": { "event": { "name", "userMessage"?, "context"? } } and nothing else; function calls are rejected. The event context holds plain values or { "@path": "/x" } bindings only.`,
   `Use each component id as a child once, and send at most ${maxComponents} components per surface in a call. Enum properties take the catalog's values (Text variant: caption or body; Button variant: default, primary or borderless).`,
@@ -514,7 +547,7 @@ export const createRenderUiTool = () =>
   new FunctionTool({
     name: RENDER_UI_TOOL,
     description:
-      "Shows an interactive A2UI surface (text, layout, card, button, inputs, tabs, modal, icons) in the chat. Returns the validated messages, or an error to fix and send again.",
+      "Shows an interactive A2UI surface (text, layout, card, button, inputs, tabs, modal, icons, table) in the chat. Returns the validated messages, or an error to fix and send again.",
     parameters: z.object({
       messages: z.array(z.record(z.string(), z.unknown())).describe("A2UI 1.0 messages."),
     }),
