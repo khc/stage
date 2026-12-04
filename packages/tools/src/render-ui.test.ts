@@ -195,6 +195,14 @@ test("a string that is not a JSON array is still rejected", async () => {
   await expect(run('{"version":"1.0"}')).rejects.toThrow("messages");
 });
 
+test("text that is not valid JSON is reported as such, so the model can correct it", async () => {
+  // A model that writes the array as text can drop a closing bracket; the error must say the text is
+  // not JSON, instead of the type error the model would repeat unchanged.
+  const broken = JSON.stringify([create(), update([text("Hi")])]).slice(0, -1);
+  await expect(run(broken)).rejects.toThrow(/messages.*not valid JSON/s);
+  await expect(run(broken)).rejects.toThrow(/send the messages as an array, not as text/);
+});
+
 test("the declaration still tells the model that messages is an array", () => {
   // oxlint-disable-next-line no-underscore-dangle -- the only way to read the declaration ADK sends
   const declaration = createRenderUiTool()._getDeclaration();

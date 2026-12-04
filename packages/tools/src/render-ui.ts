@@ -544,14 +544,21 @@ export const RENDER_UI_INSTRUCTION = [
   `If the tool returns an error, fix the messages and call it again. Example: ${JSON.stringify(RENDER_UI_EXAMPLE)}`,
 ].join("\n");
 
-// Some models send a long array argument as its JSON text. The declaration still says array; a string
-// that is not a JSON array falls through to the array check and is rejected there.
-const jsonText = (value: unknown) => {
+// Some models send a long array argument as its JSON text. The declaration still says array; JSON text
+// that is not an array falls through to the array check and is rejected there. Text that is not JSON
+// says so, with the parser's reason, because the type error alone made a model resend the same text.
+const jsonText = (value: unknown, ctx: z.core.$RefinementCtx) => {
   if (typeof value !== "string") return value;
   try {
     return JSON.parse(value);
-  } catch {
-    return value;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    ctx.issues.push({
+      code: "custom",
+      input: value,
+      message: `messages is not valid JSON (${reason}); send the messages as an array, not as text`,
+    });
+    return z.NEVER;
   }
 };
 
