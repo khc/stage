@@ -114,7 +114,7 @@ A delegated run shows up in the dashboard like any other run, as a sub-task of t
 The `orchestrator` picks among the other registered agents by the request, calls them over A2A, and answers from their replies. It only routes: its first model step of each turn must call an agent (function-calling mode `ANY`), so it cannot answer or decline on its own, and a greeting also goes to some agent.
 
 - **Tools:** the job reads the agents from the registry when a run asks for its tools, and leaves its own job out. It tells the model to send JSON to agents with a structured input, and leaves out agents that take no input (`document-analyser`).
-- **Mode:** each agent that has `modes` gets a `mode` argument limited to the modes it supports. The model is told to use `quick` for a lookup or a single answer and `workflow` for multi-step or long work, to retry a quick run that missed its budget as `workflow`, and to report a workflow receipt (the task id) instead of presenting it as the answer. The orchestrator does not wait for a workflow run or resume when it finishes.
+- **No mode:** the orchestrator never sends `stage:mode` and its tools take only `request`, whatever modes an agent registers. The gateway starts the job and waits for the reply, so the dashboard thread streams the sub-agent's work and ends with its answer. A run that outlasts the gateway's wait (`A2A_TIMEOUT_MS`) fails the call.
 - **Reaching the service:** the job uses `GATEWAY_URL` (`gateway_url` in `infra/envs/local`, default `http://host.docker.internal:3000`). A service on the host needs `HOST=0.0.0.0`. The local job sets `GATEWAY_ALLOW_INSECURE`, because ADK refuses plaintext http to a non-loopback host otherwise.
 
 ## Knowledge job

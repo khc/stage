@@ -58,7 +58,7 @@ const components: Components = {
   ),
   table: (props) => (
     <div className="my-2 overflow-x-auto">
-      <table className="w-full border-collapse text-left text-xs" {...props} />
+      <table className="w-full border-collapse text-left" {...props} />
     </div>
   ),
   th: (props) => <th className="border-b px-2 py-1 font-medium" {...props} />,

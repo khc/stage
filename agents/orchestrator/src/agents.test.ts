@@ -352,17 +352,12 @@ test("with no other agent to call, the model is not forced to call one", async (
   expect(mode).toBeUndefined();
 });
 
-test("the instruction says when to use quick and workflow, to retry a missed quick as workflow, and that a workflow reply is a receipt", () => {
+test("the instruction does not ask the model to choose a run mode", () => {
   const instruction = String(orchestratorAgent.instruction);
-  expect(instruction).toMatch(/quick.*lookup or a single answer/s);
-  expect(instruction).toMatch(/workflow.*multi-step or long/s);
-  expect(instruction).toContain("retry it once as workflow");
-  expect(instruction).toContain("receipt");
-  expect(instruction).toContain("task id");
-  expect(instruction).toContain("do not present it as the answer");
+  expect(instruction).not.toMatch(/quick|workflow|receipt/i);
 });
 
-test("a mode the model picks reaches the gateway in the message metadata", async () => {
+test("the gateway is sent no mode, so it waits for the agent's reply", async () => {
   const toolset = new RemoteAgentsToolset({
     registry: () => ({
       listAll: async () => [
@@ -378,11 +373,10 @@ test("a mode the model picks reaches the gateway in the message metadata", async
   });
   const [tool] = await toolset.getTools({ invocationId: "i" } as never);
   sent.length = 0;
-  for (const mode of ["quick", "workflow"])
-    await tool!.runAsync({ args: { request: "hi", mode }, toolContext: undefined as never });
-  expect(
-    sent.map((params) => (params as { message: { metadata: unknown } }).message.metadata),
-  ).toMatchObject([{ "stage:mode": "quick" }, { "stage:mode": "workflow" }]);
+  await tool!.runAsync({ args: { request: "hi" }, toolContext: undefined as never });
+  const metadata = (sent[0] as { message: { metadata?: Record<string, unknown> } }).message
+    .metadata;
+  expect(metadata ?? {}).not.toHaveProperty("stage:mode");
 });
 
 test("every agent supports both run modes, so it can run on the app's service or as a job", () => {

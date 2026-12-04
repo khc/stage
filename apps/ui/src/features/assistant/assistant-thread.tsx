@@ -165,7 +165,7 @@ export function AssistantThread({
                     <Message align="end">
                       <MessageContent>
                         <Bubble align="end" variant="tinted">
-                          <BubbleContent className="rounded-2xl px-4 py-2.5 text-base leading-relaxed whitespace-pre-wrap">
+                          <BubbleContent className="rounded-2xl px-4 py-2.5 text-[0.9375rem] leading-relaxed whitespace-pre-wrap">
                             {turn.text}
                           </BubbleContent>
                         </Bubble>
@@ -198,7 +198,7 @@ export function AssistantThread({
                             // oxlint-disable-next-line react/no-array-index-key
                             key={segIdx}
                             className={cn(
-                              "text-base leading-relaxed text-foreground",
+                              "text-[0.9375rem] leading-relaxed text-foreground",
                               "[&_p]:my-2.5 [&_pre]:rounded-xl [&_pre]:p-3",
                             )}
                           >
