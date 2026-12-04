@@ -203,6 +203,68 @@ export const parseDelegation = (toolName: string): { job: string; agent: string 
     : undefined;
 };
 
+// A task an agent delegated from this chat's session, with its newest session.
+export type SubagentRun = {
+  taskId: string;
+  sessionId: string;
+  jobName: string;
+  agentName: string;
+  prompt: string;
+  startedAt: number;
+  running: boolean;
+};
+
+// The request a delegation tool call carries (the one argument of `<job>__<agent>`).
+export const delegationRequest = (args: unknown): string | undefined => {
+  const request = (args as { request?: unknown } | null | undefined)?.request;
+  return typeof request === "string" ? request : undefined;
+};
+
+// A call the tool rejected or that failed: its result is an `{ error }` object.
+const failedCall = ({ response }: ToolActivity) =>
+  typeof response === "object" && response !== null && "error" in response;
+
+// Pairs each delegation with the run of the same job, agent and request. `tools` are the calls of every
+// assistant turn in thread order, so a request repeated in two turns takes two runs, earliest first.
+// A call that failed is paired last: its retry with the same request is the one that started the run.
+export const matchDelegations = (
+  tools: ToolActivity[],
+  runs: SubagentRun[],
+): Map<string, SubagentRun> => {
+  const unused = runs.toSorted((a, b) => a.startedAt - b.startedAt);
+  const pairs = new Map<string, SubagentRun>();
+  for (const tool of [...tools.filter((t) => !failedCall(t)), ...tools.filter(failedCall)]) {
+    const delegation = parseDelegation(tool.name);
+    const request = delegationRequest(tool.args)?.trim();
+    if (!delegation || request === undefined) continue;
+    const at = unused.findIndex(
+      (run) =>
+        run.jobName === delegation.job &&
+        run.agentName === delegation.agent &&
+        run.prompt.trim() === request,
+    );
+    if (at >= 0) pairs.set(tool.id, unused.splice(at, 1)[0]!);
+  }
+  return pairs;
+};
+
+// Browsers hold about 6 event streams per origin and the chat itself uses two.
+export const LIVE_SUBAGENTS = 3;
+
+// The task ids of the running runs that may stream at once: the earliest started.
+export const liveSubagents = (runs: SubagentRun[]): Set<string> =>
+  new Set(
+    runs
+      .filter((run) => run.running)
+      .toSorted((a, b) => a.startedAt - b.startedAt)
+      .slice(0, LIVE_SUBAGENTS)
+      .map((run) => run.taskId),
+  );
+
+// What an open delegation step shows of its run: the stream, or a link to the task when too many run.
+export const subagentView = (run: SubagentRun, live: Set<string>): "stream" | "link" =>
+  run.running && !live.has(run.taskId) ? "link" : "stream";
+
 export const rootChatTasks = (tasks: Task[]): Task[] => tasks.filter((task) => !task.parentTaskId);
 
 export function childTaskCountMap(tasks: Task[]): Map<string, number> {

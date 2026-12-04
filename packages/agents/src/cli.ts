@@ -3,7 +3,7 @@ import { annotateJob, flushTelemetry, traceJob } from "@stage/http/otel";
 import { z } from "zod";
 
 import { createAgentRegistry, type AgentInfo, type AgentRegistry } from "./agent-registry";
-import type { ModelRef } from "./model-ref";
+import { tagModelRef, type ModelRef } from "./model-ref";
 import { ModelUnavailableError, createModelResolver, type ResolveModel } from "./provider-models";
 import type { RunMode } from "./run-mode";
 import { appName, createRunAgent, userId, type ResolveRunModel, type RunAgent } from "./runtime";
@@ -42,11 +42,13 @@ const modelFor = (
   defaultModel: ModelRef | undefined,
   resolve: ResolveModel,
 ): ResolveRunModel | undefined => {
-  if (messageModel) return () => resolve(messageModel);
+  // The model remembers its ref, so the delegation tools can pass it on.
+  const resolveTagged = async (ref: ModelRef) => tagModelRef(await resolve(ref), ref);
+  if (messageModel) return () => resolveTagged(messageModel);
   if (!defaultModel) return undefined;
   return async () => {
     try {
-      return await resolve(defaultModel);
+      return await resolveTagged(defaultModel);
     } catch (err) {
       if (!(err instanceof ModelUnavailableError)) throw err;
       console.warn(`Skipping the task's default model: ${err.message}`);

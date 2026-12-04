@@ -11,6 +11,7 @@ import {
   runTask,
   serveMain,
 } from "./cli";
+import { modelRefOf } from "./model-ref";
 import { ModelUnavailableError } from "./provider-models";
 import { createServeHandler } from "./serve";
 import type { TaskContract } from "./task-contract";
@@ -194,6 +195,19 @@ test("a resumed message runs on the model queued with it, before the task defaul
   expect(getMessageModel).toHaveBeenCalledWith("s1");
   expect((await resolved(run))?.model).toBe(ref.model);
   expect(resolve).toHaveBeenCalledWith(ref);
+});
+
+test("the model a run resolves carries its ref, for the tools that delegate", async () => {
+  const run = mock(async (..._args: unknown[]) => "reply");
+  await main(
+    { TASK_ID: taskId, SESSION_ID: "s1" },
+    run,
+    withDefault(defaultRef),
+    async () => "m",
+    async () => ref,
+    resolverFor(),
+  );
+  expect(modelRefOf((await resolved(run))!)).toEqual(ref);
 });
 
 test("without a message model the task default model is used", async () => {

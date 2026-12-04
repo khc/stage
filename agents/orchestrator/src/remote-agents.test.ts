@@ -1,7 +1,9 @@
 import { expect, mock, test } from "bun:test";
 
-import { FunctionTool, type ReadonlyContext } from "@google/adk";
+import { FunctionTool, type BaseLlm, type ReadonlyContext } from "@google/adk";
 import { RemoteA2AAgent, type RemoteA2AAgentConfig } from "@google/adk/a2a";
+import { runWithModel } from "@stage/agents/model";
+import { tagModelRef } from "@stage/agents/model-ref";
 import { runWithParent } from "@stage/agents/parent-ref";
 
 import { RemoteAgentsToolset } from "./remote-agents";
@@ -170,6 +172,18 @@ test("uses the runtime's async parent context when TASK_ID is not set in env (se
   const metas = await Promise.all(configs.map(metadataOf));
   expect(metas).toContainEqual({ "stage:parent": { taskId, sessionId: "s-1" } });
   expect(metas).toContainEqual({ "stage:parent": { taskId: otherTaskId, sessionId: "s-2" } });
+});
+
+test("names the model of the run in every request, and nothing when the run has none", async () => {
+  const ref = { providerId: "7b1d2c3e-4f50-4a6b-8c7d-9e0f1a2b3c4d", model: "mercury-3" };
+  const llm = tagModelRef({} as BaseLlm, ref);
+  const withModel = setup();
+  await runWithModel(llm, () => withModel.toolset.getTools(context("i1", "s-1")));
+  expect(await metadataOf(withModel.configs[0]!)).toEqual({ "stage:model": ref });
+
+  const without = setup();
+  await without.toolset.getTools(context("i1", "s-1"));
+  expect(without.configs.every((config) => !config.beforeRequestCallbacks)).toBe(true);
 });
 
 test("does not reuse cached tools across calls without an invocation id", async () => {

@@ -9,6 +9,8 @@ import {
 } from "@google/adk";
 import { RemoteA2AAgent, type RemoteA2AAgentConfig } from "@google/adk/a2a";
 import type { AgentRegistry, JsonSchema } from "@stage/agents/agent-registry";
+import { currentModelRef } from "@stage/agents/model";
+import { A2A_MODEL_KEY } from "@stage/agents/model-ref";
 import { A2A_PARENT_KEY, currentParent, parentRefSchema } from "@stage/agents/parent-ref";
 import { A2A_MODE_KEY, type RunMode } from "@stage/agents/run-mode";
 import { agentNameSchema } from "@stage/agents/spec";
@@ -106,11 +108,14 @@ export class RemoteAgentsToolset extends BaseToolset {
     // it creates as a sub-task. The runtime sets the parent in async context (needed on a shared
     // quick service host, where TASK_ID is not in env); a standalone run falls back to TASK_ID.
     const parent = parentRefSchema.safeParse(currentParent() ?? { taskId: env.TASK_ID, sessionId });
+    // The model of this run, so a delegated task runs on it rather than on the job default.
+    const model = currentModelRef();
     // An agent with modes gets one remote agent per mode, because the callbacks are fixed per agent:
     // parallel calls to the same agent in different modes must not share a mutable mode.
     const callbacksFor = (mode?: RunMode) => {
       const metadata = {
         ...(parent.success && { [A2A_PARENT_KEY]: parent.data }),
+        ...(model && { [A2A_MODEL_KEY]: model }),
         ...(mode && { [A2A_MODE_KEY]: mode }),
       };
       if (!Object.keys(metadata).length) return undefined;

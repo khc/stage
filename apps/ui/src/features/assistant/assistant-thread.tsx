@@ -1,14 +1,9 @@
 import type { ActionPayload } from "@a2ui/web_core/v1_0";
 import { Link } from "@tanstack/react-router";
 import { CircleAlert, Workflow } from "lucide-react";
+import { useMemo } from "react";
 
-import {
-  ReasoningTrace,
-  SubagentTrace,
-  ToolTrace,
-  Trace,
-  WorkingLine,
-} from "@/components/agent-trace";
+import { Trace, WorkingLine } from "@/components/agent-trace";
 import { Markdown } from "@/components/markdown";
 import { StageWordmark } from "@/components/stage-wordmark";
 import { CopyButton } from "@/components/states";
@@ -37,14 +32,19 @@ import { parseJsonObject, type AgentInfo } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { LazyA2uiSurfaces } from "./assistant-a2ui-lazy";
+import { Activity } from "./assistant-activity";
 import {
-  parseDelegation,
+  liveSubagents,
+  matchDelegations,
   targetLabel,
   threadA2ui,
   turnCopyText,
   type AssistantTarget,
   type ChatTurn,
+  type SubagentRun,
 } from "./assistant-model";
+
+const NO_RUNS: SubagentRun[] = [];
 
 const STARTER_PROMPTS = [
   "Summarize what agents and tools are available in this workspace.",
@@ -52,51 +52,6 @@ const STARTER_PROMPTS = [
   "Analyze the document I attach and highlight the key takeaways.",
   "Draft a structured action plan and explain each step clearly.",
 ];
-
-// What the agent did in a turn: its thinking, then each tool call, as one Trace.
-function Activity({
-  turn,
-  active,
-}: {
-  turn: Extract<ChatTurn, { kind: "assistant" }>;
-  active?: boolean;
-}) {
-  if (!turn.tools.length && !turn.thoughts.length) return null;
-  const waiting = !!active && !turn.textSegments.length;
-  return (
-    <Trace>
-      {turn.thoughts.map((thought, i) => (
-        <ReasoningTrace
-          // Thoughts have no id and only grow at the end, so the index is a stable key.
-          // oxlint-disable-next-line react/no-array-index-key
-          key={`thought-${i}`}
-          text={thought}
-          running={waiting && !turn.tools.length && i === turn.thoughts.length - 1}
-        />
-      ))}
-      {turn.tools.map((tool) => {
-        const delegation = parseDelegation(tool.name);
-        return delegation ? (
-          <SubagentTrace
-            key={tool.id}
-            {...delegation}
-            args={tool.args}
-            response={tool.response}
-            pending={tool.pending}
-          />
-        ) : (
-          <ToolTrace
-            key={tool.id}
-            name={tool.name}
-            args={tool.args}
-            response={tool.response}
-            pending={tool.pending}
-          />
-        );
-      })}
-    </Trace>
-  );
-}
 
 export function AssistantThread({
   turns,
@@ -107,6 +62,7 @@ export function AssistantThread({
   runError,
   childCount = 0,
   taskId,
+  subagents = NO_RUNS,
   onStarterSelect,
   onA2uiAction,
 }: {
@@ -120,10 +76,23 @@ export function AssistantThread({
   runError?: string;
   childCount?: number;
   taskId?: string;
+  // The tasks this chat's session delegated to; each delegation step shows the run it started.
+  subagents?: SubagentRun[];
   onStarterSelect: (prompt: string) => void;
   // A click on an agent's surface; ignored while a run is going.
   onA2uiAction?: (action: ActionPayload) => void;
 }) {
+  // Every delegation of the thread is paired at once, so a request repeated in two turns takes two runs.
+  const pairs = useMemo(
+    () =>
+      matchDelegations(
+        turns.flatMap((turn) => (turn.kind === "assistant" ? turn.tools : [])),
+        subagents,
+      ),
+    [turns, subagents],
+  );
+  const live = useMemo(() => liveSubagents(subagents), [subagents]);
+
   if (isLoadingSession) {
     return (
       <div className="flex flex-1 items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
@@ -213,7 +182,12 @@ export function AssistantThread({
                   <Message align="start" className="items-start gap-3">
                     <img src="/stage.svg" alt="" aria-hidden className="size-6 shrink-0" />
                     <MessageContent className="gap-3 pt-0.75">
-                      <Activity turn={turn} active={isLast && isRunning} />
+                      <Activity
+                        turn={turn}
+                        active={isLast && isRunning}
+                        pairs={pairs}
+                        live={live}
+                      />
                       {turn.textSegments.map((segment, segIdx) =>
                         parseJsonObject(segment) ? (
                           // Text segments have no id and only grow at the end, so the index is a stable key.

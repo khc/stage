@@ -7,12 +7,17 @@ import {
   childTaskCountMap,
   groupChatTurns,
   isQuickServiceAvailable,
+  liveSubagents,
+  matchDelegations,
   parseDelegation,
   parseTargetKey,
   resolveDefaultTarget,
   resolveEffectiveRunMode,
   resolveSavedTarget,
   rootChatTasks,
+  subagentView,
+  type SubagentRun,
+  type ToolActivity,
   targetKey,
   targetLabel,
   threadA2ui,
@@ -294,4 +299,70 @@ test("groupChatTurns collects the messages of a render_ui result and hides the t
   const [, turn] = groupChatTurns(events);
   expect(turn).toMatchObject({ kind: "assistant", a2ui: messages, tools: [] });
   expect(threadA2ui(groupChatTurns(events))).toEqual(messages);
+});
+
+const call = (id: string, request: unknown, name = "knowledge__imdb"): ToolActivity => ({
+  id,
+  name,
+  args: { request },
+  pending: false,
+});
+const run = (taskId: string, startedAt: number, extra: Partial<SubagentRun> = {}): SubagentRun => ({
+  taskId,
+  sessionId: `s-${taskId}`,
+  jobName: "knowledge",
+  agentName: "imdb",
+  prompt: "find Alien",
+  startedAt,
+  running: false,
+  ...extra,
+});
+
+test("matchDelegations pairs a delegation with the run of the same job, agent and request", () => {
+  const pairs = matchDelegations([call("t1", " find Alien ")], [run("a", 1)]);
+  expect(pairs.get("t1")?.taskId).toBe("a");
+});
+
+test("matchDelegations leaves a different request, agent or a plain tool unpaired", () => {
+  const runs = [run("a", 1)];
+  expect(matchDelegations([call("t1", "find Predator")], runs).size).toBe(0);
+  expect(matchDelegations([call("t1", "find Alien", "knowledge__other")], runs).size).toBe(0);
+  expect(matchDelegations([call("t1", "find Alien", "search_docs")], runs).size).toBe(0);
+  expect(matchDelegations([{ ...call("t1", "x"), args: "not an object" }], runs).size).toBe(0);
+});
+
+test("matchDelegations gives identical requests their own run, in start order", () => {
+  const pairs = matchDelegations(
+    [call("t1", "find Alien"), call("t2", "find Alien"), call("t3", "find Alien")],
+    [run("late", 20), run("early", 10)],
+  );
+  expect(pairs.get("t1")?.taskId).toBe("early");
+  expect(pairs.get("t2")?.taskId).toBe("late");
+  expect(pairs.has("t3")).toBe(false);
+});
+
+test("liveSubagents takes the first three running runs by start time", () => {
+  const runs = [4, 1, 3, 2].map((n) => run(`r${n}`, n, { running: true }));
+  runs.push(run("done", 0));
+  expect([...liveSubagents(runs)].toSorted()).toEqual(["r1", "r2", "r3"]);
+});
+
+test("subagentView streams a live or finished run and links a running run beyond the budget", () => {
+  const live = new Set(["a"]);
+  expect(subagentView(run("a", 1, { running: true }), live)).toBe("stream");
+  expect(subagentView(run("b", 2, { running: true }), live)).toBe("link");
+  expect(subagentView(run("c", 3), live)).toBe("stream");
+});
+
+test("matchDelegations gives the run to the retry of a call that failed, not to the failed call", () => {
+  const failed: ToolActivity = {
+    ...call("t1", "find Alien"),
+    response: { error: "Error in tool 'knowledge__imdb': invalid mode" },
+  };
+  const runs = [run("started", 1)];
+  const pairs = matchDelegations([failed, call("t2", "find Alien")], runs);
+  expect(pairs.get("t2")?.taskId).toBe("started");
+  expect(pairs.has("t1")).toBe(false);
+  // A failed call still takes a run that exists when nothing else wants it (a timed-out quick run).
+  expect(matchDelegations([failed], runs).get("t1")?.taskId).toBe("started");
 });

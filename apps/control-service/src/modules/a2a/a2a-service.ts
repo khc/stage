@@ -8,6 +8,7 @@ import {
   type RequestContext,
 } from "@a2a-js/sdk/server";
 import { isFinalResponse, stringifyContent } from "@google/adk";
+import { A2A_MODEL_KEY, modelRefSchema, type ModelRef } from "@stage/agents/model-ref";
 import { A2A_PARENT_KEY, parentRefSchema, type ParentRef } from "@stage/agents/parent-ref";
 import { A2A_MODE_KEY, runModeSchema, type RunMode } from "@stage/agents/run-mode";
 import { promptSchema } from "@stage/agents/task-contract";
@@ -79,6 +80,14 @@ const modeOf = (metadata: Message["metadata"]): RunMode | undefined => {
   if (!metadata || !(A2A_MODE_KEY in metadata)) return undefined;
   const mode = runModeSchema.safeParse(metadata[A2A_MODE_KEY]);
   return mode.success ? mode.data : undefined;
+};
+
+// The model the delegating agent runs on, so the task runs on it too. The task service checks that
+// the provider and model can be used; an absent or malformed value leaves the job default.
+const modelOf = (metadata: Message["metadata"]): ModelRef | undefined => {
+  if (!metadata || !(A2A_MODEL_KEY in metadata)) return undefined;
+  const ref = modelRefSchema.safeParse(metadata[A2A_MODEL_KEY]);
+  return ref.success ? ref.data : undefined;
 };
 
 const status = (state: "submitted" | "working" | "completed" | "failed", note?: string) => ({
@@ -189,11 +198,13 @@ export const createA2aService = (
       inFlight++;
       try {
         const parent = await parentOf(userMessage.metadata);
+        const defaultModel = modelOf(userMessage.metadata);
         const created = await tasksService.create({
           name: `a2a: ${message.slice(0, 60)}`,
           prompt: message,
           jobName,
           agentName,
+          ...(defaultModel && { defaultModel }),
           ...(parent && { parentTaskId: parent.taskId, parentSessionId: parent.sessionId }),
         });
         if (created.status !== "created")

@@ -140,12 +140,15 @@ export function SubagentTrace({
   args,
   response,
   pending = false,
+  children,
 }: {
   job: string;
   agent: string;
   args?: unknown;
   response?: unknown;
   pending?: boolean;
+  // What the sub-agent did, shown above the request and the result; a step that has it starts open.
+  children?: ReactNode;
 }) {
   const line = (
     <TraceLine status={pending ? "running" : undefined}>
@@ -156,11 +159,17 @@ export function SubagentTrace({
       <TraceDescription>{job}</TraceDescription>
     </TraceLine>
   );
-  if (args === undefined && response === undefined) return line;
+  if (args === undefined && response === undefined && !children) return line;
   return (
-    <TraceCollapsible>
+    <TraceCollapsible defaultOpen={!!children}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="flex flex-col gap-3">
+        {children && (
+          <div className="flex flex-col gap-1.5">
+            <Overline>Work</Overline>
+            {children}
+          </div>
+        )}
         {args !== undefined && <Section label="Request" value={args} />}
         {response !== undefined && <Section label="Result" value={response} markdown />}
       </TraceCollapsibleContent>

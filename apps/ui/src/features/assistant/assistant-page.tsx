@@ -28,6 +28,7 @@ import {
 } from "./assistant-model";
 import { AssistantThread } from "./assistant-thread";
 import { useAssistantChat } from "./use-assistant-chat";
+import { useSubagentRuns } from "./use-subagent-runs";
 
 // The browser reports no status for a stream it gave up on, so the cause is not known.
 const STREAM_ERROR = new Error("The session stream could not be opened.");
@@ -170,6 +171,7 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
     : undefined;
 
   const { turns } = chat;
+  const subagents = useSubagentRuns(chatId ?? "", chat.activeSessionId);
 
   const activeSessionSummary = chat.sessions.find((s) => s.id === chat.activeSessionId);
   // The streamed run once it has arrived; until then the session list's, which also has the mode.
@@ -355,6 +357,7 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
           runError={runFailure}
           childCount={chatId ? (childCounts.get(chatId) ?? 0) : 0}
           taskId={chatId}
+          subagents={subagents}
           onStarterSelect={(prompt) => setDraft(prompt)}
           onA2uiAction={handleA2uiAction}
         />

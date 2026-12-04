@@ -11,6 +11,8 @@ import {
 } from "@google/adk";
 import { GoogleGenAI } from "@google/genai";
 
+import { modelRefOf, type ModelRef } from "./model-ref";
+
 const DEFAULT_MODEL = "gemini-2.5-flash";
 
 // ADK's own Vertex AI mode needs a project, a location and Google Cloud
@@ -41,6 +43,11 @@ const isEnabled = (value?: string) =>
 // The model of the run in progress, set by the job before it runs the agent.
 const runModel = new AsyncLocalStorage<BaseLlm>();
 export const runWithModel = <T>(llm: BaseLlm, fn: () => T): T => runModel.run(llm, fn);
+// The saved model of the run in progress; none when the run uses the job default.
+export const currentModelRef = (): ModelRef | undefined => {
+  const llm = runModel.getStore();
+  return llm && modelRefOf(llm);
+};
 
 // ADK marks a Gemini model with this symbol and then reads `apiBackend` (to decide whether an
 // output schema can be used with tools) and `useInteractionsApi` from it.

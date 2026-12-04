@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterContextProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { router as appRouter } from "@/router";
+
 import { AssistantComposer } from "./assistant-composer";
-import type { AssistantTargetOption, ChatTurn } from "./assistant-model";
+import type { AssistantTargetOption, ChatTurn, SubagentRun } from "./assistant-model";
 import { AssistantThread } from "./assistant-thread";
 
 test("AssistantThread welcome state shows the animated Stage logo above the helper text", () => {
@@ -233,4 +237,76 @@ test("AssistantThread shows the loading state where a surface will render", () =
   const html = renderToStaticMarkup(<AssistantThread turns={turns} onStarterSelect={() => {}} />);
   expect(html).toContain("Fill this in");
   expect(html).toContain("Loading interface…");
+});
+
+const delegationTurn = (id: string, request: string, pending = true): ChatTurn => ({
+  id,
+  kind: "assistant",
+  author: "orchestrator",
+  thoughts: [],
+  tools: [{ id: `${id}-call`, name: "knowledge__imdb", args: { request }, pending }],
+  textSegments: [],
+  a2ui: [],
+});
+const subagentRun = (taskId: string, startedAt: number, request: string): SubagentRun => ({
+  taskId,
+  sessionId: `s-${taskId}`,
+  jobName: "knowledge",
+  agentName: "imdb",
+  prompt: request,
+  startedAt,
+  running: true,
+});
+
+const renderThread = async (turns: ChatTurn[], subagents: SubagentRun[]) => {
+  const router = createRouter({
+    routeTree: appRouter.routeTree,
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  await router.load();
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterContextProvider router={router}>
+        <AssistantThread turns={turns} subagents={subagents} onStarterSelect={() => {}} />
+      </RouterContextProvider>
+    </QueryClientProvider>,
+  );
+};
+
+test("AssistantThread opens a running delegation to the work of its paired run", async () => {
+  const html = await renderThread(
+    [delegationTurn("a1", "find Alien")],
+    [subagentRun("child", 1, "find Alien")],
+  );
+  expect(html).toContain("Delegating to");
+  expect(html).toContain("Work");
+});
+
+test("AssistantThread shows a delegation without a paired run as before", async () => {
+  const html = await renderThread(
+    [delegationTurn("a1", "find Alien")],
+    [subagentRun("child", 1, "find Predator")],
+  );
+  expect(html).toContain("Delegating to");
+  expect(html).not.toContain("Work");
+});
+
+test("AssistantThread gives the same request in two turns its own run, and links runs beyond the budget", async () => {
+  const busy = [1, 2, 3].map((n) => subagentRun(`busy${n}`, n, "something else"));
+  const html = await renderThread(
+    [delegationTurn("a1", "find Alien"), delegationTurn("a2", "find Alien")],
+    [...busy, subagentRun("second", 20, "find Alien"), subagentRun("first", 10, "find Alien")],
+  );
+  const hrefs = [...html.matchAll(/href="\/tasks\/([^"]+)"/g)].map((m) => m[1]);
+  expect(hrefs).toEqual(["first", "second"]);
+  expect(html).toContain("Follow in Tasks");
+});
+
+test("AssistantThread shows the work of a finished delegation without a click", async () => {
+  const html = await renderThread(
+    [delegationTurn("a1", "find Alien", false)],
+    [{ ...subagentRun("child", 1, "find Alien"), running: false }],
+  );
+  expect(html).toContain("Delegated to");
+  expect(html).toContain("Work");
 });

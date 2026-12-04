@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 
-import { isSelectableModel, modelRefSchema, RUNNABLE_KINDS } from "./model-ref";
+import {
+  isSelectableModel,
+  modelRefOf,
+  modelRefSchema,
+  RUNNABLE_KINDS,
+  tagModelRef,
+} from "./model-ref";
 
 const provider = {
   enabled: true,
@@ -32,4 +38,12 @@ test("a model ref needs a provider uuid and a model name", () => {
   expect(modelRefSchema.safeParse({ providerId, model: "m" }).success).toBe(true);
   expect(modelRefSchema.safeParse({ providerId: "x", model: "m" }).success).toBe(false);
   expect(modelRefSchema.safeParse({ providerId, model: "  " }).success).toBe(false);
+});
+
+test("a model remembers the ref it was tagged with, and an untagged one has none", () => {
+  const providerId = "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10";
+  const llm = {};
+  expect(modelRefOf(llm)).toBeUndefined();
+  expect(tagModelRef(llm, { providerId, model: "m" })).toBe(llm);
+  expect(modelRefOf(llm)).toEqual({ providerId, model: "m" });
 });

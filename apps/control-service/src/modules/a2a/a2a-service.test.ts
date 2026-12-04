@@ -315,6 +315,26 @@ describe("a2a service", () => {
     expect(response.result?.status.message?.parts[0]?.text).toContain("no final response");
   });
 
+  describe("the model of a delegated task", () => {
+    const ref = { providerId: "7b1d2c3e-4f50-4a6b-8c7d-9e0f1a2b3c4d", model: "mercury-3" };
+
+    test("a model named in the message becomes the task's default model", async () => {
+      const { service, create } = setup();
+      await call(service, send(text("hi"), true, { "stage:model": ref }));
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ defaultModel: ref }));
+    });
+
+    test.each([
+      ["no model", undefined],
+      ["a model of the wrong shape", { "stage:model": "mercury-3" }],
+      ["a provider id that is not a UUID", { "stage:model": { providerId: "x", model: "m" } }],
+    ])("%s leaves the task on the job default", async (_case, metadata) => {
+      const { service, create } = setup();
+      await call(service, send(text("hi"), true, metadata));
+      expect(Object.hasOwn(create.mock.calls[0]![0] as object, "defaultModel")).toBe(false);
+    });
+  });
+
   describe("the parent of a delegated task", () => {
     const parent = (ref: unknown) => ({ "stage:parent": ref });
     const claim = { taskId: parentTaskId, sessionId: "parent-session" };

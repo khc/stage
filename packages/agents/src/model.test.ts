@@ -9,7 +9,14 @@ import {
   type LlmResponse,
 } from "@google/adk";
 
-import { VertexExpressGemini, createModel, createRoutedLlm, runWithModel } from "./model";
+import {
+  VertexExpressGemini,
+  createModel,
+  createRoutedLlm,
+  currentModelRef,
+  runWithModel,
+} from "./model";
+import { tagModelRef } from "./model-ref";
 import { OpenAiLlm } from "./openai-llm";
 
 class FakeLlm extends BaseLlm {
@@ -150,4 +157,11 @@ test("the wrapper reports the backend of the model in use, as ADK reads it for o
   // GEMINI_API so ADK uses set_model_response when tools and outputSchema coexist.
   const openai = new OpenAiLlm({ model: "gpt-4o", apiKey: "k" });
   expect(await runWithModel(openai, async () => apiBackend())).toBe(GoogleLLMVariant.GEMINI_API);
+});
+
+test("currentModelRef names the saved model of the run, and is none for a run without one", () => {
+  const ref = { providerId: "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10", model: "m" };
+  expect(currentModelRef()).toBeUndefined();
+  expect(runWithModel(tagModelRef(new FakeLlm("m"), ref), currentModelRef)).toEqual(ref);
+  expect(runWithModel(new FakeLlm("m"), currentModelRef)).toBeUndefined();
 });
