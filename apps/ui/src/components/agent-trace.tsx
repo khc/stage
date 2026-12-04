@@ -14,6 +14,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { parseJsonObject } from "@/lib/api";
 
 // The agent-step rows of a turn (Reasoning, Tool), built on Trace so each step has one shape.
 export { Trace };
@@ -101,6 +102,10 @@ export function ToolTrace({
   );
 }
 
+// A value that arrives as the text of a JSON object (a tool or agent reply) is read as that object.
+const unwrap = (value: unknown) =>
+  typeof value === "string" ? (parseJsonObject(value) ?? value) : value;
+
 // The one string a request or result carries, if it is just that: `"text"` or `{ key: "text" }`.
 const plainText = (value: unknown): string | undefined => {
   if (typeof value === "string") return value;
@@ -108,6 +113,18 @@ const plainText = (value: unknown): string | undefined => {
   const values = Object.values(value);
   return values.length === 1 && typeof values[0] === "string" ? values[0] : undefined;
 };
+
+// What an agent was given or answered: its one text as Markdown or as written, anything else as JSON.
+export function AgentValue({ value, markdown }: { value: unknown; markdown?: boolean }) {
+  const shown = unwrap(value);
+  const text = plainText(shown);
+  if (text === undefined) return <JsonCode value={shown} />;
+  return markdown ? (
+    <Markdown className="text-sm">{text}</Markdown>
+  ) : (
+    <p className="text-sm whitespace-pre-wrap">{text}</p>
+  );
+}
 
 function Section({
   label,
@@ -118,17 +135,10 @@ function Section({
   value: unknown;
   markdown?: boolean;
 }) {
-  const text = plainText(value);
   return (
     <div className="flex flex-col gap-1.5">
       <Overline>{label}</Overline>
-      {text === undefined ? (
-        <JsonCode value={value} />
-      ) : markdown ? (
-        <Markdown className="text-sm">{text}</Markdown>
-      ) : (
-        <p className="text-sm whitespace-pre-wrap">{text}</p>
-      )}
+      <AgentValue value={value} markdown={markdown} />
     </div>
   );
 }

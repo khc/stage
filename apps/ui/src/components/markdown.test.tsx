@@ -17,3 +17,13 @@ test("a Markdown image is not loaded: the viewer sees its alt text, never an img
 test("links and text still render", () => {
   expect(render("[docs](https://bun.sh)")).toContain('href="https://bun.sh"');
 });
+
+test("a single line break in a paragraph is kept as one break, so verse is not run together", () => {
+  expect(render("Cold wind\nSnow falls")).toContain("Cold wind<br/>");
+  expect(render("Cold wind\nSnow falls").match(/<br\/>/g)).toHaveLength(1);
+});
+
+test("an explicit hard break is one break, not two", () => {
+  expect(render("Cold wind  \nSnow falls").match(/<br\/>/g)).toHaveLength(1);
+  expect(render("Cold wind\\\nSnow falls").match(/<br\/>/g)).toHaveLength(1);
+});

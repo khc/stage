@@ -1,8 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Workflow } from "lucide-react";
 
-import { ReasoningTrace, SubagentTrace, ToolTrace, Trace } from "@/components/agent-trace";
-import { Markdown } from "@/components/markdown";
+import {
+  AgentValue,
+  ReasoningTrace,
+  SubagentTrace,
+  ToolTrace,
+  Trace,
+} from "@/components/agent-trace";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -26,9 +31,7 @@ function SubagentStream({ run }: { run: SubagentRun }) {
           {turn.textSegments.map((segment, i) => (
             // Text segments have no id and only grow at the end, so the index is a stable key.
             // oxlint-disable-next-line react/no-array-index-key
-            <Markdown key={i} className="text-sm">
-              {segment}
-            </Markdown>
+            <AgentValue key={i} value={segment} markdown />
           ))}
           {turn.errorMessage && (
             <Alert variant="destructive">

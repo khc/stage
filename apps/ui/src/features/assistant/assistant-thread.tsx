@@ -181,7 +181,12 @@ export function AssistantThread({
               return (
                 <MessageScrollerItem key={turn.id} messageId={turn.id}>
                   <Message align="start" className="items-start gap-3">
-                    <img src="/stage.svg" alt="" aria-hidden className="mt-0.5 size-5 shrink-0" />
+                    <img
+                      src="/stage.svg"
+                      alt=""
+                      aria-hidden
+                      className="mt-[3.75px] size-5 shrink-0"
+                    />
                     <MessageContent className="gap-3 pt-0.75">
                       <Activity
                         turn={turn}
