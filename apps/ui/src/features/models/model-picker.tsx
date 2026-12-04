@@ -49,14 +49,24 @@ export function SwitchModelDialog({
   const copy = switchModelCopy(from, to);
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onKeep()}>
-      <AlertDialogContent className="data-[size=default]:sm:max-w-md">
+      {/* The model names are long: the column must not grow to the buttons' width, and the buttons stack and wrap. */}
+      <AlertDialogContent className="grid-cols-[minmax(0,1fr)] data-[size=default]:sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle>{copy.title}</AlertDialogTitle>
           <AlertDialogDescription>{copy.body}</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{copy.keep}</AlertDialogCancel>
-          <AlertDialogAction onClick={onSwitch}>{copy.switch}</AlertDialogAction>
+        <AlertDialogFooter className="flex-col sm:flex-col">
+          {/* Switching costs more tokens, so keeping the model is the prominent choice. */}
+          <AlertDialogCancel variant="default" className="h-auto py-1.5 whitespace-normal">
+            {copy.keep}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant="ghost"
+            className="h-auto bg-foreground/10 py-1.5 whitespace-normal text-foreground/80 hover:bg-foreground/15 hover:text-foreground"
+            onClick={onSwitch}
+          >
+            {copy.switch}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
