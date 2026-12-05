@@ -136,12 +136,6 @@ variable "extract_invokers" {
   }
 }
 
-variable "deploy_service" {
-  type        = bool
-  default     = false
-  description = "Deploy the Elysia HTTP service (apps/control-service) and its workload IAM bindings."
-}
-
 variable "service_ingress" {
   type    = string
   default = "INGRESS_TRAFFIC_ALL"
@@ -166,7 +160,7 @@ variable "service_invokers" {
 variable "scheduler_target_url" {
   type        = string
   default     = null
-  description = "HTTPS base URL that Cloud Scheduler calls to run a task (requires deploy_service = true)."
+  description = "HTTPS base URL that Cloud Scheduler calls to run a task."
 
   validation {
     condition     = var.scheduler_target_url == null || can(regex("^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^\\s]*)?$", var.scheduler_target_url))

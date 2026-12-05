@@ -61,11 +61,6 @@ variable "extract_invokers" {
   default = []
 }
 
-variable "deploy_service" {
-  type    = bool
-  default = false
-}
-
 variable "service_ingress" {
   type    = string
   default = "INGRESS_TRAFFIC_ALL"

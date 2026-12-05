@@ -1,5 +1,5 @@
 locals {
-  scheduler_enabled = var.deploy_service && var.scheduler_target_url != null
+  scheduler_enabled = var.scheduler_target_url != null
   service_member    = "serviceAccount:${var.service_service_account_email}"
   scheduler_member  = "serviceAccount:${var.scheduler_service_account_email}"
 }
@@ -24,8 +24,7 @@ module "stage" {
   extract_service_account = var.extract_service_account_email
   extract_ingress         = var.extract_ingress
 
-  deploy_service          = var.deploy_service
-  service_service_account = var.deploy_service ? var.service_service_account_email : null
+  service_service_account = var.service_service_account_email
   service_ingress         = var.service_ingress
   set_extract_audience    = true
   service_vpc_access = {
@@ -46,28 +45,25 @@ resource "google_pubsub_topic_iam_member" "agents_publisher" {
 }
 
 resource "google_project_iam_member" "service_firestore" {
-  count   = var.deploy_service ? 1 : 0
   project = var.project
   role    = "roles/datastore.user"
   member  = local.service_member
 }
 
 resource "google_pubsub_topic_iam_member" "service_platform_publisher" {
-  count  = var.deploy_service ? 1 : 0
   topic  = module.stage.platform_events_topic
   role   = "roles/pubsub.publisher"
   member = local.service_member
 }
 
 resource "google_pubsub_topic_iam_member" "service_topic_attach" {
-  for_each = var.deploy_service ? toset(["agent_events", "platform_events"]) : toset([])
+  for_each = toset(["agent_events", "platform_events"])
   topic    = each.key == "agent_events" ? module.stage.agent_events_topic : module.stage.platform_events_topic
   role     = var.service_pubsub_topic_role_id
   member   = local.service_member
 }
 
 resource "google_project_iam_member" "service_pubsub_subscriptions" {
-  count   = var.deploy_service ? 1 : 0
   project = var.project
   role    = var.service_pubsub_subscriptions_role_id
   member  = local.service_member
@@ -100,14 +96,13 @@ resource "google_service_account_iam_member" "service_acts_as_scheduler" {
 }
 
 resource "google_project_iam_member" "service_run_list" {
-  count   = var.deploy_service ? 1 : 0
   project = var.project
   role    = var.service_run_list_role_id
   member  = local.service_member
 }
 
 resource "google_cloud_run_v2_job_iam_member" "service_job_viewer" {
-  for_each = var.deploy_service ? var.agent_apps : toset([])
+  for_each = var.agent_apps
   name     = "stage--${each.key}-agents--job-${var.env}"
   location = var.region
   role     = "roles/run.viewer"
@@ -117,7 +112,7 @@ resource "google_cloud_run_v2_job_iam_member" "service_job_viewer" {
 }
 
 resource "google_cloud_run_v2_job_iam_member" "service_executor" {
-  for_each = var.deploy_service ? var.agent_apps : toset([])
+  for_each = var.agent_apps
   name     = "stage--${each.key}-agents--job-${var.env}"
   location = var.region
   role     = "roles/run.jobsExecutorWithOverrides"
@@ -127,7 +122,7 @@ resource "google_cloud_run_v2_job_iam_member" "service_executor" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "extract_invoker" {
-  for_each = setunion(var.extract_invokers, var.deploy_service ? [local.service_member] : [])
+  for_each = setunion(var.extract_invokers, [local.service_member])
   name     = module.stage.extract_name
   location = var.region
   role     = "roles/run.invoker"
@@ -135,7 +130,7 @@ resource "google_cloud_run_v2_service_iam_member" "extract_invoker" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "service_invoker" {
-  for_each = var.deploy_service ? setunion(var.service_invokers, local.scheduler_enabled ? [local.scheduler_member] : []) : toset([])
+  for_each = setunion(var.service_invokers, local.scheduler_enabled ? [local.scheduler_member] : [])
   name     = module.stage.service_name
   location = var.region
   role     = "roles/run.invoker"

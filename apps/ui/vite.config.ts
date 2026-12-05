@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     resolve: { alias: { "@": resolve(import.meta.dirname, "./src") } },
     server: {
+      // IPv4 loopback, so the Traefik container can reach it through host.docker.internal (see docker/traefik/dynamic.yml).
+      host: "127.0.0.1",
       proxy: Object.fromEntries(
         ["/tasks", "/jobs", "/providers", "/health", "/events", "/docs", "/openapi.json"].map(
           (path) => [path, proxy],

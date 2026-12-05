@@ -1,7 +1,7 @@
 # Infra
 
 ```
-modules/stage/           Cloud Run jobs, extract service, the Elysia service (service, off by default) and Pub/Sub topics (shared)
+modules/stage/           Cloud Run jobs, extract service, the Elysia control service and Pub/Sub topics (shared)
 modules/gcp-foundation/  GCP project APIs, VPC/subnet with Private Google Access, Firestore, Secret Manager, service accounts, custom roles
 modules/gcp-app/         GCP workload layer wiring modules/stage with Direct VPC egress and resource-scoped IAM
 envs/local/              Floci (local GCP emulator): provider endpoints, plain env values

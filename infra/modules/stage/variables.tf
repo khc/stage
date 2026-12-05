@@ -193,12 +193,6 @@ variable "deletion_protection" {
   default = true
 }
 
-variable "deploy_service" {
-  type        = bool
-  default     = false
-  description = "Deploy the Elysia HTTP service (apps/control-service) as a Cloud Run service."
-}
-
 variable "service_service_account" {
   type    = string
   default = null

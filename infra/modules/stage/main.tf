@@ -34,11 +34,11 @@ locals {
       GCP_PROJECT           = var.project
       GCP_REGION            = var.region
       GOOGLE_CLOUD_PROJECT  = var.project
-      EXTRACT_URL           = google_cloud_run_v2_service.extract.uri
+      EXTRACT_URL           = google_cloud_run_v2_service.extract_service.uri
       PUBSUB_TOPIC          = local.agent_events_topic
       PLATFORM_EVENTS_TOPIC = local.platform_events_topic
     },
-    var.set_extract_audience ? { EXTRACT_AUDIENCE = google_cloud_run_v2_service.extract.uri } : {},
+    var.set_extract_audience ? { EXTRACT_AUDIENCE = google_cloud_run_v2_service.extract_service.uri } : {},
     length(local.agent_services) > 0 ? { AGENT_SERVICES = jsonencode(local.agent_services) } : {},
     var.set_agent_services_audience ? { AGENT_SERVICES_ID_TOKEN = "true" } : {},
     var.service_env,
@@ -51,7 +51,13 @@ resource "google_pubsub_topic" "events" {
 }
 
 # Runs are not safe to repeat, so tasks never retry (matches scripts/cloud-run-job.ts).
-resource "google_cloud_run_v2_job" "agents" {
+# Renamed from `agents` to match `agent_services`; keeps existing state, instances move with it.
+moved {
+  from = google_cloud_run_v2_job.agents
+  to   = google_cloud_run_v2_job.agent_jobs
+}
+
+resource "google_cloud_run_v2_job" "agent_jobs" {
   for_each            = var.agent_apps
   name                = "stage--${each.key}-agents--job-${var.env}"
   location            = var.region
@@ -173,7 +179,12 @@ resource "google_cloud_run_v2_service_iam_member" "agent_services_invoker" {
   member   = "serviceAccount:${var.service_service_account}"
 }
 
-resource "google_cloud_run_v2_service" "extract" {
+moved {
+  from = google_cloud_run_v2_service.extract
+  to   = google_cloud_run_v2_service.extract_service
+}
+
+resource "google_cloud_run_v2_service" "extract_service" {
   name                = "stage--extract-service--svc-${var.env}"
   location            = var.region
   ingress             = var.extract_ingress
@@ -227,8 +238,18 @@ resource "google_cloud_run_v2_service" "extract" {
 }
 
 # The Elysia HTTP service (apps/control-service). The image listens on 0.0.0.0:3000.
-resource "google_cloud_run_v2_service" "service" {
-  count               = var.deploy_service ? 1 : 0
+moved {
+  from = google_cloud_run_v2_service.service
+  to   = google_cloud_run_v2_service.control_service
+}
+
+# Chained: `service[0]` becomes `control_service[0]`, then loses its index (no count any more).
+moved {
+  from = google_cloud_run_v2_service.control_service[0]
+  to   = google_cloud_run_v2_service.control_service
+}
+
+resource "google_cloud_run_v2_service" "control_service" {
   name                = "stage--control-service--svc-${var.env}"
   location            = var.region
   ingress             = var.service_ingress

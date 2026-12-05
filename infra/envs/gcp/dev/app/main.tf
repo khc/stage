@@ -34,7 +34,6 @@ module "app" {
   use_vertexai          = var.use_vertexai
   extract_ingress       = var.extract_ingress
   extract_invokers      = var.extract_invokers
-  deploy_service        = var.deploy_service
   service_ingress       = var.service_ingress
   service_invokers      = var.service_invokers
   scheduler_target_url  = var.scheduler_target_url

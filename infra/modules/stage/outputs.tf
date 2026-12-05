@@ -1,9 +1,9 @@
 output "extract_url" {
-  value = google_cloud_run_v2_service.extract.uri
+  value = google_cloud_run_v2_service.extract_service.uri
 }
 
 output "extract_name" {
-  value = google_cloud_run_v2_service.extract.name
+  value = google_cloud_run_v2_service.extract_service.name
 }
 
 output "agent_events_topic" {
@@ -11,15 +11,15 @@ output "agent_events_topic" {
 }
 
 output "service_url" {
-  value = one(google_cloud_run_v2_service.service[*].uri)
+  value = google_cloud_run_v2_service.control_service.uri
 }
 
 output "service_name" {
-  value = one(google_cloud_run_v2_service.service[*].name)
+  value = google_cloud_run_v2_service.control_service.name
 }
 
 output "agent_job_names" {
-  value = [for job in google_cloud_run_v2_job.agents : job.name]
+  value = [for job in google_cloud_run_v2_job.agent_jobs : job.name]
 }
 
 output "platform_events_topic" {

@@ -25,8 +25,8 @@ tasks:
         stamp_file="infra/envs/local/.deployed-images"
         image_for() {
           case "$1" in
-            module.stage.google_cloud_run_v2_service.extract) echo "stage/extract-service:latest" ;;
-            'module.stage.google_cloud_run_v2_service.service[0]') echo "stage/control-service:latest" ;;
+            module.stage.google_cloud_run_v2_service.extract_service) echo "stage/extract-service:latest" ;;
+            module.stage.google_cloud_run_v2_service.control_service) echo "stage/control-service:latest" ;;
             module.stage.google_cloud_run_v2_service.agent_services\[*)
               app="${1#module.stage.google_cloud_run_v2_service.agent_services[\"}"
               app="${app%\"]}"
@@ -80,7 +80,7 @@ tasks:
           import "module.stage.google_pubsub_topic.events[\"stage--$topic--ps-{{.ENV}}\"]" "projects/{{.PROJECT}}/topics/stage--$topic--ps-{{.ENV}}"
         done
         for app in {{.JOBS}}; do
-          import "module.stage.google_cloud_run_v2_job.agents[\"$app\"]" "projects/{{.PROJECT}}/locations/{{.REGION}}/jobs/stage--$app-agents--job-{{.ENV}}"
+          import "module.stage.google_cloud_run_v2_job.agent_jobs[\"$app\"]" "projects/{{.PROJECT}}/locations/{{.REGION}}/jobs/stage--$app-agents--job-{{.ENV}}"
         done
 
   create-job:
@@ -109,10 +109,10 @@ tasks:
     desc: Delete the Elysia HTTP service from Floci with Terraform
     prompt: Remove the service from Floci?
     cmds:
-      - terraform -chdir=infra/envs/local destroy -target='module.stage.google_cloud_run_v2_service.service[0]'
+      - terraform -chdir=infra/envs/local destroy -target=module.stage.google_cloud_run_v2_service.control_service
 
   remove-extract:
     desc: Delete the extract Cloud Run service from Floci with Terraform
     prompt: Remove the extract service from Floci?
     cmds:
-      - terraform -chdir=infra/envs/local destroy -target=module.stage.google_cloud_run_v2_service.extract
+      - terraform -chdir=infra/envs/local destroy -target=module.stage.google_cloud_run_v2_service.extract_service

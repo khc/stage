@@ -1,6 +1,8 @@
-# File-provider routes for what runs outside Docker: the control service started with `bun run dev:service`.
-# On Docker Desktop for Mac this container reaches it through host.docker.internal while it listens on
-# 127.0.0.1 (checked). Elsewhere it may need HOST=0.0.0.0, which exposes the unauthenticated service to the
+# File-provider routes for what runs outside Docker: the control service (`bun run dev:service`, port 3000)
+# and the dashboard's Vite dev server (`bun run dev:ui`, port 5173).
+# On Docker Desktop for Mac this container reaches them through host.docker.internal while they listen on
+# 127.0.0.1 (checked for the service). Vite must listen on IPv4 (`server.host` in apps/ui/vite.config.ts); its
+# default of localhost can bind only [::1], which this container cannot reach. Elsewhere it may need HOST=0.0.0.0, which exposes the unauthenticated service to the
 # network (see docs/agents.md).
 http:
   routers:
@@ -9,8 +11,17 @@ http:
       entryPoints:
         - web
       service: stage-api
+    stage-ui:
+      rule: Host(`stage.localhost`)
+      entryPoints:
+        - web
+      service: stage-ui
   services:
     stage-api:
       loadBalancer:
         servers:
           - url: http://host.docker.internal:3000
+    stage-ui:
+      loadBalancer:
+        servers:
+          - url: http://host.docker.internal:5173

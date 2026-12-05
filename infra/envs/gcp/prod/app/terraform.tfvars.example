@@ -8,6 +8,5 @@ image_prefix     = "us-central1-docker.pkg.dev/your-prod-gcp-project/stage--cont
 image_tag        = "sha256:replace-with-digest" # pin a version or sha256: digest, not latest
 extract_invokers = []
 
-deploy_service       = false
-scheduler_target_url = null # https://... when deploy_service = true
+scheduler_target_url = null # https://... once the service URL is known
 service_invokers     = []   # e.g. ["serviceAccount:ui@your-prod-gcp-project.iam.gserviceaccount.com"]

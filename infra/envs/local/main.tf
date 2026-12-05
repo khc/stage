@@ -10,7 +10,6 @@ module "stage" {
   agent_model           = var.agent_model
   use_vertexai          = var.use_vertexai
   deletion_protection   = false
-  deploy_service        = true
   extract_ingress       = "INGRESS_TRAFFIC_ALL"
   service_ingress       = "INGRESS_TRAFFIC_ALL"
   # Quick hosts: each agent image also runs as a service. Floci has no IAM, so ingress is open here.
