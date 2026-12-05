@@ -63,6 +63,16 @@ resource "google_cloud_run_v2_job" "agent_jobs" {
   location            = var.region
   deletion_protection = var.deletion_protection
 
+  # The image is deployed by `task deploy-image`, not by Terraform: the
+  # image below only seeds the first create, and later changes to it are ignored.
+  lifecycle {
+    ignore_changes = [
+      template[0].template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
+
   template {
     template {
       max_retries     = 0
@@ -113,7 +123,15 @@ resource "google_cloud_run_v2_service" "agent_services" {
   ingress             = var.agent_service_ingress
   deletion_protection = var.deletion_protection
 
+  # The image is deployed by `task deploy-image`, not by Terraform: the
+  # image below only seeds the first create, and later changes to it are ignored.
   lifecycle {
+    ignore_changes = [
+      template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+
     precondition {
       condition     = contains(var.agent_apps, each.key)
       error_message = "agent_service_apps entry ${each.key} is not in agent_apps."
@@ -190,6 +208,16 @@ resource "google_cloud_run_v2_service" "extract_service" {
   ingress             = var.extract_ingress
   deletion_protection = var.deletion_protection
 
+  # The image is deployed by `task deploy-image`, not by Terraform: the
+  # image below only seeds the first create, and later changes to it are ignored.
+  lifecycle {
+    ignore_changes = [
+      template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
+
   template {
     timeout         = var.extract_timeout
     service_account = var.extract_service_account
@@ -254,6 +282,16 @@ resource "google_cloud_run_v2_service" "control_service" {
   location            = var.region
   ingress             = var.service_ingress
   deletion_protection = var.deletion_protection
+
+  # The image is deployed by `task deploy-image`, not by Terraform: the
+  # image below only seeds the first create, and later changes to it are ignored.
+  lifecycle {
+    ignore_changes = [
+      template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
 
   template {
     timeout         = var.service_timeout

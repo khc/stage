@@ -17,3 +17,7 @@ output "agent_events_topic" {
 output "platform_events_topic" {
   value = module.stage.platform_events_topic
 }
+
+output "deploy" {
+  value = module.stage.deploy
+}

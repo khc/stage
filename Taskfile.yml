@@ -35,6 +35,11 @@ tasks:
           REDEPLOY: "true"
       - task: register-agents
 
+  deploy-image:
+    desc: Deploy an image tag or sha256 digest to the Cloud Run jobs and services in Floci (local) or GCP (dev, prod); Terraform ignores their image after the first create, e.g. `task deploy-image -- dev 1.0.0`; `--check` first only compares the running images
+    cmds:
+      - bun scripts/deploy-image.ts {{.CLI_ARGS}}
+
   register-agents:
     desc: Record each agent app's agents in the registry, straight into Floci's Firestore (no Cloud Run execution; override JOBS, FLOCI_HOST, PROJECT, ENV)
     cmds:

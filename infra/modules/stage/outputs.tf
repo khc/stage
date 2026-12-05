@@ -35,3 +35,35 @@ output "agent_services" {
   value       = jsonencode(local.agent_services)
   description = "The value of AGENT_SERVICES for an HTTP service that Terraform does not deploy (a service run on the host): job name => agent service URL."
 }
+
+output "deploy" {
+  description = "What `task deploy-image` updates: each Cloud Run job and service with its image path (no tag). Terraform ignores their image after the first create."
+  value = {
+    project = var.project
+    region  = var.region
+    targets = concat(
+      [for app, job in google_cloud_run_v2_job.agent_jobs : {
+        kind  = "jobs"
+        name  = job.name
+        image = "${var.image_prefix}stage/${app}-agents"
+      }],
+      [for app, service in google_cloud_run_v2_service.agent_services : {
+        kind  = "services"
+        name  = service.name
+        image = "${var.image_prefix}stage/${app}-agents"
+      }],
+      [
+        {
+          kind  = "services"
+          name  = google_cloud_run_v2_service.extract_service.name
+          image = "${var.image_prefix}stage/extract-service"
+        },
+        {
+          kind  = "services"
+          name  = google_cloud_run_v2_service.control_service.name
+          image = "${var.image_prefix}stage/control-service"
+        },
+      ],
+    )
+  }
+}

@@ -10,3 +10,7 @@ output "agent_services" {
   value       = module.stage.agent_services
   description = "Set this as AGENT_SERVICES for a service that runs on the host."
 }
+
+output "deploy" {
+  value = module.stage.deploy
+}

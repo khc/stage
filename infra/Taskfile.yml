@@ -89,7 +89,7 @@ tasks:
       - task: apply
 
   update-job:
-    desc: Update the agent jobs' image and environment in Floci (alias of tf:apply; JOBS is ignored)
+    desc: Update the agent jobs' environment in Floci (alias of tf:apply; JOBS is ignored, and Terraform ignores the image after the first create)
     cmds:
       - task: apply
 

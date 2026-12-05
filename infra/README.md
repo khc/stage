@@ -53,6 +53,18 @@ Bootstrap an environment (`env=dev` or `env=prd`) without `-target`:
     terraform init -backend-config=backend.hcl
     terraform apply
 
+Terraform ignores the image of every Cloud Run job and service after the first create, so `terraform apply` changes the infrastructure and never rolls an image back. Deploy images separately, per environment, with the `deploy` output of the Terraform root:
+
+    task deploy-image -- dev 1.0.0              # a tag, or sha256:<digest>; `local` targets Floci
+    task deploy-image -- dev 1.0.0 <target>...  # only these targets (names from the `deploy` output)
+    task deploy-image -- --check dev 1.0.0      # changes nothing; exits 1 for each target not running that image
+
+It reads each job and service, swaps the first container's image and updates it, through the `@google-cloud/run` v2 clients (Floci at `CLOUD_RUN_EMULATOR_HOST`, default `localhost:4588`). A template that did not change gets no new revision, so in Floci a rebuilt `:latest` still needs `task deploy`. `image_tag` in `terraform.tfvars` only seeds the first create. The script applies the rule of `image_tag` to every deploy: a tag or a full `sha256:` digest, and not `latest` outside `local`. A run continues past a failed target, lists the failures and exits 1.
+
+`terraform plan` no longer shows an image changed outside Terraform, so run `--check` (for example in CI) to compare the running images with the expected tag or digest.
+
+The deploying identity (Application Default Credentials) needs `roles/run.developer` (`run.jobs.update`, `run.services.update`), `roles/iam.serviceAccountUser` on each runtime service account, and read access to the Terraform state bucket for `terraform output`. Terraform does not define this identity yet.
+
 State files are gitignored, and GCP roots use `backend "gcs" {}` with restricted bucket IAM. Both `extract` and `service` reject `allUsers`/`allAuthenticatedUsers` in Terraform validation; `extract` defaults to `INGRESS_TRAFFIC_INTERNAL_ONLY` and is reached by `service` over Direct VPC egress.
 
 Only `terraform fmt` / `terraform validate` have run against the GCP modules: nothing has been planned or applied to a live GCP project yet, and the Pub/Sub, Scheduler, and IAM condition expressions have not been verified against a project.
