@@ -1,6 +1,6 @@
 services:
   floci-gcp:
-    image: floci/floci-gcp:0.12.0
+    image: floci/floci-gcp:0.14.0
     ports:
       - "127.0.0.1:4588:4588"
     volumes:
@@ -11,7 +11,7 @@ services:
       FLOCI_GCP_STORAGE_MODE: hybrid
 
   floci-ui:
-    image: floci/floci-ui:0.7.0
+    image: floci/floci-ui:0.10.0
     ports:
       - "127.0.0.1:4500:4500"
     depends_on:
