@@ -86,7 +86,8 @@ stage--{name}--{type}-{env}
 Identifiers inside Postgres or application code are not subject to GCP hostname rules:
 
 - **PostgreSQL users, tables, columns:** `snake_case` (e.g. `imdb_reader`).
-- **Firestore & Qdrant collections:** lowercase plural nouns (`tasks`, `sessions`, `events`, `documents`, `providers`, `agents`, Qdrant `docs`).
+- **Firestore & Qdrant collections:** lowercase plural nouns (`tasks`, `sessions`, `documents`, `providers`, `agents`, Qdrant `docs`). Subcollections follow the same rule (`events` under `sessions`). Firestore names live in [collections.ts](../packages/agents/src/collections.ts); import `collections` from `@stage/agents/collections` instead of writing the string.
+- **Firestore fields:** camelCase (`taskId`, `jobName`, `appName`). **Document IDs:** generated for `tasks`, `providers` and `events`; colon-joined composite keys for `sessions` (`app:user:session`, each part URI-encoded) and `agents` (`jobName:name`).
 - **OpenTelemetry `service.name`:** match the Cloud Run resource name (`stage--{name}--{type}-{env}`) via `OTEL_SERVICE_NAME` / `JOB_NAME` (current local fallbacks are `stage-service`, `stage-extract`, `stage-agents`).
 - **ADK `FunctionTool` names:** `snake_case` (e.g. `get_current_time`).
 - **ADK `agentName`:** lowercase kebab-case `^[a-z]([a-z0-9-]*[a-z0-9])?$`, max 64 chars (e.g. `discovery-assistant`, `haiku-poet`, `document-analyser`). Keeps `-` distinct from the `__` separator in `<jobName>__<agentName>` and matches `/a2a/:jobName/:agentName` URLs.

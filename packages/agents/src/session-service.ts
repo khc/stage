@@ -14,11 +14,10 @@ import {
   type Session,
 } from "@google/adk";
 
+import { collections } from "./collections";
 import { modelRefSchema, type ModelRef } from "./model-ref";
 import { runModeSchema, type RunMode } from "./run-mode";
 
-const SESSIONS = "sessions";
-const EVENTS = "events";
 // A run holds the session until its lease lapses; every persisted event renews it.
 export const RUN_LEASE_MS = 10 * 60_000;
 const MAX_RUN_ERROR = 200;
@@ -128,7 +127,7 @@ export class FirestoreSessionService extends BaseSessionService {
 
   private ref({ appName, userId, sessionId }: CompositeSessionKey) {
     const id = [appName, userId, sessionId].map(encodeURIComponent).join(":");
-    return this.db.collection(SESSIONS).doc(id);
+    return this.db.collection(collections.sessions).doc(id);
   }
 
   override async createSession({
@@ -177,7 +176,7 @@ export class FirestoreSessionService extends BaseSessionService {
     const snapshot = await ref.get();
     if (!snapshot.exists) return undefined;
 
-    const eventDocs = await ref.collection(EVENTS).orderBy("seq").get();
+    const eventDocs = await ref.collection(collections.events).orderBy("seq").get();
     let events = eventDocs.docs.map((doc) => JSON.parse(doc.get("json")) as Event);
     if (config?.numRecentEvents) events = events.slice(-config.numRecentEvents);
     const { afterTimestamp } = config ?? {};
@@ -206,7 +205,7 @@ export class FirestoreSessionService extends BaseSessionService {
     page,
     order,
   }: ListSessionsRequest): Promise<ListSessionsResponse> {
-    let query = this.db.collection(SESSIONS).where("appName", "==", appName);
+    let query = this.db.collection(collections.sessions).where("appName", "==", appName);
     if (userId !== undefined) query = query.where("userId", "==", userId);
 
     const sessions = (await query.get()).docs.map((doc) =>
@@ -284,7 +283,7 @@ export class FirestoreSessionService extends BaseSessionService {
   // The app and user a session was created under; undefined for an unknown session.
   async findOwner(sessionId: string): Promise<{ appName: string; userId: string } | undefined> {
     const found = await this.db
-      .collection(SESSIONS)
+      .collection(collections.sessions)
       .where("sessionId", "==", sessionId)
       .limit(1)
       .get();
@@ -405,7 +404,7 @@ export class FirestoreSessionService extends BaseSessionService {
 
   override async deleteSession(key: DeleteSessionRequest): Promise<void> {
     const ref = this.ref(key);
-    const events = await ref.collection(EVENTS).get();
+    const events = await ref.collection(collections.events).get();
     const batch = this.db.batch();
 
     for (const doc of events.docs) batch.delete(doc.ref);
@@ -439,7 +438,7 @@ export class FirestoreSessionService extends BaseSessionService {
         { appName: session.appName, userId: session.userId, sessionId: session.id },
         held,
         (tx, sessionRef) => {
-          tx.set(sessionRef.collection(EVENTS).doc(appended.id), eventData);
+          tx.set(sessionRef.collection(collections.events).doc(appended.id), eventData);
           tx.update(sessionRef, {
             ...sessionData,
             runLeaseUntil: Date.now() + RUN_LEASE_MS,
@@ -448,7 +447,7 @@ export class FirestoreSessionService extends BaseSessionService {
       );
     } else {
       const batch = this.db.batch();
-      batch.set(ref.collection(EVENTS).doc(appended.id), eventData);
+      batch.set(ref.collection(collections.events).doc(appended.id), eventData);
       batch.update(ref, sessionData);
       await batch.commit();
     }

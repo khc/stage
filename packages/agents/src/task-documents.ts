@@ -1,5 +1,7 @@
 import { Firestore } from "@google-cloud/firestore";
 
+import { collections } from "./collections";
+
 export type TaskDocument = { filename: string; contentType: string; content: string };
 export type LoadTaskDocuments = (taskId: string) => Promise<TaskDocument[]>;
 
@@ -9,10 +11,12 @@ export const createLoadTaskDocuments = (
   db: Pick<Firestore, "collection" | "getAll">,
 ): LoadTaskDocuments => {
   return async (taskId) => {
-    const task = await db.collection("tasks").doc(taskId).get();
+    const task = await db.collection(collections.tasks).doc(taskId).get();
     const refs: { documentId: string }[] = task.get("documents") ?? [];
     if (!refs.length) return [];
-    const snaps = await db.getAll(...refs.map((r) => db.collection("documents").doc(r.documentId)));
+    const snaps = await db.getAll(
+      ...refs.map((r) => db.collection(collections.documents).doc(r.documentId)),
+    );
     return snaps
       .filter((s) => s.exists)
       .map((s) => ({

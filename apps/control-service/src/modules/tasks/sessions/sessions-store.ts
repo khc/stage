@@ -1,5 +1,6 @@
 import type { Firestore } from "@google-cloud/firestore";
 import type { Session } from "@google/adk";
+import { collections } from "@stage/agents/collections";
 import type { ModelRef } from "@stage/agents/model-ref";
 import type { RunMode } from "@stage/agents/run-mode";
 import { appName, userId } from "@stage/agents/runtime";
@@ -70,7 +71,7 @@ export const createSessionsStore = (firestore: Firestore): SessionsStore => {
   const find = async (taskId: string, sessionId: string) =>
     (
       await firestore
-        .collection("sessions")
+        .collection(collections.sessions)
         .where("taskId", "==", taskId)
         .where("sessionId", "==", sessionId)
         .limit(1)
@@ -87,7 +88,10 @@ export const createSessionsStore = (firestore: Firestore): SessionsStore => {
       return session.id;
     },
     async list(taskId) {
-      const snapshot = await firestore.collection("sessions").where("taskId", "==", taskId).get();
+      const snapshot = await firestore
+        .collection(collections.sessions)
+        .where("taskId", "==", taskId)
+        .get();
       return snapshot.docs.map((doc) => toSessionSummary(taskId, doc));
     },
     async get(taskId, sessionId) {

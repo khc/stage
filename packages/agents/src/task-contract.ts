@@ -1,6 +1,7 @@
 import type { DocumentSnapshot, Firestore } from "@google-cloud/firestore";
 import { z } from "zod";
 
+import { collections } from "./collections";
 import type { ModelRef } from "./model-ref";
 
 export type TaskContract = {
@@ -44,6 +45,6 @@ export const toContract = (doc: DocumentSnapshot): TaskContract => {
 export const createGetTask =
   (db: Pick<Firestore, "collection">): GetTask =>
   async (taskId) => {
-    const doc = await db.collection("tasks").doc(taskId).get();
+    const doc = await db.collection(collections.tasks).doc(taskId).get();
     return doc.exists ? toContract(doc) : undefined;
   };

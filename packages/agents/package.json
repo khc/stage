@@ -6,6 +6,7 @@
   "exports": {
     "./agent-registry": "./src/agent-registry.ts",
     "./cli": "./src/cli.ts",
+    "./collections": "./src/collections.ts",
     "./event-publisher": "./src/event-publisher.ts",
     "./model": "./src/model.ts",
     "./model-ref": "./src/model-ref.ts",

@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "@google-cloud/firestore";
+import { collections } from "@stage/agents/collections";
 
 import type { ExtractClient } from "../../../platform/extract-client";
 
@@ -39,8 +40,8 @@ export const createDocumentsStore = ({
   firestore,
   extractClient,
 }: DocumentsStoreDeps): DocumentsStore => {
-  const tasks = firestore.collection("tasks");
-  const documents = firestore.collection("documents");
+  const tasks = firestore.collection(collections.tasks);
+  const documents = firestore.collection(collections.documents);
   const linked = async (taskId: string): Promise<string[]> =>
     ((await tasks.doc(taskId).get()).get("documents") ?? []).map(
       (ref: { documentId: string }) => ref.documentId,

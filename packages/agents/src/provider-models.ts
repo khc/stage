@@ -7,6 +7,7 @@ import {
   type OutboundFetcher,
 } from "@stage/http/outbound-url";
 
+import { collections } from "./collections";
 import { VertexExpressGemini } from "./model";
 import { isSelectableModel, type ModelRef } from "./model-ref";
 import { OpenAiLlm } from "./openai-llm";
@@ -40,7 +41,7 @@ export const createModelResolver =
     { fetcher, resolver, allowLocalBaseUrl = false }: CreateModelResolverOptions = {},
   ): ResolveModel =>
   async ({ providerId, model }) => {
-    const doc = await db.collection("providers").doc(providerId).get();
+    const doc = await db.collection(collections.providers).doc(providerId).get();
     if (!doc.exists) throw new ModelUnavailableError(`Provider ${providerId} no longer exists`);
     const name = String(doc.get("name") ?? providerId);
     const kind = String(doc.get("kind"));

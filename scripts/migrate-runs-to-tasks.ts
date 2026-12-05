@@ -3,6 +3,8 @@ import { isDeepStrictEqual } from "node:util";
 import { FieldPath, Firestore, type QueryDocumentSnapshot } from "@google-cloud/firestore";
 import { z } from "zod";
 
+import { collections } from "../packages/agents/src/collections";
+
 const uuid = z.uuid();
 
 async function* documents(db: Firestore, collection: string) {
@@ -33,7 +35,7 @@ export const migrateRunsToTasks = async (db: Firestore, { apply = false } = {}) 
     )
       throw new Error(`Invalid run identity: ${source.id}`);
     const data = { ...fields, taskId: source.id };
-    const target = db.collection("tasks").doc(source.id);
+    const target = db.collection(collections.tasks).doc(source.id);
     const current = await target.get();
     if (current.exists) {
       if (!isDeepStrictEqual(current.data(), data))

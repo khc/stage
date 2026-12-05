@@ -1,4 +1,5 @@
 import type { Firestore } from "@google-cloud/firestore";
+import { collections } from "@stage/agents/collections";
 import type { ModelRef } from "@stage/agents/model-ref";
 import {
   createGetTask,
@@ -31,7 +32,7 @@ export type TasksStore = {
 };
 
 export const createTasksStore = (firestore: Pick<Firestore, "collection">): TasksStore => {
-  const tasks = firestore.collection("tasks");
+  const tasks = firestore.collection(collections.tasks);
   return {
     async create({
       name,

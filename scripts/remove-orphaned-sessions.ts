@@ -1,5 +1,7 @@
 import { Firestore } from "@google-cloud/firestore";
 
+import { collections } from "../packages/agents/src/collections";
+
 // A session is orphaned when its taskId points to a task that no longer
 // exists. Sessions without a taskId are not task sessions and are kept unless
 // includeUnlinked is set.
@@ -7,11 +9,11 @@ export const removeOrphanedSessions = async (
   db: Firestore,
   { apply = false, includeUnlinked = false } = {},
 ) => {
-  const sessions = await db.collection("sessions").get();
+  const sessions = await db.collection(collections.sessions).get();
   const taskIds = [...new Set(sessions.docs.map((s) => s.get("taskId")).filter(Boolean))];
   const missing = new Set<string>();
   if (taskIds.length) {
-    const tasks = await db.getAll(...taskIds.map((id) => db.collection("tasks").doc(id)));
+    const tasks = await db.getAll(...taskIds.map((id) => db.collection(collections.tasks).doc(id)));
     for (const task of tasks) if (!task.exists) missing.add(task.id);
   }
   const orphans = sessions.docs.filter((s) => {

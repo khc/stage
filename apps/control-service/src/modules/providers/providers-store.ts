@@ -1,4 +1,5 @@
 import { FieldValue, type DocumentData, type Firestore } from "@google-cloud/firestore";
+import { collections } from "@stage/agents/collections";
 
 import type { ProviderKind, ProviderSummary } from "./providers-model";
 
@@ -63,7 +64,7 @@ const CLEARABLE_FIELDS = ["apiKey", "baseUrl", "defaultModel", "models", "disabl
 export const createProvidersStore = (
   firestore: Pick<Firestore, "collection" | "runTransaction">,
 ): ProvidersStore => {
-  const providers = firestore.collection("providers");
+  const providers = firestore.collection(collections.providers);
   return {
     async create(input) {
       const now = Date.now();

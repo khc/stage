@@ -1,5 +1,6 @@
 import type { Firestore } from "@google-cloud/firestore";
 
+import { collections } from "./collections";
 import { runModeSchema, type RunMode } from "./run-mode";
 
 export type JsonSchema = Record<string, unknown>;
@@ -19,8 +20,6 @@ export type AgentRegistry = {
   // image disappear from the registry on the next registration.
   register: (jobName: string, agents: AgentInfo[]) => Promise<void>;
 };
-
-const COLLECTION = "agents";
 
 const parseSchema = (value: unknown): JsonSchema | undefined => {
   if (typeof value !== "string") return undefined;
@@ -56,19 +55,19 @@ export const createAgentRegistry = (
   db: Pick<Firestore, "collection" | "batch">,
 ): AgentRegistry => ({
   async list(jobName) {
-    const stored = await db.collection(COLLECTION).where("jobName", "==", jobName).get();
+    const stored = await db.collection(collections.agents).where("jobName", "==", jobName).get();
     return stored.docs.map(toAgentInfo).toSorted((a, b) => a.name.localeCompare(b.name));
   },
 
   async listAll() {
-    const stored = await db.collection(COLLECTION).get();
+    const stored = await db.collection(collections.agents).get();
     return stored.docs
       .map((doc) => Object.assign(toAgentInfo(doc), { jobName: doc.get("jobName") as string }))
       .toSorted((a, b) => a.jobName.localeCompare(b.jobName) || a.name.localeCompare(b.name));
   },
 
   async register(jobName, agents) {
-    const collection = db.collection(COLLECTION);
+    const collection = db.collection(collections.agents);
     const stored = await collection.where("jobName", "==", jobName).get();
     const keep = new Set(agents.map((agent) => agent.name));
     const batch = db.batch();
