@@ -9,7 +9,7 @@ Set up `stage` on your machine and run your first agent task. Allow about 20 min
 | Tool                                   | Why                                                                         | Check                                         |
 | -------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------- |
 | [Bun](https://bun.com) 1.4+            | Runs the services, tests and scripts                                        | `bun --version`                               |
-| Docker with Compose                    | Runs Floci, which launches the job containers (it mounts the Docker socket) | `docker compose version`                      |
+| Docker with Compose v2                 | Runs Floci, which launches the job containers (it mounts the Docker socket) | `docker compose version`                      |
 | [go-task](https://taskfile.dev)        | The `task` commands                                                         | `task --version`                              |
 | [Terraform](https://www.terraform.io/) | Creates the jobs and topics in Floci                                        | `terraform version`                           |
 | [yq](https://github.com/mikefarah/yq)  | `task tf:apply` reads `.env` with it                                        | `yq --version`                                |
@@ -47,16 +47,19 @@ The other variables are listed in [Configuration](configuration.md).
 ## 2. Start the local stack
 
 ```bash
-docker compose up -d floci-gcp floci-ui mlflow
+docker compose up -d floci-gcp floci-ui mlflow traefik
 ```
 
-| Service     | Purpose                                | URL                     |
-| ----------- | -------------------------------------- | ----------------------- |
-| `floci-gcp` | Emulated Firestore, Cloud Run, Pub/Sub | <http://localhost:4588> |
-| `floci-ui`  | Web console for Floci                  | <http://localhost:4500> |
-| `mlflow`    | Trace viewer                           | <http://localhost:5001> |
+| Service     | Purpose                                | URL                        |
+| ----------- | -------------------------------------- | -------------------------- |
+| `floci-gcp` | Emulated Firestore, Cloud Run, Pub/Sub | <http://localhost:4588>    |
+| `floci-ui`  | Web console for Floci                  | <http://localhost:4500>    |
+| `mlflow`    | Trace viewer                           | <http://localhost:5001>    |
+| `traefik`   | Local edge: `*.localhost` hostnames    | <http://traefik.localhost> |
 
 `docker compose up -d` with no names also starts `qdrant` (<http://localhost:6333>) and `neo4j` (<http://localhost:7474>). They are only needed for the [knowledge agents](agents.md#knowledge-job), and Neo4j needs `NEO4J_PASSWORD` in `.env`.
+
+With `traefik` running, the same tools answer on hostnames: <http://floci-ui.localhost>, <http://mlflow.localhost> and <http://qdrant.localhost/dashboard/>. The ports keep working, and the jobs in Floci still reach the tools through `host.docker.internal:<port>`. See [Operations](operations.md#traefik).
 
 **You should see:** `docker compose ps` lists the services as running, and `floci-gcp` as healthy.
 

@@ -4,7 +4,7 @@ Traces, request ids and usage numbers: how to see what the agents and the servic
 
 ## Send traces to MLflow
 
-MLflow runs in the compose stack (`docker compose up -d mlflow`) at <http://localhost:5001>. Host port 5001 avoids macOS's use of 5000. Its SQLite database and artifacts live on the volume `stage--mlflow--vol-lcl`, which `docker compose down -v` wipes.
+MLflow runs in the compose stack (`docker compose up -d mlflow`) at <http://localhost:5001> (or <http://mlflow.localhost> while `traefik` runs). Host port 5001 avoids macOS's use of 5000. Its SQLite database and artifacts live on the volume `stage--mlflow--vol-lcl`, which `docker compose down -v` wipes.
 
 1. Create an experiment in the MLflow UI and note its id (`0` is the default one).
 2. Uncomment these lines in `.env`:

@@ -1,0 +1,16 @@
+# File-provider routes for what runs outside Docker: the control service started with `bun run dev:service`.
+# On Docker Desktop for Mac this container reaches it through host.docker.internal while it listens on
+# 127.0.0.1 (checked). Elsewhere it may need HOST=0.0.0.0, which exposes the unauthenticated service to the
+# network (see docs/agents.md).
+http:
+  routers:
+    stage-api:
+      rule: Host(`api.stage.localhost`)
+      entryPoints:
+        - web
+      service: stage-api
+  services:
+    stage-api:
+      loadBalancer:
+        servers:
+          - url: http://host.docker.internal:3000

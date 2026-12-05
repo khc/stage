@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   checkDependency,
   compareSemver,
+  dependencySpecs,
   parseSemver,
   type CommandRunner,
   type DependencySpec,
@@ -20,6 +21,13 @@ describe("semver helpers", () => {
     expect(compareSemver([1, 4, 5], [1, 4, 0])).toBeGreaterThan(0);
     expect(compareSemver([1, 4, 0], [1, 4, 0])).toBe(0);
     expect(compareSemver([1, 3, 9], [1, 4, 0])).toBeLessThan(0);
+  });
+});
+
+describe("dependencySpecs", () => {
+  test("Docker Compose is checked only through `docker compose`, since the compose files use include", () => {
+    const compose = dependencySpecs.find((spec) => spec.id === "docker-compose");
+    expect(compose?.commands).toEqual([["docker", "compose", "version"]]);
   });
 });
 

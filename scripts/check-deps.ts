@@ -100,11 +100,10 @@ export const dependencySpecs: DependencySpec[] = [
     id: "docker-compose",
     name: "Docker Compose",
     required: true,
-    commands: [
-      ["docker", "compose", "version"],
-      ["docker-compose", "--version"],
-    ],
-    installHint: "Install Docker Compose v2 plugin or docker-compose",
+    // Not `docker-compose` (v1): the compose files use `include`, which v1 does not support.
+    commands: [["docker", "compose", "version"]],
+    installHint:
+      "Install the Docker Compose v2 plugin (`docker compose`); v1 `docker-compose` is not supported",
   },
   {
     id: "task",

@@ -1,0 +1,26 @@
+services:
+  # Local edge: gives the browser-facing tools `<name>.localhost` hostnames. A service opts in with
+  # traefik.* labels; containers keep reaching each other through the published ports and
+  # host.docker.internal. Loopback only: no insecure dashboard and no port 8080.
+  traefik:
+    image: traefik:v3.8
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:80:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./dynamic.yml:/etc/traefik/dynamic/dynamic.yml:ro
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      # The compose project is named `stage`, so this is the network Floci attaches its containers to.
+      - --providers.docker.network=stage_default
+      - --entryPoints.web.address=:80
+      - --api.dashboard=true
+      - --providers.file.directory=/etc/traefik/dynamic
+    labels:
+      - traefik.enable=true
+      - "traefik.http.routers.traefik.rule=Host(`traefik.localhost`)"
+      - traefik.http.routers.traefik.entrypoints=web
+      - traefik.http.routers.traefik.service=api@internal
