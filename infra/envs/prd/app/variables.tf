@@ -9,7 +9,7 @@ variable "region" {
 
 variable "foundation_state_bucket" {
   type        = string
-  description = "GCS bucket holding the prod foundation Terraform state."
+  description = "GCS bucket holding the prd foundation Terraform state."
 }
 
 variable "foundation_state_prefix" {

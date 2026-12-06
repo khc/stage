@@ -12,7 +12,7 @@ All infrastructure goes through Terraform. Do not create or change resources wit
 | `task build:affected`                                                       | Builds only the images whose files changed in git (staged, unstaged and untracked, against `HEAD`); the rules are in `scripts/affected-builds.ts`. Run `task register-agents` afterwards if an agent image was built |
 | `task build:agents`                                                         | One image per agent app in `JOBS` (`stage/<name>-agents:latest`). `JOBS=poet` narrows it                                                                                                                             |
 | `task build:extract-service`, `task build:control-service`, `task build:ui` | One service image each                                                                                                                                                                                               |
-| `task tf:init`                                                              | Initialise Terraform in `infra/envs/local`. Once, and after provider or module changes                                                                                                                               |
+| `task tf:init`                                                              | Initialise Terraform in `infra/envs/lcl`. Once, and after provider or module changes                                                                                                                                 |
 | `task tf:apply`                                                             | Create what is missing and update the environment of jobs and services. Terraform ignores the image after the first create. Aliases: `tf:create-job`, `tf:update-job`. `JOBS` does not narrow it                     |
 | `task deploy -- -auto-approve`                                              | Replace every service so it runs its current local image, and register agents                                                                                                                                        |
 | `task tf:import`                                                            | Adopt resources created before Terraform                                                                                                                                                                             |
@@ -140,7 +140,7 @@ The `scripts/` folder also has `migrate-legacy-task-names.ts` and `remove-orphan
 | `GET /jobs` is empty                                                         | Run `task tf:apply`, and check `GCP_PROJECT`, `GCP_REGION` and `CLOUD_RUN_EMULATOR_HOST`                                                                                |
 | Agents are missing in the dashboard                                          | `task register-agents` (also after you change an agent)                                                                                                                 |
 | Live events do not arrive                                                    | `PUBSUB_TOPIC` and `PUBSUB_EMULATOR_HOST` must match between the service and the jobs. Rebuild the agent image and run `task tf:apply` after upgrading                  |
-| An orchestrator run cannot reach the service                                 | Set `HOST=0.0.0.0` for the host service, and check `gateway_url` in `infra/envs/local`                                                                                  |
+| An orchestrator run cannot reach the service                                 | Set `HOST=0.0.0.0` for the host service, and check `gateway_url` in `infra/envs/lcl`                                                                                    |
 | A resume answers `409 run_in_progress`                                       | The session is still running, or its lease has not expired (10 minutes after a lost run)                                                                                |
 
 ## Security notes
@@ -148,7 +148,7 @@ The `scripts/` folder also has `migrate-legacy-task-names.ts` and `remove-orphan
 The local stack trusts everything on your machine.
 
 - The control service has no authentication, and `HOST=0.0.0.0` exposes job execution to the network. Do not deploy it publicly.
-- Local Terraform state holds `GEMINI_API_KEY` and `EXA_API_KEY` in plain text. Use throwaway keys, and never put secrets in `infra/envs/local/terraform.tfvars`, which is committed.
+- Local Terraform state holds `GEMINI_API_KEY` and `EXA_API_KEY` in plain text. Use throwaway keys, and never put secrets in `infra/envs/lcl/terraform.tfvars`, which is committed.
 - The dashboard image proxies the whole API without authentication or TLS.
 - The review in [plans/review.md](plans/review.md) lists the security findings for an earlier version of the service. Check it before you expose anything.
 

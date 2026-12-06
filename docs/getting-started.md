@@ -81,7 +81,7 @@ task register-agents    # record each job's agents in Firestore
 Optional: to enable document upload, put the extract service's address in `.env` as `EXTRACT_URL`:
 
 ```bash
-terraform -chdir=infra/envs/local output -raw extract_url
+terraform -chdir=infra/envs/lcl output -raw extract_url
 ```
 
 ## 4. Start the API and the dashboard

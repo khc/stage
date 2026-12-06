@@ -1,5 +1,5 @@
 -- Read-only access to the IMDb tables for the role imdb_reader (google_sql_user.imdb_reader in
--- infra/envs/local/imdb.tf), which the knowledge agent connects as. scripts/imdb-load.ts runs this
+-- infra/envs/lcl/imdb.tf), which the knowledge agent connects as. scripts/imdb-load.ts runs this
 -- file as postgres in the imdb database; it is safe to run again.
 --
 -- The role gets SELECT and nothing that writes. Floci gives a new role CREATE on the database and on

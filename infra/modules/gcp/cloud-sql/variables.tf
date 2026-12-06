@@ -13,7 +13,7 @@ variable "env" {
 
   validation {
     condition     = contains(["dev", "uat", "stg", "prd"], var.env)
-    error_message = "env must be one of: dev, uat, stg, prd (lcl runs on Floci, see infra/envs/local)."
+    error_message = "env must be one of: dev, uat, stg, prd (lcl runs on Floci, see infra/envs/lcl)."
   }
 }
 

@@ -2,7 +2,7 @@
 *.tfstate
 *.tfstate.*
 *.tfvars
-!envs/local/terraform.tfvars
+!envs/lcl/terraform.tfvars
 *.tfvars.json
 backend.hcl
 *.tfplan

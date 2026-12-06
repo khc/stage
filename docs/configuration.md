@@ -48,7 +48,7 @@ Restart `bun run dev:service` after changing them. With `FIRESTORE_EMULATOR_HOST
 | `GOOGLE_GENAI_USE_VERTEXAI` | unset              | `true` selects Vertex AI. With an API key it is the express mode, for example `AGENT_MODEL=publishers/google/models/gemini-2.5-flash`. Without a key it needs `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` and Google Cloud credentials |
 | `EXA_API_KEY`               | unset              | Web search for `discovery-assistant`. Rebuild the knowledge image and run `task tf:apply` after setting it                                                                                                                                 |
 
-The job also gets `GOOGLE_CLOUD_PROJECT`, the emulator hosts, `PUBSUB_TOPIC`, `TASK_ID` (per run) and, for a resume, `SESSION_ID`. No prompt is stored in the job definition. Jobs reach Floci at `floci-gcp:4588` (`emulator_host` in `infra/envs/local`), and the topic is `agent_events_topic` (default `stage--agent-events--ps-lcl`).
+The job also gets `GOOGLE_CLOUD_PROJECT`, the emulator hosts, `PUBSUB_TOPIC`, `TASK_ID` (per run) and, for a resume, `SESSION_ID`. No prompt is stored in the job definition. Jobs reach Floci at `floci-gcp:4588` (`emulator_host` in `infra/envs/lcl`), and the topic is `agent_events_topic` (default `stage--agent-events--ps-lcl`).
 
 > Floci stores `GEMINI_API_KEY` and `EXA_API_KEY` as plain job environment values, and in local Terraform state. Use throwaway keys. Floci cannot read Secret Manager into a job; see [Floci notes](floci-gcp.md#known-limits-verified-against-floci-gcp-0120).
 
@@ -107,7 +107,7 @@ Used by `packages/ingestion` and the knowledge agents. All are optional. Setting
 | `NEO4J_URL`, `NEO4J_DATABASE`, `NEO4J_USER`, `NEO4J_PASSWORD` | The graph catalog. Set a password before `docker compose up -d neo4j`                                                                                           |
 | `IMDB_DATABASE_URL`, `IMDB_CONTAINER`                         | Postgres for IMDb ingestion. Unset, it queries Floci's Postgres container with `docker exec`                                                                    |
 
-`task tf:apply` passes `QDRANT_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY`, `EMBEDDING_QUERY_PREFIX`, `RERANK_MODEL` and `RERANK_API_KEY` to the knowledge job. Its URLs and collection are Terraform variables (`qdrant_url`, `embedding_url`, `qdrant_collection` in `infra/envs/local`) that point at `host.docker.internal`. See [Agents](agents.md#knowledge-job).
+`task tf:apply` passes `QDRANT_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY`, `EMBEDDING_QUERY_PREFIX`, `RERANK_MODEL` and `RERANK_API_KEY` to the knowledge job. Its URLs and collection are Terraform variables (`qdrant_url`, `embedding_url`, `qdrant_collection` in `infra/envs/lcl`) that point at `host.docker.internal`. See [Agents](agents.md#knowledge-job).
 
 ## Running the control service
 
@@ -116,7 +116,7 @@ Used by `packages/ingestion` and the knowledge agents. All are optional. Setting
 | On the host (recommended)       | `bun run dev:service`                                                        | Reads `.env`. Uses `localhost:4588` for Floci and listens on `127.0.0.1:3000`                                             |
 | As a Cloud Run service in Floci | `task build:control-service`, then `task tf:create-service` (prints its URL) | Terraform owns it, and `task tf:remove-service` deletes it. Its image listens on `0.0.0.0:3000`. Use it to test the image |
 
-The host process listens on `127.0.0.1`. A job that must call it, such as the orchestrator, reaches it at `GATEWAY_URL` (`gateway_url` in `infra/envs/local`, default `http://host.docker.internal:3000`), which needs `HOST=0.0.0.0` on the host.
+The host process listens on `127.0.0.1`. A job that must call it, such as the orchestrator, reaches it at `GATEWAY_URL` (`gateway_url` in `infra/envs/lcl`, default `http://host.docker.internal:3000`), which needs `HOST=0.0.0.0` on the host.
 
 ## Dashboard
 

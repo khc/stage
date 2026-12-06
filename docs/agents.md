@@ -73,13 +73,13 @@ Both run the same code on the same Firestore session state and run lease.
 
 ### Quick service setup
 
-Terraform owns the services. `agent_service_apps` in `infra/modules/platform` (all four apps in `infra/envs/local`) creates `stage--<name>-agents--svc-lcl` from the job's image, environment and secrets, with `args = ["serve"]`, and gives the control service `AGENT_SERVICES`.
+Terraform owns the services. `agent_service_apps` in `infra/modules/platform` (all four apps in `infra/envs/lcl`) creates `stage--<name>-agents--svc-lcl` from the job's image, environment and secrets, with `args = ["serve"]`, and gives the control service `AGENT_SERVICES`.
 
 - The control service reads `AGENT_SERVICES`, `AGENT_SERVICES_ID_TOKEN` and `QUICK_BUDGET_MS` (see [Configuration](configuration.md#control-service)). URLs must be http or https, an ID token is sent only to https URLs, and redirects are refused.
 - Keep `QUICK_BUDGET_MS` below `agent_service_timeout` (90 s by default).
 - The services have no authentication of their own: Cloud Run IAM is the gate, so the local Floci services are open. Each takes `agent_service_concurrency` (10) runs per instance and defaults to internal-only ingress. With `service_service_account` set, the module grants it `roles/run.invoker` on each. Use `set_agent_services_audience` and `service_vpc_access` so the control service can reach them.
-- A service running on the host takes its value from `terraform -chdir=infra/envs/local output -raw agent_services`.
-- On GCP the service needs always-allocated CPU (`cpu_idle = false`), because it keeps working after it has answered. `infra/envs/gcp` does not set `agent_service_apps` yet, so there only `workflow` is offered.
+- A service running on the host takes its value from `terraform -chdir=infra/envs/lcl output -raw agent_services`.
+- On GCP the service needs always-allocated CPU (`cpu_idle = false`), because it keeps working after it has answered. `infra/envs/dev` and `infra/envs/prd` do not set `agent_service_apps` yet, so there only `workflow` is offered.
 - If a run cannot be stopped after a timeout, the session stays leased for `RUN_LEASE_MS` (10 minutes).
 
 ## A2A gateway
@@ -116,7 +116,7 @@ The `orchestrator` picks among the other registered agents by the request, calls
 - **Tools:** the job reads the agents from the registry when a run asks for its tools, and leaves its own job out. It tells the model to send JSON to agents with a structured input, and leaves out agents that take no input (`document-analyser`).
 - **A2UI:** it also has the `render_ui` tool and its instruction, like `assistant`, to show a surface next to its answer. That first call is limited to the agents (`allowedFunctionNames`), so a surface can only follow an agent's reply. A surface of a sub-agent is not passed up: only what the orchestrator itself shows reaches the thread.
 - **No mode:** the orchestrator never sends `stage:mode` and its tools take only `request`, whatever modes an agent registers. The gateway starts the job and waits for the reply, so the dashboard thread streams the sub-agent's work and ends with its answer. A run that outlasts the gateway's wait (`A2A_TIMEOUT_MS`) fails the call.
-- **Reaching the service:** the job uses `GATEWAY_URL` (`gateway_url` in `infra/envs/local`, default `http://host.docker.internal:3000`). A service on the host needs `HOST=0.0.0.0`. The local job sets `GATEWAY_ALLOW_INSECURE`, because ADK refuses plaintext http to a non-loopback host otherwise.
+- **Reaching the service:** the job uses `GATEWAY_URL` (`gateway_url` in `infra/envs/lcl`, default `http://host.docker.internal:3000`). A service on the host needs `HOST=0.0.0.0`. The local job sets `GATEWAY_ALLOW_INSECURE`, because ADK refuses plaintext http to a non-loopback host otherwise.
 
 ## Knowledge job
 
@@ -126,7 +126,7 @@ The `knowledge` job holds three agents that read data you load first.
 
 Answers questions from the Qdrant `docs` collection that `packages/ingestion` fills (the Bun and DuckDB docs). Its `search_knowledge_base` tool embeds the query with the same embedding server as ingestion (oMLX), queries Qdrant, and, when `RERANK_MODEL` is set, fetches 25 candidates and reranks them through `/v1/rerank` down to the top 5. The job reaches both servers on the host through `host.docker.internal`.
 
-- Set `qdrant_url`, `embedding_url` and `qdrant_collection` in `infra/envs/local`. `task tf:apply` also passes `EMBEDDING_MODEL`, `EMBEDDING_QUERY_PREFIX`, `RERANK_MODEL`, `RERANK_API_KEY` and the optional API keys from `.env`.
+- Set `qdrant_url`, `embedding_url` and `qdrant_collection` in `infra/envs/lcl`. `task tf:apply` also passes `EMBEDDING_MODEL`, `EMBEDDING_QUERY_PREFIX`, `RERANK_MODEL`, `RERANK_API_KEY` and the optional API keys from `.env`.
 - To ingest the docs, see the [ingestion README](../packages/ingestion/README.md).
 - Smoke test: `bun run --filter @stage/knowledge-agents smoke "<question>"` runs the agent live against the local Qdrant and embedding server. It fails unless the agent searched and returned a valid `{ answer, sources }` reply.
 

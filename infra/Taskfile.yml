@@ -5,12 +5,12 @@ version: "3"
 
 tasks:
   init:
-    desc: Initialise Terraform in infra/envs/local (run once, and after provider or module changes)
+    desc: Initialise Terraform in infra/envs/lcl (run once, and after provider or module changes)
     cmds:
-      - terraform -chdir=infra/envs/local init
+      - terraform -chdir=infra/envs/lcl init
 
   apply:
-    desc: Apply infra/envs/local to Floci with Terraform (jobs, services, topics); reads GEMINI_API_KEY, AGENT_MODEL, GOOGLE_GENAI_USE_VERTEXAI and OTEL_* from .env with yq, and the knowledge job's Qdrant, embedding, Neo4j and Exa settings with bun. Pass Terraform flags after --, e.g. -- -auto-approve. Terraform ignores the image after the first create; `task deploy` redeploys rebuilt images
+    desc: Apply infra/envs/lcl to Floci with Terraform (jobs, services, topics); reads GEMINI_API_KEY, AGENT_MODEL, GOOGLE_GENAI_USE_VERTEXAI and OTEL_* from .env with yq, and the knowledge job's Qdrant, embedding, Neo4j and Exa settings with bun. Pass Terraform flags after --, e.g. -- -auto-approve. Terraform ignores the image after the first create; `task deploy` redeploys rebuilt images
     cmds:
       - |
         env_value() { yq -p props -oy ".$1 // \"\"" .env; }
@@ -22,11 +22,11 @@ tasks:
         # bun reads .env as the ingestion CLI does; yq would keep the quotes around EMBEDDING_QUERY_PREFIX.
         export TF_VAR_knowledge_env="$(bun --env-file=.env -e 'const keys = ["QDRANT_API_KEY", "EMBEDDING_MODEL", "EMBEDDING_API_KEY", "EMBEDDING_QUERY_PREFIX", "RERANK_MODEL", "RERANK_API_KEY", "NEO4J_USER", "NEO4J_PASSWORD", "EXA_API_KEY"]; console.log(JSON.stringify(Object.fromEntries(keys.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])))))')"
 
-        terraform -chdir=infra/envs/local apply {{.CLI_ARGS}}
+        terraform -chdir=infra/envs/lcl apply {{.CLI_ARGS}}
 
   import:
     desc: Import Floci topics and jobs created outside Terraform into the local state; skips what is already in state. A job in JOBS that Floci does not have yet (for example knowledge-agents before the first `task tf:apply`) cannot be imported, so apply first or set JOBS to the existing ones
-    dir: infra/envs/local
+    dir: infra/envs/lcl
     cmds:
       - |
         export TF_VAR_gemini_api_key="$(yq -p props -oy '.GEMINI_API_KEY // ""' ../../../.env)"
@@ -52,22 +52,22 @@ tasks:
     desc: Create or update the extract Cloud Run service in Floci with Terraform; prints its URL
     cmds:
       - task: apply
-      - terraform -chdir=infra/envs/local output -raw extract_url
+      - terraform -chdir=infra/envs/lcl output -raw extract_url
 
   create-service:
     desc: Create or update the Elysia HTTP service (apps/control-service) as a Cloud Run service in Floci with Terraform; prints its URL (run build:control-service first)
     cmds:
       - task: apply
-      - terraform -chdir=infra/envs/local output -raw service_url
+      - terraform -chdir=infra/envs/lcl output -raw service_url
 
   remove-service:
     desc: Delete the Elysia HTTP service from Floci with Terraform
     prompt: Remove the service from Floci?
     cmds:
-      - terraform -chdir=infra/envs/local destroy -target=module.platform.google_cloud_run_v2_service.control_service
+      - terraform -chdir=infra/envs/lcl destroy -target=module.platform.google_cloud_run_v2_service.control_service
 
   remove-extract:
     desc: Delete the extract Cloud Run service from Floci with Terraform
     prompt: Remove the extract service from Floci?
     cmds:
-      - terraform -chdir=infra/envs/local destroy -target=module.platform.google_cloud_run_v2_service.extract_service
+      - terraform -chdir=infra/envs/lcl destroy -target=module.platform.google_cloud_run_v2_service.extract_service

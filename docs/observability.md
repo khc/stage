@@ -19,7 +19,7 @@ MLflow runs in the compose stack (`docker compose up -d mlflow`) at <http://loca
 
 **You should see:** a trace per run in the experiment.
 
-Use the `*_TRACES_*` variables, not `OTEL_EXPORTER_OTLP_ENDPOINT`: the generic one would also enable metric and log exporters, which are not supported. `task tf:apply` passes every `OTEL_*` variable from `.env` to the jobs (`otel_env` in `infra/envs/local`). The jobs reach MLflow through `host.docker.internal`. A job in Floci can reach `mlflow:5000` only if it shares MLflow's compose network.
+Use the `*_TRACES_*` variables, not `OTEL_EXPORTER_OTLP_ENDPOINT`: the generic one would also enable metric and log exporters, which are not supported. `task tf:apply` passes every `OTEL_*` variable from `.env` to the jobs (`otel_env` in `infra/envs/lcl`). The jobs reach MLflow through `host.docker.internal`. A job in Floci can reach `mlflow:5000` only if it shares MLflow's compose network.
 
 Nothing is exported when no endpoint is set. Only traces are exported; metrics and logs are not.
 

@@ -17,11 +17,11 @@ type Clients = {
   services: Pick<ServicesClient, "getService" | "updateService">;
 };
 
-// Env codes follow docs/naming-rules.md; each maps to its Terraform root (the folders keep their names).
+// Env codes follow docs/naming-rules.md; each maps to its Terraform root.
 const ROOTS: Record<string, string> = {
-  lcl: "infra/envs/local",
-  dev: "infra/envs/gcp/dev/app",
-  prd: "infra/envs/gcp/prod/app",
+  lcl: "infra/envs/lcl",
+  dev: "infra/envs/dev/app",
+  prd: "infra/envs/prd/app",
 };
 const ENVS = Object.keys(ROOTS);
 // The rule of `image_tag` in infra/modules/gcp/app/variables.tf: Terraform no longer checks later images.

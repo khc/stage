@@ -1,5 +1,5 @@
 -- Read-only access to the TERYT tables for the role teryt_reader (google_sql_user.teryt_reader in
--- infra/envs/local/teryt.tf). scripts/teryt-load.ts runs this file as postgres in the teryt database;
+-- infra/envs/lcl/teryt.tf). scripts/teryt-load.ts runs this file as postgres in the teryt database;
 -- it is safe to run again.
 --
 -- The role gets SELECT and nothing that writes. Floci gives a new role CREATE on the database and on
