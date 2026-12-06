@@ -29,7 +29,7 @@ tasks:
     desc: Replace every Cloud Run service in Floci so it runs its current local image, and register agents (run `task build` first; pass Terraform flags after --, e.g. -- -auto-approve)
     vars:
       REPLACE:
-        sh: terraform -chdir=infra/envs/local state list | grep '^module\.stage\.google_cloud_run_v2_service\.' | sed "s/.*/-replace='&'/" | tr '\n' ' ' || true
+        sh: terraform -chdir=infra/envs/local state list | grep '^module\.platform\.google_cloud_run_v2_service\.' | sed "s/.*/-replace='&'/" | tr '\n' ' ' || true
     cmds:
       - task: tf:apply
         vars:

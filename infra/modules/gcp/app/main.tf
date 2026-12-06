@@ -4,8 +4,14 @@ locals {
   scheduler_member  = "serviceAccount:${var.scheduler_service_account_email}"
 }
 
-module "stage" {
-  source = "../stage"
+# Records the rename of the `stage` module call in existing state. Remove once every state has been applied.
+moved {
+  from = module.stage
+  to   = module.platform
+}
+
+module "platform" {
+  source = "../../platform"
 
   project               = var.project
   region                = var.region
@@ -39,7 +45,7 @@ module "stage" {
 }
 
 resource "google_pubsub_topic_iam_member" "agents_publisher" {
-  topic  = module.stage.agent_events_topic
+  topic  = module.platform.agent_events_topic
   role   = "roles/pubsub.publisher"
   member = "serviceAccount:${var.agent_service_account_email}"
 }
@@ -51,14 +57,14 @@ resource "google_project_iam_member" "service_firestore" {
 }
 
 resource "google_pubsub_topic_iam_member" "service_platform_publisher" {
-  topic  = module.stage.platform_events_topic
+  topic  = module.platform.platform_events_topic
   role   = "roles/pubsub.publisher"
   member = local.service_member
 }
 
 resource "google_pubsub_topic_iam_member" "service_topic_attach" {
   for_each = toset(["agent_events", "platform_events"])
-  topic    = each.key == "agent_events" ? module.stage.agent_events_topic : module.stage.platform_events_topic
+  topic    = each.key == "agent_events" ? module.platform.agent_events_topic : module.platform.platform_events_topic
   role     = var.service_pubsub_topic_role_id
   member   = local.service_member
 }
@@ -108,7 +114,7 @@ resource "google_cloud_run_v2_job_iam_member" "service_job_viewer" {
   role     = "roles/run.viewer"
   member   = local.service_member
 
-  depends_on = [module.stage]
+  depends_on = [module.platform]
 }
 
 resource "google_cloud_run_v2_job_iam_member" "service_executor" {
@@ -118,12 +124,12 @@ resource "google_cloud_run_v2_job_iam_member" "service_executor" {
   role     = "roles/run.jobsExecutorWithOverrides"
   member   = local.service_member
 
-  depends_on = [module.stage]
+  depends_on = [module.platform]
 }
 
 resource "google_cloud_run_v2_service_iam_member" "extract_invoker" {
   for_each = setunion(var.extract_invokers, [local.service_member])
-  name     = module.stage.extract_name
+  name     = module.platform.extract_name
   location = var.region
   role     = "roles/run.invoker"
   member   = each.key
@@ -131,7 +137,7 @@ resource "google_cloud_run_v2_service_iam_member" "extract_invoker" {
 
 resource "google_cloud_run_v2_service_iam_member" "service_invoker" {
   for_each = setunion(var.service_invokers, local.scheduler_enabled ? [local.scheduler_member] : [])
-  name     = module.stage.service_name
+  name     = module.platform.service_name
   location = var.region
   role     = "roles/run.invoker"
   member   = each.key

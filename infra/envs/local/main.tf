@@ -1,5 +1,11 @@
-module "stage" {
-  source = "../../modules/stage"
+# Records the rename of the `stage` module call in existing state. Remove once every state has been applied.
+moved {
+  from = module.stage
+  to   = module.platform
+}
+
+module "platform" {
+  source = "../../modules/platform"
 
   project               = var.project
   region                = var.region

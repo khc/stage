@@ -24,7 +24,7 @@ const ROOTS: Record<string, string> = {
   prd: "infra/envs/gcp/prod/app",
 };
 const ENVS = Object.keys(ROOTS);
-// The rule of `image_tag` in infra/modules/gcp-app/variables.tf: Terraform no longer checks later images.
+// The rule of `image_tag` in infra/modules/gcp/app/variables.tf: Terraform no longer checks later images.
 const TAG = /^(sha256:[a-f0-9]{64}|[A-Za-z0-9_][A-Za-z0-9._-]{0,127})$/;
 
 export const validateArgs = (env: string | undefined, tag: string | undefined) => {

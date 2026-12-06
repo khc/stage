@@ -46,7 +46,7 @@ resource "google_firestore_database" "default" {
 # PostgreSQL for the TERYT register (schema in data/schemas/teryt.sql). It is stateful, so it lives in
 # this layer with Firestore; the loader (scripts/teryt-load.ts) fills it.
 module "teryt_db" {
-  source = "../gcp-cloud-sql"
+  source = "../cloud-sql"
 
   project         = var.project
   region          = var.region

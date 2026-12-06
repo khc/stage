@@ -1,3 +1,5 @@
+# --- platform ---
+
 variable "project" {
   type    = string
   default = "floci-local"
@@ -65,6 +67,13 @@ variable "otel_env" {
   description = "OTEL_* variables for the agent jobs; task tf:apply fills it from .env."
 }
 
+variable "use_vertexai" {
+  type    = string
+  default = null
+}
+
+# --- knowledge job ---
+
 variable "qdrant_url" {
   type        = string
   default     = "http://host.docker.internal:6333"
@@ -94,51 +103,6 @@ variable "knowledge_env" {
   default     = {}
   sensitive   = true
   description = "QDRANT_API_KEY, EMBEDDING_MODEL, EMBEDDING_API_KEY, EMBEDDING_QUERY_PREFIX, RERANK_MODEL, RERANK_API_KEY, NEO4J_USER, NEO4J_PASSWORD and EXA_API_KEY for the knowledge job. task tf:apply fills it from .env."
-}
-
-variable "use_vertexai" {
-  type    = string
-  default = null
-}
-
-variable "imdb_db_password" {
-  type        = string
-  default     = "imdb-local"
-  sensitive   = true
-  description = "Password of the imdb user on the local Cloud SQL instance (Floci runs a throwaway Postgres container; set TF_VAR_imdb_db_password to change it)."
-}
-
-variable "imdb_reader_password" {
-  type        = string
-  default     = "imdb-reader-local"
-  sensitive   = true
-  description = "Password of the read-only imdb_reader user, which the knowledge agent connects as (a throwaway local value; set TF_VAR_imdb_reader_password to change it)."
-}
-
-variable "imdb_db_host" {
-  type        = string
-  default     = "floci-gcp-cloudsql-floci-local-stage--imdb--db-lcl"
-  description = "Host of the imdb Cloud SQL instance as the job containers reach it: the name of the Postgres container Floci runs for it (the same default as --container in scripts/imdb-load.ts), on the compose network."
-}
-
-variable "teryt_db_password" {
-  type        = string
-  default     = "teryt-local"
-  sensitive   = true
-  description = "Password of the teryt user on the local Cloud SQL instance (Floci runs a throwaway Postgres container; set TF_VAR_teryt_db_password to change it)."
-}
-
-variable "teryt_reader_password" {
-  type        = string
-  default     = "teryt-reader-local"
-  sensitive   = true
-  description = "Password of the read-only teryt_reader user (a throwaway local value; set TF_VAR_teryt_reader_password to change it)."
-}
-
-variable "teryt_db_host" {
-  type        = string
-  default     = "floci-gcp-cloudsql-floci-local-stage--teryt--db-lcl"
-  description = "Host of the teryt Cloud SQL instance as the job containers reach it: the name of the Postgres container Floci runs for it (the same default as --container in scripts/teryt-load.ts), on the compose network. The knowledge job reads it (TERYT_DATABASE_URL)."
 }
 
 variable "neo4j_url" {

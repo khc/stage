@@ -73,7 +73,7 @@ Both run the same code on the same Firestore session state and run lease.
 
 ### Quick service setup
 
-Terraform owns the services. `agent_service_apps` in `infra/modules/stage` (all four apps in `infra/envs/local`) creates `stage--<name>-agents--svc-lcl` from the job's image, environment and secrets, with `args = ["serve"]`, and gives the control service `AGENT_SERVICES`.
+Terraform owns the services. `agent_service_apps` in `infra/modules/platform` (all four apps in `infra/envs/local`) creates `stage--<name>-agents--svc-lcl` from the job's image, environment and secrets, with `args = ["serve"]`, and gives the control service `AGENT_SERVICES`.
 
 - The control service reads `AGENT_SERVICES`, `AGENT_SERVICES_ID_TOKEN` and `QUICK_BUDGET_MS` (see [Configuration](configuration.md#control-service)). URLs must be http or https, an ID token is sent only to https URLs, and redirects are refused.
 - Keep `QUICK_BUDGET_MS` below `agent_service_timeout` (90 s by default).

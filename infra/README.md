@@ -1,14 +1,42 @@
 # Infra
 
 ```
-modules/stage/           Cloud Run jobs, extract service, the Elysia control service and Pub/Sub topics (shared)
-modules/gcp-foundation/  GCP project APIs, VPC/subnet with Private Google Access, Firestore, Cloud SQL (teryt), Secret Manager, service accounts, custom roles
-modules/gcp-cloud-sql/   One Cloud SQL for PostgreSQL instance with its database, a loader user and a read-only user
-modules/gcp-app/         GCP workload layer wiring modules/stage with Direct VPC egress and resource-scoped IAM
-envs/local/              Floci (local GCP emulator): provider endpoints, plain env values
-envs/gcp/dev/            GCP dev environment split into foundation/ and app/ roots (remote GCS backend)
-envs/gcp/prod/           GCP prod environment split into foundation/ and app/ roots (remote GCS backend)
+infra/
+├── modules/
+│   ├── platform/        Cloud Run jobs, agent services, extract service, the Elysia control service and Pub/Sub topics (shared by local and GCP)
+│   │   ├── locals.tf            env maps, topic names, agent service URLs
+│   │   ├── topics.tf            Pub/Sub topics
+│   │   ├── agent-jobs.tf        Cloud Run jobs for the agents
+│   │   ├── agent-services.tf    agent services and their invoker IAM
+│   │   ├── extract-service.tf
+│   │   ├── control-service.tf
+│   │   └── variables.tf         grouped: shared, agents, agent services, extract, control service
+│   └── gcp/
+│       ├── foundation/  GCP project APIs, VPC/subnet with Private Google Access, Firestore, Cloud SQL (teryt), Secret Manager, service accounts, custom roles
+│       ├── app/         GCP workload layer wiring modules/platform with Direct VPC egress and resource-scoped IAM
+│       └── cloud-sql/   One Cloud SQL for PostgreSQL instance with its database, a loader user and a read-only user (called by foundation)
+├── compose/             The local Docker Compose services (floci, mlflow, qdrant, neo4j, traefik), included by the root docker-compose.yml
+└── envs/
+    ├── local/           Floci (local GCP emulator): provider endpoints, plain env values; imdb.tf and teryt.tf hold the Floci Cloud SQL instances and their variables
+    └── gcp/{dev,prod}/  GCP environments, each split into foundation/ and app/ roots (remote GCS backend)
 ```
+
+## Where do I change X
+
+| To change                                                         | Edit                                                                               |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Which agent apps exist locally                                    | the defaults of `agent_apps` and `agent_service_apps` in `envs/local/variables.tf` |
+| An agent's environment locally                                    | `agent_app_env` in `envs/local/main.tf`                                            |
+| The shape of a Cloud Run job (resources, timeout, retries)        | `modules/platform/agent-jobs.tf`                                                   |
+| An agent's quick-host service                                     | `modules/platform/agent-services.tf`                                               |
+| The control service or the extract service                        | `modules/platform/control-service.tf`, `modules/platform/extract-service.tf`       |
+| Pub/Sub topic names                                               | `modules/platform/locals.tf`                                                       |
+| A variable of the platform module                                 | `modules/platform/variables.tf` (grouped by section)                               |
+| GCP IAM for the workloads                                         | `modules/gcp/app/main.tf`                                                          |
+| GCP APIs, VPC, Firestore, service accounts, secrets, custom roles | `modules/gcp/foundation/main.tf`                                                   |
+| Cloud SQL on GCP                                                  | `modules/gcp/cloud-sql`, called from `modules/gcp/foundation/main.tf`              |
+| Cloud SQL on Floci                                                | `envs/local/imdb.tf`, `envs/local/teryt.tf`                                        |
+| dev or prod values                                                | `envs/gcp/<env>/<layer>/terraform.tfvars` (see `terraform.tfvars.example`)         |
 
 Each environment and lifecycle layer is its own Terraform root with its own state, so foundation/stateful resources (`foundation/`) are isolated from routine application deploys (`app/`), and `local`, `dev`, and `prod` never share state or collide on resource names. Tasks `tf:apply`, `tf:create-job`, `tf:update-job`, `tf:create-extract` and `tf:remove-extract` run Terraform in `envs/local`; they do not narrow by `JOBS`. See [docs/naming-rules.md](../docs/naming-rules.md) for GCP and Docker resource naming conventions.
 
@@ -34,8 +62,8 @@ Floci's Cloud Run emulation rejects secret references (`valueSource`), so the jo
 
 Each GCP environment has two roots under `envs/gcp/<env>/`:
 
-1. **`foundation/`** — enables GCP APIs, creates the VPC and Private Google Access subnet for Cloud Run Direct VPC egress, creates Firestore (`prevent_destroy = true`), creates the `stage--teryt--db-<env>` Cloud SQL instance (`modules/gcp-cloud-sql`: PostgreSQL 17, `ENTERPRISE` edition, TLS only, public IPv4; backups and the tier are variables, and `deletion_protection` is on), creates `stage--gemini-api-key--sec-<env>` in Secret Manager (no secret value in Terraform state), and provisions all service accounts and permanent custom IAM roles.
-2. **`app/`** — reads `foundation` outputs via `terraform_remote_state`, deploys `modules/stage` (with Direct VPC egress `ALL_TRAFFIC` on `service` so it can call internal-only `extract`), and binds topic/job/service-scoped IAM.
+1. **`foundation/`** — enables GCP APIs, creates the VPC and Private Google Access subnet for Cloud Run Direct VPC egress, creates Firestore (`prevent_destroy = true`), creates the `stage--teryt--db-<env>` Cloud SQL instance (`modules/gcp/cloud-sql`: PostgreSQL 17, `ENTERPRISE` edition, TLS only, public IPv4; backups and the tier are variables, and `deletion_protection` is on), creates `stage--gemini-api-key--sec-<env>` in Secret Manager (no secret value in Terraform state), and provisions all service accounts and permanent custom IAM roles.
+2. **`app/`** — reads `foundation` outputs via `terraform_remote_state`, deploys `modules/platform` (with Direct VPC egress `ALL_TRAFFIC` on `service` so it can call internal-only `extract`), and binds topic/job/service-scoped IAM.
 
 The Cloud SQL passwords (`teryt_db_password`, `teryt_reader_password`) are sensitive variables with no default and are not in `terraform.tfvars`: export `TF_VAR_teryt_db_password` and `TF_VAR_teryt_reader_password` before `terraform apply`. They end up in the Terraform state, so keep the state bucket private. Loading the data into dev and prd is not automated: `scripts/teryt-load.ts` runs `psql` inside the Floci container.
 

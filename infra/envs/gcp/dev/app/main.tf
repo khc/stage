@@ -7,7 +7,7 @@ data "terraform_remote_state" "foundation" {
 }
 
 module "app" {
-  source = "../../../../modules/gcp-app"
+  source = "../../../../modules/gcp/app"
 
   project                              = var.project
   region                               = var.region

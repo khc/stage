@@ -1,5 +1,5 @@
 module "foundation" {
-  source = "../../../../modules/gcp-foundation"
+  source = "../../../../modules/gcp/foundation"
 
   project               = var.project
   region                = var.region

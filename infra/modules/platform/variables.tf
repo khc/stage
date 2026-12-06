@@ -1,3 +1,5 @@
+# --- shared ---
+
 variable "project" {
   type = string
 }
@@ -17,11 +19,6 @@ variable "env" {
   }
 }
 
-variable "agent_apps" {
-  type        = set(string)
-  description = "One Cloud Run job per agents/<name> app, named stage--<name>-agents--job-<env> from image stage/<name>-agents:<tag>."
-}
-
 variable "agent_events_topic" {
   type = string
 }
@@ -39,6 +36,18 @@ variable "image_tag" {
   type        = string
   default     = "latest"
   description = "Image tag, or a digest starting with sha256: (joined with @)."
+}
+
+variable "deletion_protection" {
+  type    = bool
+  default = true
+}
+
+# --- agents ---
+
+variable "agent_apps" {
+  type        = set(string)
+  description = "One Cloud Run job per agents/<name> app, named stage--<name>-agents--job-<env> from image stage/<name>-agents:<tag>."
 }
 
 variable "agent_model" {
@@ -92,6 +101,8 @@ variable "agent_timeout" {
   description = "Maximum execution duration per agent task attempt."
 }
 
+# --- agent services ---
+
 variable "agent_service_apps" {
   type        = set(string)
   default     = []
@@ -134,6 +145,8 @@ variable "set_agent_services_audience" {
   default     = false
   description = "When true, sets AGENT_SERVICES_ID_TOKEN on the HTTP service so it attaches a Google ID token (the service URL as audience) to its calls to the agent services. Set it wherever the agent services are IAM-protected."
 }
+
+# --- extract service ---
 
 variable "extract_service_account" {
   type    = string
@@ -188,10 +201,7 @@ variable "extract_timeout" {
   description = "Request timeout for the extract service."
 }
 
-variable "deletion_protection" {
-  type    = bool
-  default = true
-}
+# --- control service ---
 
 variable "service_service_account" {
   type    = string

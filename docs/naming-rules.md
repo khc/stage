@@ -75,9 +75,9 @@ stage--{name}--{type}-{env}
 
 > **Service Account length cap (30 chars):** `stage--` (7) + `--sa-{env}` (8) = 15 fixed chars, so `{role}` must be ≤ 15 chars (`agents`, `control`, `extract`, `scheduler` all fit: e.g. `stage--scheduler--sa-dev` is 24 chars).
 >
-> **Why Custom IAM Roles use PascalCase:** GCP forbids `-` in `role_id`, so [gcp-foundation/main.tf](../infra/modules/gcp-foundation/main.tf#L3) uses `stage${title(var.environment)}` (`stageDevPubsubTopic`).
+> **Why Custom IAM Roles use PascalCase:** GCP forbids `-` in `role_id`, so [gcp/foundation/main.tf](../infra/modules/gcp/foundation/main.tf#L3) uses `stage${title(var.environment)}` (`stageDevPubsubTopic`).
 >
-> **IAM-coupled prefixes (`stage-service-*`, `task-*`):** Ephemeral Pub/Sub subscriptions (`stage-service-*`) are hardcoded in [session-event-stream.ts](../apps/control-service/src/platform/session-event-stream.ts#L23) and [platform-event-stream.ts](../apps/control-service/src/platform/platform-event-stream.ts#L16) to match the IAM condition in [gcp-app/main.tf](../infra/modules/gcp-app/main.tf#L83), and Cloud Scheduler jobs (`task-*`) match [gcp-app/main.tf](../infra/modules/gcp-app/main.tf#L96). Keep these prefixes aligned with those IAM conditions.
+> **IAM-coupled prefixes (`stage-service-*`, `task-*`):** Ephemeral Pub/Sub subscriptions (`stage-service-*`) are hardcoded in [session-event-stream.ts](../apps/control-service/src/platform/session-event-stream.ts#L23) and [platform-event-stream.ts](../apps/control-service/src/platform/platform-event-stream.ts#L16) to match the IAM condition in [gcp/app/main.tf](../infra/modules/gcp/app/main.tf#L83), and Cloud Scheduler jobs (`task-*`) match [gcp/app/main.tf](../infra/modules/gcp/app/main.tf#L96). Keep these prefixes aligned with those IAM conditions.
 
 ---
 

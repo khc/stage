@@ -32,10 +32,10 @@ tasks:
         export TF_VAR_gemini_api_key="$(yq -p props -oy '.GEMINI_API_KEY // ""' ../../../.env)"
         import() { terraform state show "$1" >/dev/null 2>&1 || terraform import "$1" "$2"; }
         for topic in agent-events platform-events; do
-          import "module.stage.google_pubsub_topic.events[\"stage--$topic--ps-{{.ENV}}\"]" "projects/{{.PROJECT}}/topics/stage--$topic--ps-{{.ENV}}"
+          import "module.platform.google_pubsub_topic.events[\"stage--$topic--ps-{{.ENV}}\"]" "projects/{{.PROJECT}}/topics/stage--$topic--ps-{{.ENV}}"
         done
         for app in {{.JOBS}}; do
-          import "module.stage.google_cloud_run_v2_job.agent_jobs[\"$app\"]" "projects/{{.PROJECT}}/locations/{{.REGION}}/jobs/stage--$app-agents--job-{{.ENV}}"
+          import "module.platform.google_cloud_run_v2_job.agent_jobs[\"$app\"]" "projects/{{.PROJECT}}/locations/{{.REGION}}/jobs/stage--$app-agents--job-{{.ENV}}"
         done
 
   create-job:
@@ -64,10 +64,10 @@ tasks:
     desc: Delete the Elysia HTTP service from Floci with Terraform
     prompt: Remove the service from Floci?
     cmds:
-      - terraform -chdir=infra/envs/local destroy -target=module.stage.google_cloud_run_v2_service.control_service
+      - terraform -chdir=infra/envs/local destroy -target=module.platform.google_cloud_run_v2_service.control_service
 
   remove-extract:
     desc: Delete the extract Cloud Run service from Floci with Terraform
     prompt: Remove the extract service from Floci?
     cmds:
-      - terraform -chdir=infra/envs/local destroy -target=module.stage.google_cloud_run_v2_service.extract_service
+      - terraform -chdir=infra/envs/local destroy -target=module.platform.google_cloud_run_v2_service.extract_service
