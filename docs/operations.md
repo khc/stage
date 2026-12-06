@@ -13,8 +13,8 @@ All infrastructure goes through Terraform. Do not create or change resources wit
 | `task build:agents`                                                         | One image per agent app in `JOBS` (`stage/<name>-agents:latest`). `JOBS=poet` narrows it                                                                                                                             |
 | `task build:extract-service`, `task build:control-service`, `task build:ui` | One service image each                                                                                                                                                                                               |
 | `task tf:init`                                                              | Initialise Terraform in `infra/envs/local`. Once, and after provider or module changes                                                                                                                               |
-| `task tf:apply`                                                             | Create what is missing and update the environment of jobs and services. Terraform ignores the image after the first create. Aliases: `tf:create-job`, `tf:update-job`. `JOBS` does not narrow it                                                                                   |
-| `task deploy -- -auto-approve`                                              | Replace every service so it runs its current local image, and register agents                                                                                                                           |
+| `task tf:apply`                                                             | Create what is missing and update the environment of jobs and services. Terraform ignores the image after the first create. Aliases: `tf:create-job`, `tf:update-job`. `JOBS` does not narrow it                     |
+| `task deploy -- -auto-approve`                                              | Replace every service so it runs its current local image, and register agents                                                                                                                                        |
 | `task tf:import`                                                            | Adopt resources created before Terraform                                                                                                                                                                             |
 | `task tf:create-extract`, `tf:create-service`                               | Create or update the extract or control service in Floci and print its URL                                                                                                                                           |
 | `task tf:remove-extract`, `tf:remove-service`                               | Delete one of them                                                                                                                                                                                                   |
@@ -23,6 +23,7 @@ All infrastructure goes through Terraform. Do not create or change resources wit
 | `task remove-job JOB=<name>`                                                | Delete a job after confirmation. It bypasses Terraform, so the next apply recreates it                                                                                                                               |
 | `task clean`                                                                | Delete every task and session (with their documents and events) from Floci's Firestore, after confirmation. `--yes` skips the prompt                                                                                 |
 | `task load-imdb`                                                            | Download the IMDb datasets and load them into Floci's Postgres                                                                                                                                                       |
+| `task load-teryt`                                                           | Download the TERYT full files (TERC, SIMC, ULIC, WMRODZ) and load them into Floci's Postgres                                                                                                                         |
 
 `task tf:apply` needs [go-task](https://taskfile.dev), Terraform and [yq](https://github.com/mikefarah/yq). Run `task --list` for the full set. Floci supports the Cloud Run v2 REST API only, not `gcloud run jobs`.
 
@@ -31,7 +32,7 @@ All infrastructure goes through Terraform. Do not create or change resources wit
 - one Cloud Run job per agent app, `stage--<name>-agents--job-lcl`
 - the services `stage--extract-service--svc-lcl` and `stage--control-service--svc-lcl`, and a quick service per agent app (`stage--<name>-agents--svc-lcl`)
 - the topics `stage--agent-events--ps-lcl` and `stage--platform-events--ps-lcl`
-- the `stage--imdb--db-lcl` Cloud SQL instance
+- the `stage--imdb--db-lcl` and `stage--teryt--db-lcl` Cloud SQL instances
 
 Jobs set `max_retries = 0`. A run is not safe to repeat: each attempt of a failed first run would create another session, and a retried resume would append its message again. A new agent image or resource must also be added in `infra/` ([naming rules](naming-rules.md) apply).
 
@@ -131,16 +132,16 @@ The `scripts/` folder also has `migrate-legacy-task-names.ts` and `remove-orphan
 
 ## Troubleshooting
 
-| Symptom                                                                      | Cause and fix                                                                                                                                                                                                         |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `409 alreadyExists` from `task tf:apply`                                     | A resource exists outside Terraform. `task tf:import` adopts it                                                                                                                                                       |
+| Symptom                                                                      | Cause and fix                                                                                                                                                           |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `409 alreadyExists` from `task tf:apply`                                     | A resource exists outside Terraform. `task tf:import` adopts it                                                                                                         |
 | A quick run fails with `HTTP 503` (`Cloud Run service has no ready runtime`) | The service's container exited (for example after Docker restarted) and Floci still lists it as ready. run `task deploy -- -auto-approve`, which replaces every service |
-| A job is missing after `task remove-job`                                     | It bypasses Terraform. Run `task tf:apply`                                                                                                                                                                            |
-| `GET /jobs` is empty                                                         | Run `task tf:apply`, and check `GCP_PROJECT`, `GCP_REGION` and `CLOUD_RUN_EMULATOR_HOST`                                                                                                                              |
-| Agents are missing in the dashboard                                          | `task register-agents` (also after you change an agent)                                                                                                                                                               |
-| Live events do not arrive                                                    | `PUBSUB_TOPIC` and `PUBSUB_EMULATOR_HOST` must match between the service and the jobs. Rebuild the agent image and run `task tf:apply` after upgrading                                                                |
-| An orchestrator run cannot reach the service                                 | Set `HOST=0.0.0.0` for the host service, and check `gateway_url` in `infra/envs/local`                                                                                                                                |
-| A resume answers `409 run_in_progress`                                       | The session is still running, or its lease has not expired (10 minutes after a lost run)                                                                                                                              |
+| A job is missing after `task remove-job`                                     | It bypasses Terraform. Run `task tf:apply`                                                                                                                              |
+| `GET /jobs` is empty                                                         | Run `task tf:apply`, and check `GCP_PROJECT`, `GCP_REGION` and `CLOUD_RUN_EMULATOR_HOST`                                                                                |
+| Agents are missing in the dashboard                                          | `task register-agents` (also after you change an agent)                                                                                                                 |
+| Live events do not arrive                                                    | `PUBSUB_TOPIC` and `PUBSUB_EMULATOR_HOST` must match between the service and the jobs. Rebuild the agent image and run `task tf:apply` after upgrading                  |
+| An orchestrator run cannot reach the service                                 | Set `HOST=0.0.0.0` for the host service, and check `gateway_url` in `infra/envs/local`                                                                                  |
+| A resume answers `409 run_in_progress`                                       | The session is still running, or its lease has not expired (10 minutes after a lost run)                                                                                |
 
 ## Security notes
 

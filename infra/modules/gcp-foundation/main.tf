@@ -11,6 +11,7 @@ resource "google_project_service" "apis" {
     "firestore.googleapis.com",
     "secretmanager.googleapis.com",
     "cloudscheduler.googleapis.com",
+    "sqladmin.googleapis.com",
   ])
   service            = each.key
   disable_on_destroy = false
@@ -40,6 +41,23 @@ resource "google_firestore_database" "default" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# PostgreSQL for the TERYT register (schema in data/schemas/teryt.sql). It is stateful, so it lives in
+# this layer with Firestore; the loader (scripts/teryt-load.ts) fills it.
+module "teryt_db" {
+  source = "../gcp-cloud-sql"
+
+  project         = var.project
+  region          = var.region
+  env             = var.environment
+  db_name         = "teryt"
+  tier            = var.teryt_db_tier
+  backups         = var.teryt_db_backups
+  db_password     = var.teryt_db_password
+  reader_password = var.teryt_reader_password
+
+  depends_on = [google_project_service.apis]
 }
 
 resource "google_service_account" "agents" {

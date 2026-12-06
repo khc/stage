@@ -81,4 +81,4 @@ Open <http://localhost:5173>, create a task for `stage--generic-agents--job-lcl`
 
 ## License
 
-[MIT](LICENSE). The IMDb datasets that `task load-imdb` downloads are for non-commercial use only and are not covered by this license.
+[MIT](LICENSE). The IMDb datasets that `task load-imdb` downloads are for non-commercial use only and are not covered by this license. The TERYT files that `task load-teryt` downloads come from GUS (https://eteryt.stat.gov.pl); name the source and the date of the data when you reuse them.

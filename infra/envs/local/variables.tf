@@ -121,6 +121,26 @@ variable "imdb_db_host" {
   description = "Host of the imdb Cloud SQL instance as the job containers reach it: the name of the Postgres container Floci runs for it (the same default as --container in scripts/imdb-load.ts), on the compose network."
 }
 
+variable "teryt_db_password" {
+  type        = string
+  default     = "teryt-local"
+  sensitive   = true
+  description = "Password of the teryt user on the local Cloud SQL instance (Floci runs a throwaway Postgres container; set TF_VAR_teryt_db_password to change it)."
+}
+
+variable "teryt_reader_password" {
+  type        = string
+  default     = "teryt-reader-local"
+  sensitive   = true
+  description = "Password of the read-only teryt_reader user (a throwaway local value; set TF_VAR_teryt_reader_password to change it)."
+}
+
+variable "teryt_db_host" {
+  type        = string
+  default     = "floci-gcp-cloudsql-floci-local-stage--teryt--db-lcl"
+  description = "Host of the teryt Cloud SQL instance as the job containers reach it: the name of the Postgres container Floci runs for it (the same default as --container in scripts/teryt-load.ts), on the compose network. Nothing reads it yet."
+}
+
 variable "neo4j_url" {
   type        = string
   default     = "http://host.docker.internal:7474"

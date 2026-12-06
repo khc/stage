@@ -2,7 +2,8 @@
 
 ```
 modules/stage/           Cloud Run jobs, extract service, the Elysia control service and Pub/Sub topics (shared)
-modules/gcp-foundation/  GCP project APIs, VPC/subnet with Private Google Access, Firestore, Secret Manager, service accounts, custom roles
+modules/gcp-foundation/  GCP project APIs, VPC/subnet with Private Google Access, Firestore, Cloud SQL (teryt), Secret Manager, service accounts, custom roles
+modules/gcp-cloud-sql/   One Cloud SQL for PostgreSQL instance with its database, a loader user and a read-only user
 modules/gcp-app/         GCP workload layer wiring modules/stage with Direct VPC egress and resource-scoped IAM
 envs/local/              Floci (local GCP emulator): provider endpoints, plain env values
 envs/gcp/dev/            GCP dev environment split into foundation/ and app/ roots (remote GCS backend)
@@ -23,6 +24,8 @@ If the topics or jobs already exist in Floci (created by the old scripts), `task
 
 The `stage--imdb--db-lcl` Cloud SQL instance (PostgreSQL 17, `envs/local/imdb.tf`) is a Postgres container that Floci runs; it has no host port, and other containers on the compose network reach it as `floci-gcp-cloudsql-floci-local-stage--imdb--db-lcl:5432`. `task tf:apply` creates the instance and two users, `imdb` (loads the data) and `imdb_reader` (read-only, used by the knowledge agent). Terraform does not create the database: `bun scripts/imdb-load.ts` creates it (owned by `imdb`) and applies `data/schemas/*.sql`, including the grants of `imdb_reader` (`--no-data` runs only those database steps). `imdb_db_password` and `imdb_reader_password` are throwaway local defaults.
 
+`stage--teryt--db-lcl` (`envs/local/teryt.tf`) is built the same way, with the users `teryt` and `teryt_reader` and the throwaway defaults `teryt_db_password` and `teryt_reader_password`. Terraform creates no database there either: `bun scripts/teryt-load.ts` creates it, applies `data/schemas/teryt*.sql` and loads the TERYT full files that `bun scripts/teryt-download.ts` saved in `.cache/teryt` (`task load-teryt` runs both). The data comes from GUS (https://eteryt.stat.gov.pl); name the source and the date of the data when you reuse it.
+
 Floci's Cloud Run emulation rejects secret references (`valueSource`), so the jobs get the key as a plain env value; see [docs/floci-gcp.md](../docs/floci-gcp.md).
 
 `envs/local/terraform.tfvars` is committed and must never hold secrets.
@@ -31,8 +34,10 @@ Floci's Cloud Run emulation rejects secret references (`valueSource`), so the jo
 
 Each GCP environment has two roots under `envs/gcp/<env>/`:
 
-1. **`foundation/`** — enables GCP APIs, creates the VPC and Private Google Access subnet for Cloud Run Direct VPC egress, creates Firestore (`prevent_destroy = true`), creates `stage--gemini-api-key--sec-<env>` in Secret Manager (no secret value in Terraform state), and provisions all service accounts and permanent custom IAM roles.
+1. **`foundation/`** — enables GCP APIs, creates the VPC and Private Google Access subnet for Cloud Run Direct VPC egress, creates Firestore (`prevent_destroy = true`), creates the `stage--teryt--db-<env>` Cloud SQL instance (`modules/gcp-cloud-sql`: PostgreSQL 17, `ENTERPRISE` edition, TLS only, public IPv4; backups and the tier are variables, and `deletion_protection` is on), creates `stage--gemini-api-key--sec-<env>` in Secret Manager (no secret value in Terraform state), and provisions all service accounts and permanent custom IAM roles.
 2. **`app/`** — reads `foundation` outputs via `terraform_remote_state`, deploys `modules/stage` (with Direct VPC egress `ALL_TRAFFIC` on `service` so it can call internal-only `extract`), and binds topic/job/service-scoped IAM.
+
+The Cloud SQL passwords (`teryt_db_password`, `teryt_reader_password`) are sensitive variables with no default and are not in `terraform.tfvars`: export `TF_VAR_teryt_db_password` and `TF_VAR_teryt_reader_password` before `terraform apply`. They end up in the Terraform state, so keep the state bucket private. Loading the data into dev and prd is not automated: `scripts/teryt-load.ts` runs `psql` inside the Floci container.
 
 Bootstrap an environment (`env=dev` or `env=prd`) without `-target`:
 

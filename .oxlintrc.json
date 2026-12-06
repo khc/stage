@@ -60,7 +60,12 @@
     {
       // Sequential awaits are deliberate here: ordered deletes, a streaming loop, migrations, and
       // the eval harness, which polls and runs a scenario's turns in order.
-      "files": ["apps/control-service/**", "packages/evals/**", "scripts/**"],
+      "files": [
+        "apps/control-service/**",
+        "packages/evals/**",
+        "packages/scripts/**",
+        "scripts/**"
+      ],
       "rules": { "eslint/no-await-in-loop": "off" }
     }
   ],

@@ -39,3 +39,27 @@ variable "firestore_database_id" {
   default     = "(default)"
   description = "Firestore database name."
 }
+
+variable "teryt_db_tier" {
+  type        = string
+  default     = "db-f1-micro"
+  description = "Machine type of the TERYT Cloud SQL instance."
+}
+
+variable "teryt_db_backups" {
+  type        = bool
+  default     = false
+  description = "Automated backups and point-in-time recovery for the TERYT Cloud SQL instance."
+}
+
+variable "teryt_db_password" {
+  type        = string
+  sensitive   = true
+  description = "Password of the teryt role on the TERYT Cloud SQL instance (it ends up in the Terraform state)."
+}
+
+variable "teryt_reader_password" {
+  type        = string
+  sensitive   = true
+  description = "Password of the read-only teryt_reader role on the TERYT Cloud SQL instance (it ends up in the Terraform state)."
+}

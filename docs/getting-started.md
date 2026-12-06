@@ -148,6 +148,7 @@ More cases are in [Operations](operations.md#troubleshooting).
 
 - **Knowledge base and discovery agents:** need Qdrant, Neo4j and an embeddings server. See [Agents](agents.md#knowledge-job) and the [ingestion README](../packages/ingestion/README.md).
 - **IMDb agent:** run `task load-imdb` to load the datasets into Floci's Postgres. See [Agents](agents.md#imdb-assistant).
+- **TERYT register:** run `task load-teryt` to download the Polish territorial register (GUS) and load it into the `teryt` database in Floci's Postgres. It has no agent yet.
 - **Other models:** add a provider in the dashboard under Settings. See [Configuration](configuration.md#models-and-providers).
 
 ## Everyday checks

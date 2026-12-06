@@ -5,6 +5,7 @@
 // `--check` changes nothing: it fails for every target that does not run the expected image (Terraform no
 // longer reports image drift). Target names (from the `deploy` output) limit the run to those targets.
 import { JobsClient, ServicesClient } from "@google-cloud/run";
+import { rejectInput, rejectUnknownFlags } from "@stage/scripts/cli";
 import { $ } from "bun";
 import { defineCommand, runMain } from "citty";
 import { Listr } from "listr2";
@@ -136,16 +137,6 @@ const clientOptions = (emulator: string | undefined) => {
   };
 };
 
-// A mistake in the arguments prints one line, not the stack trace runMain gives an unexpected error.
-const rejectInput = <T>(check: () => T): T => {
-  try {
-    return check();
-  } catch (err) {
-    console.error(`error: ${err instanceof Error ? err.message : err}`);
-    process.exit(1);
-  }
-};
-
 const command = defineCommand({
   meta: {
     name: "deploy-image",
@@ -164,8 +155,7 @@ const command = defineCommand({
     // citty ignores unknown flags; keep failing closed on them.
     const { env, tag } = args;
     rejectInput(() => {
-      const unknown = rawArgs.find((arg) => arg.startsWith("-") && arg !== "--check");
-      if (unknown) throw new Error(`Unknown option: ${unknown}`);
+      rejectUnknownFlags(rawArgs, ["--check"]);
       validateArgs(env, tag);
     });
     const local = env === "lcl";

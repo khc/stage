@@ -87,3 +87,9 @@ tasks:
     prompt: Download the IMDb datasets and replace the data in the imdb database?
     cmds:
       - bun scripts/imdb-load.ts {{.CLI_ARGS}}
+
+  load-teryt:
+    desc: Download the TERYT full files (TERC, SIMC, ULIC, WMRODZ; GUS, name the source and the date when you reuse them) and replace the tables of the teryt Cloud SQL Postgres in Floci, after confirmation (--yes to skip the prompt; options go after --, for example -- --only terc,simc)
+    prompt: Download the TERYT files and replace the data in the teryt database?
+    cmds:
+      - bun scripts/teryt-download.ts && bun scripts/teryt-load.ts {{.CLI_ARGS}}

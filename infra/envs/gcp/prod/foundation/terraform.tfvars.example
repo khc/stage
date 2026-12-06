@@ -1,3 +1,8 @@
 # Copy to terraform.tfvars (gitignored) and fill in.
 project = "your-prod-gcp-project"
 region  = "us-central1"
+
+# The TERYT Cloud SQL instance's passwords are sensitive: export TF_VAR_teryt_db_password and
+# TF_VAR_teryt_reader_password instead of writing them here.
+teryt_db_tier    = "db-g1-small"
+teryt_db_backups = true

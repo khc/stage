@@ -8,6 +8,7 @@
         "@clack/prompts": "^1.9.0",
         "@google-cloud/firestore": "^9.4.1",
         "@google-cloud/run": "^4.2.0",
+        "@stage/scripts": "workspace:*",
         "@types/bun": "^1.4.4",
         "citty": "^0.2.2",
         "listr2": "^11.4.1",
@@ -217,6 +218,13 @@
         "remark-stringify": "^11.0.0",
         "unified": "^11.0.5",
       },
+      "devDependencies": {
+        "@types/bun": "^1.4.4",
+      },
+    },
+    "packages/scripts": {
+      "name": "@stage/scripts",
+      "version": "0.1.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
       },
@@ -622,6 +630,8 @@
     "@stage/orchestrator-agents": ["@stage/orchestrator-agents@workspace:agents/orchestrator"],
 
     "@stage/poet-agents": ["@stage/poet-agents@workspace:agents/poet"],
+
+    "@stage/scripts": ["@stage/scripts@workspace:packages/scripts"],
 
     "@stage/tools": ["@stage/tools@workspace:packages/tools"],
 

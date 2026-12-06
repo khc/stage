@@ -13,6 +13,20 @@
 // created when they are missing; the indexes of a table are dropped before it is reloaded.
 import { parseArgs } from "node:util";
 
+import {
+  dropIndexes,
+  ensureAccess,
+  ensureDatabase,
+  ensureIndexes,
+  ensureSchema,
+  identifier,
+  indexesOf as indexesInSchema,
+  psqlCommand,
+  query,
+  run,
+  type Target,
+} from "@stage/scripts/psql";
+
 export type Dataset = {
   file: string;
   table: string;
@@ -142,8 +156,6 @@ export type Options = {
   url: string;
 };
 
-const identifier = /^[a-z_][a-z0-9_]*$/;
-
 export const parseOptions = (args: string[]): Options => {
   const { values } = parseArgs({
     args,
@@ -179,116 +191,26 @@ export const parseOptions = (args: string[]): Options => {
   };
 };
 
-// Runs a command and returns its output; the command's input is a string, a stream or nothing.
-const run = async (command: string[], input?: string | ReadableStream<Uint8Array>) => {
-  const child = Bun.spawn(command, {
-    stdin: typeof input === "string" ? new Blob([input]) : (input ?? "ignore"),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (code !== 0)
-    throw new Error(`${command.slice(0, 2).join(" ")} failed (${code}): ${err.trim()}`);
-  return out.trim();
-};
-
-const schemaFile = (name: string) =>
-  Bun.file(new URL(`../data/schemas/${name}`, import.meta.url)).text();
-
 // The named indexes of data/schemas/imdb-indexes.sql and the tables they are on.
-export const indexesOf = (sql: string) =>
-  [...sql.matchAll(/CREATE INDEX IF NOT EXISTS (\w+)\s+ON imdb\.(\w+)/g)].map(
-    ([, name, table]) => ({
-      name: name!,
-      table: table!,
-    }),
-  );
+export const indexesOf = (sql: string) => indexesInSchema(sql, "imdb");
 
-const psqlCommand = ({ container }: Options, user: string, db: string, extra: string[] = []) => [
-  "docker",
-  "exec",
-  "-i",
+const schemaFile = (name: string) => new URL(`../data/schemas/${name}`, import.meta.url);
+
+const targetOf = ({ container, user, db }: Options): Target => ({
   container,
-  "psql",
-  "-U",
   user,
-  "-d",
   db,
-  "-X",
-  "-q",
-  "-v",
-  "ON_ERROR_STOP=1",
-  ...extra,
-];
-
-const query = (options: Options, user: string, db: string, sql: string) =>
-  run(psqlCommand(options, user, db, ["-tA", "-c", sql]));
-
-// The role is created with the instance (Terraform); the database is not, and the role must own it
-// to create the schema in it.
-const ensureDatabase = async (options: Options) => {
-  const { user, db } = options;
-  const exists = await query(
-    options,
-    "postgres",
-    "postgres",
-    `SELECT 1 FROM pg_database WHERE datname = '${db}'`,
-  );
-  if (exists) return;
-  await query(options, "postgres", "postgres", `CREATE DATABASE ${db} OWNER ${user}`);
-  console.log(`created database ${db}`);
-};
-
-const ensureSchema = async (options: Options) => {
-  const { user, db } = options;
-  if (await query(options, user, db, "SELECT to_regclass('imdb.title_basics')")) return;
-  const schema = await schemaFile("imdb.sql");
-  // One transaction, so a failure leaves no half-applied schema that the next run would skip.
-  await run(psqlCommand(options, user, db, ["-1"]), schema);
-  console.log("applied data/schemas/imdb.sql");
-};
-
-// The reader role is created by Terraform; until it exists there is nothing to grant to.
-const readerRole = "imdb_reader";
-
-const ensureAccess = async (options: Options) => {
-  const exists = await query(
-    options,
-    "postgres",
-    "postgres",
-    `SELECT 1 FROM pg_roles WHERE rolname = '${readerRole}'`,
-  );
-  if (!exists) {
-    console.log(
-      `role ${readerRole} does not exist yet (task tf:apply creates it): no access granted`,
-    );
-    return;
-  }
-  const access = await schemaFile("imdb-access.sql");
-  await run(psqlCommand(options, "postgres", options.db, ["-1"]), access);
-  console.log(`granted read access to ${readerRole}`);
-};
-
-// Creates the indexes that are missing; one statement at a time, so an interrupted run keeps the
-// ones it finished.
-const ensureIndexes = async (options: Options) => {
-  console.log("creating indexes (this takes a while on the full data)");
-  await run(psqlCommand(options, "postgres", options.db), await schemaFile("imdb-indexes.sql"));
-  console.log("indexes are in place");
-};
+  schema: "imdb",
+  reader: "imdb_reader",
+  schemaProbe: "imdb.title_basics",
+  schemaFile: schemaFile("imdb.sql"),
+  accessFile: schemaFile("imdb-access.sql"),
+  indexesFile: schemaFile("imdb-indexes.sql"),
+});
 
 const load = async (options: Options, dataset: Dataset) => {
   const started = performance.now();
-  // Loading into indexed tables is far slower than building the indexes afterwards.
-  for (const { name } of indexesOf(await schemaFile("imdb-indexes.sql")).filter(
-    ({ table }) => table === dataset.table,
-  )) {
-    await query(options, "postgres", options.db, `DROP INDEX IF EXISTS imdb.${name}`);
-  }
+  await dropIndexes(targetOf(options), dataset.table);
   const response = await fetch(`${options.url}/${dataset.file}.tsv.gz`);
   if (!response.ok || !response.body) {
     throw new Error(`${dataset.file}: download failed (HTTP ${response.status})`);
@@ -310,11 +232,12 @@ const load = async (options: Options, dataset: Dataset) => {
 if (import.meta.main) {
   try {
     const options = parseOptions(process.argv.slice(2));
-    await ensureDatabase(options);
-    await ensureSchema(options);
-    await ensureAccess(options);
+    const target = targetOf(options);
+    await ensureDatabase(target, console.log);
+    await ensureSchema(target, console.log);
+    await ensureAccess(target, console.log);
     if (!options.noData) for (const dataset of options.only) await load(options, dataset);
-    if (!options.noIndexes) await ensureIndexes(options);
+    if (!options.noIndexes) await ensureIndexes(target, console.log);
   } catch (err) {
     console.error(err instanceof Error ? err.message : "Load failed");
     process.exitCode = 1;
