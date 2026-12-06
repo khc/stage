@@ -55,11 +55,12 @@ Bootstrap an environment (`env=dev` or `env=prd`) without `-target`:
 
 Terraform ignores the image of every Cloud Run job and service after the first create, so `terraform apply` changes the infrastructure and never rolls an image back. Deploy images separately, per environment, with the `deploy` output of the Terraform root:
 
-    task deploy-image -- dev 1.0.0              # a tag, or sha256:<digest>; `local` targets Floci
+    task deploy-image -- dev 1.0.0              # a tag, or sha256:<digest>; `lcl` targets Floci, `dev` and `prd` GCP
     task deploy-image -- dev 1.0.0 <target>...  # only these targets (names from the `deploy` output)
     task deploy-image -- --check dev 1.0.0      # changes nothing; exits 1 for each target not running that image
+    task deploy-image -- dev sha256:<digest> <target>...  # a digest names one image: give the targets that run it
 
-It reads each job and service, swaps the first container's image and updates it, through the `@google-cloud/run` v2 clients (Floci at `CLOUD_RUN_EMULATOR_HOST`, default `localhost:4588`). A template that did not change gets no new revision, so in Floci a rebuilt `:latest` still needs `task deploy`. `image_tag` in `terraform.tfvars` only seeds the first create. The script applies the rule of `image_tag` to every deploy: a tag or a full `sha256:` digest, and not `latest` outside `local`. A run continues past a failed target, lists the failures and exits 1.
+It reads each job and service, swaps the first container's image and updates it, through the `@google-cloud/run` v2 clients (Floci at `CLOUD_RUN_EMULATOR_HOST`, default `localhost:4588`). A template that did not change gets no new revision, so in Floci a rebuilt `:latest` still needs `task deploy`. `image_tag` in `terraform.tfvars` only seeds the first create. The script applies the rule of `image_tag` to every deploy: a tag or a full `sha256:` digest, and not `latest` outside `lcl`. A run continues past a failed target, lists the failures and exits 1.
 
 `terraform plan` no longer shows an image changed outside Terraform, so run `--check` (for example in CI) to compare the running images with the expected tag or digest.
 

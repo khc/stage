@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 
-import { checkTarget, deployTarget, imageRef, selectTargets, validateArgs } from "./deploy-image";
+import {
+  checkTarget,
+  deployTarget,
+  imageRef,
+  requireOneImageForDigest,
+  selectTargets,
+  validateArgs,
+} from "./deploy-image";
 
 const done = [{ promise: async () => [] }];
 const deploy = { project: "p", region: "r1" };
@@ -67,18 +74,21 @@ const digest = `sha256:${"a".repeat(64)}`;
 
 test("validateArgs accepts an allowed env with a tag or a full digest", () => {
   expect(() => validateArgs("dev", "1.0.0")).not.toThrow();
-  expect(() => validateArgs("prod", digest)).not.toThrow();
-  expect(() => validateArgs("local", "latest")).not.toThrow();
+  expect(() => validateArgs("prd", digest)).not.toThrow();
+  expect(() => validateArgs("lcl", "latest")).not.toThrow();
 });
 
-test("validateArgs rejects an env outside local, dev and prod", () => {
+test("validateArgs rejects an env outside lcl, dev and prd", () => {
   expect(() => validateArgs("../../..", "1.0.0")).toThrow("env must be one of");
   expect(() => validateArgs(undefined, "1.0.0")).toThrow("env must be one of");
+  // The old names are not accepted: env codes follow docs/naming-rules.md.
+  expect(() => validateArgs("local", "1.0.0")).toThrow("env must be one of");
+  expect(() => validateArgs("prod", "1.0.0")).toThrow("env must be one of");
 });
 
-test("validateArgs rejects latest and malformed tags outside local", () => {
-  expect(() => validateArgs("prod", "latest")).toThrow("latest is only allowed for local");
-  expect(() => validateArgs("dev", "LATEST")).toThrow("latest is only allowed for local");
+test("validateArgs rejects latest and malformed tags outside lcl", () => {
+  expect(() => validateArgs("prd", "latest")).toThrow("latest is only allowed for lcl");
+  expect(() => validateArgs("dev", "LATEST")).toThrow("latest is only allowed for lcl");
   expect(() => validateArgs("dev", "sha256:abc")).toThrow("tag must be");
   expect(() => validateArgs("dev", "a b")).toThrow("tag must be");
   expect(() => validateArgs("dev", undefined)).toThrow("tag must be");
@@ -108,4 +118,19 @@ test("checkTarget passes when the running image is the expected one, and fails o
   await expect(checkTarget(clients as never, deploy, target, "3")).rejects.toThrow(
     "running reg/x:2, expected reg/x:3",
   );
+});
+
+test("requireOneImageForDigest rejects a digest for targets that use different images", () => {
+  expect(() => requireOneImageForDigest(targets, digest)).toThrow(
+    "A sha256 digest identifies one image",
+  );
+});
+
+test("requireOneImageForDigest accepts a digest for targets of one image, and tags for any", () => {
+  const sameImage = [
+    { kind: "jobs" as const, name: "job-a", image: "r/a" },
+    { kind: "services" as const, name: "svc-a", image: "r/a" },
+  ];
+  expect(() => requireOneImageForDigest(sameImage, digest)).not.toThrow();
+  expect(() => requireOneImageForDigest(targets, "1.0.0")).not.toThrow();
 });

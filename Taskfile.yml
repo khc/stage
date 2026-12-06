@@ -26,17 +26,18 @@ env:
 
 tasks:
   deploy:
-    desc: Force-redeploy Cloud Run services in Floci whose local image changed, and register agents (run `task build` first; FORCE=true replaces all services; pass Terraform flags after --, e.g. -- -auto-approve)
+    desc: Replace every Cloud Run service in Floci so it runs its current local image, and register agents (run `task build` first; pass Terraform flags after --, e.g. -- -auto-approve)
+    vars:
+      REPLACE:
+        sh: terraform -chdir=infra/envs/local state list | grep '^module\.stage\.google_cloud_run_v2_service\.' | sed "s/.*/-replace='&'/" | tr '\n' ' ' || true
     cmds:
       - task: tf:apply
         vars:
-          CLI_ARGS: "{{.CLI_ARGS}}"
-          FORCE: "{{.FORCE}}"
-          REDEPLOY: "true"
+          CLI_ARGS: "{{.REPLACE}} {{.CLI_ARGS}}"
       - task: register-agents
 
   deploy-image:
-    desc: Deploy an image tag or sha256 digest to the Cloud Run jobs and services in Floci (local) or GCP (dev, prod); Terraform ignores their image after the first create, e.g. `task deploy-image -- dev 1.0.0`; `--check` first only compares the running images
+    desc: Deploy an image tag or sha256 digest to the Cloud Run jobs and services in Floci (lcl) or GCP (dev, prd); Terraform ignores their image after the first create, e.g. `task deploy-image -- dev 1.0.0`; `--check` first only compares the running images
     cmds:
       - bun scripts/deploy-image.ts {{.CLI_ARGS}}
 
