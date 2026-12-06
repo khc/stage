@@ -34,6 +34,9 @@ const fields = {
   // PostgreSQL connection string or Floci container name for RDBMS metadata discovery (`ingest imdb`).
   IMDB_DATABASE_URL: t.Optional(t.String()),
   IMDB_CONTAINER: t.Optional(t.String()),
+  // The same for the TERYT register (`ingest teryt`).
+  TERYT_DATABASE_URL: t.Optional(t.String()),
+  TERYT_CONTAINER: t.Optional(t.String()),
 };
 
 const defaults = {

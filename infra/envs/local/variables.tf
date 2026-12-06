@@ -138,7 +138,7 @@ variable "teryt_reader_password" {
 variable "teryt_db_host" {
   type        = string
   default     = "floci-gcp-cloudsql-floci-local-stage--teryt--db-lcl"
-  description = "Host of the teryt Cloud SQL instance as the job containers reach it: the name of the Postgres container Floci runs for it (the same default as --container in scripts/teryt-load.ts), on the compose network. Nothing reads it yet."
+  description = "Host of the teryt Cloud SQL instance as the job containers reach it: the name of the Postgres container Floci runs for it (the same default as --container in scripts/teryt-load.ts), on the compose network. The knowledge job reads it (TERYT_DATABASE_URL)."
 }
 
 variable "neo4j_url" {

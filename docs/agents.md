@@ -10,7 +10,7 @@ Each app lives in `agents/<name>` and declares its agents in `agents/<name>/src/
 | -------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `generic`      | `stage--generic-agents--job-lcl`      | `assistant` (can tell the time in a city), `document-analyser` (reads the task's documents) |
 | `poet`         | `stage--poet-agents--job-lcl`         | `haiku-poet`, `limerick-poet`                                                               |
-| `knowledge`    | `stage--knowledge-agents--job-lcl`    | `knowledge-assistant`, `imdb-assistant`, `discovery-assistant`                              |
+| `knowledge`    | `stage--knowledge-agents--job-lcl`    | `knowledge-assistant`, `imdb-assistant`, `teryt-assistant`, `discovery-assistant`           |
 | `orchestrator` | `stage--orchestrator-agents--job-lcl` | `orchestrator`                                                                              |
 
 A task without an `agentName` runs the job's default agent. An unknown name makes the job exit 1 with `Unknown agent: <name>`.
@@ -140,9 +140,21 @@ Answers questions about films, series and people from the IMDb datasets (non-com
 
 The database has no host port. To open a shell in it: `docker exec -it floci-gcp-cloudsql-floci-local-stage--imdb--db-lcl psql -U imdb -d imdb`.
 
+### teryt-assistant
+
+Answers questions about the Polish territorial division (voivodeships, counties, municipalities, localities, streets) from TERYT, the GUS register. The register holds names, codes and kinds only: no population, postal codes or coordinates.
+
+1. Load the data: `task load-teryt` (see [Getting started](getting-started.md#optional-setups)). The load also installs `unaccent` and the `teryt.norm()` function, so a name is found without its Polish letters (`Msciwojow` finds Mściwojów).
+2. The agent's `query_teryt` tool runs one model-written `SELECT` as `teryt_reader`, with the same guards as `query_imdb`: a read-only transaction, a 10 s timeout and a 50-row cap.
+3. The job reaches the database through `TERYT_DATABASE_URL`, which `task tf:apply` sets on the knowledge job (`teryt_db_host`, `teryt_reader_password`).
+4. Run `bun --filter @stage/ingestion ingest teryt` to put the tables in the discovery graph, so the agent (and `discovery-assistant`) can call `discover_assets` and `find_join_path` on them.
+5. An answer names GUS TERYT and the date of the data (`stan_na`), and lists its sources as `teryt › simc › <sym>`, `teryt › terc › <woj><pow><gmi><rodz>` or `teryt › ulic › <sym>-<sym_ul>`.
+
+The database has no host port. To open a shell in it: `docker exec -it floci-gcp-cloudsql-floci-local-stage--teryt--db-lcl psql -U teryt -d teryt`.
+
 ### discovery-assistant
 
-Combines the internal sources (IMDb, Qdrant, the Neo4j graph) with a public web search.
+Combines the internal sources (IMDb, TERYT, Qdrant, the Neo4j graph) with a public web search.
 
 - The agent writes a short public query for Exa from what you said, so a follow-up like "where does she live?" works.
 - The tool accepts one model-written query per turn. It refuses the query once an internal tool has returned data in the same turn, so a lookup and a web search in one message need the prefix. A follow-up message can search freely, including about names from earlier results.

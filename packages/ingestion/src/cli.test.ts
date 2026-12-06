@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import {
   createDockerPostgresRunner,
   DEFAULT_IMDB_CONTAINER,
+  DEFAULT_TERYT_CONTAINER,
   defaultPsqlExec,
   main,
   type CliDeps,
@@ -637,6 +638,91 @@ test("ingest imdb defaults to the Floci container, supports IMDB_DATABASE_URL, a
   expect(closed).toBe(1);
   expect(upserts.flat().map((p) => p.payload.doc_id)).toEqual(["postgres:imdb:imdb.title_basics"]);
   expect(await Bun.file(join(out, "catalog", "postgres_imdb.jsonl")).exists()).toBe(true);
+});
+
+test("ingest teryt reads as teryt_reader from the teryt container, or TERYT_DATABASE_URL, and closes runners", async () => {
+  const { deps, upserts } = setup();
+  const calls: { container: string; options: unknown }[] = [];
+  deps.createContainerPostgresRunner = (container, options) => {
+    calls.push({ container, options });
+    return async () => [];
+  };
+  const teryt = { user: "teryt_reader", db: "teryt" };
+  expect(await main(["ingest", "teryt"], env(), deps)).toBe(0);
+  expect(await main(["ingest", "teryt", "--container", "custom-pg"], env(), deps)).toBe(0);
+  expect(calls).toEqual([
+    { container: DEFAULT_TERYT_CONTAINER, options: teryt },
+    { container: "custom-pg", options: teryt },
+  ]);
+  expect(DEFAULT_TERYT_CONTAINER).toBe("floci-gcp-cloudsql-floci-local-stage--teryt--db-lcl");
+
+  // IMDB settings do not leak into the teryt source.
+  expect(await main(["ingest", "teryt"], env({ IMDB_CONTAINER: "imdb-pg" }), deps)).toBe(0);
+  expect(calls.at(-1)?.container).toBe(DEFAULT_TERYT_CONTAINER);
+
+  let closed = 0;
+  deps.createPostgresRunner = () => ({
+    runSql: async (sql) => {
+      if (sql.includes("information_schema.tables")) {
+        return [
+          { table_schema: "teryt", table_name: "simc", table_type: "BASE TABLE", comment: null },
+        ];
+      }
+      if (sql.includes("information_schema.columns")) {
+        return [
+          {
+            table_schema: "teryt",
+            table_name: "simc",
+            column_name: "sym",
+            ordinal_position: 1,
+            data_type: "text",
+            udt_name: "text",
+            is_nullable: "NO",
+            comment: null,
+          },
+        ];
+      }
+      return [];
+    },
+    close: async () => {
+      closed += 1;
+    },
+  });
+  expect(
+    await main(
+      ["ingest", "teryt"],
+      env({ TERYT_DATABASE_URL: "postgres://u:p@localhost/teryt" }),
+      deps,
+    ),
+  ).toBe(0);
+  expect(closed).toBe(1);
+  expect(upserts.flat().map((p) => p.payload.doc_id)).toEqual(["postgres:teryt:teryt.simc"]);
+  expect(await Bun.file(join(out, "catalog", "postgres_teryt.jsonl")).exists()).toBe(true);
+});
+
+test("ingest imdb still reads as imdb_reader from the imdb database", async () => {
+  const { deps } = setup();
+  const calls: unknown[] = [];
+  deps.createContainerPostgresRunner = (_container, options) => {
+    calls.push(options);
+    return async () => [];
+  };
+  expect(await main(["ingest", "imdb"], env(), deps)).toBe(0);
+  expect(calls).toEqual([{ user: "imdb_reader", db: "imdb" }]);
+});
+
+test("createDockerPostgresRunner connects as the given role to the given database", async () => {
+  const seen: string[][] = [];
+  const runSql = createDockerPostgresRunner(
+    "floci-pg",
+    async (command) => {
+      seen.push(command);
+      return { stdout: "[]", stderr: "", exitCode: 0 };
+    },
+    { user: "teryt_reader", db: "teryt" },
+  );
+  await runSql("SELECT 1");
+  expect(seen[0]!.slice(4, 9)).toEqual(["psql", "-U", "teryt_reader", "-d", "teryt"]);
 });
 
 test("createDockerPostgresRunner wraps queries in json_agg, substitutes $1 arrays, and surfaces errors", async () => {

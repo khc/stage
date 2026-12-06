@@ -13,7 +13,12 @@ import {
 import { ConfigError, loadConfig } from "./config";
 import { createDocsConnector } from "./connectors/docs-connector";
 import { imdbLogicalReferences } from "./connectors/imdb-relations";
-import { createPostgresConnector, type PostgresSqlRunner } from "./connectors/postgres-connector";
+import {
+  createPostgresConnector,
+  type LogicalReference,
+  type PostgresSqlRunner,
+} from "./connectors/postgres-connector";
+import { terytLogicalReferences } from "./connectors/teryt-relations";
 import { corpora, corpusDir, fetchCorpus, type CorpusName, type Run } from "./corpora";
 import { evaluateQuery, rankDocs, summarize, type JudgedQuery } from "./evaluation";
 import { createIngestion } from "./ingestion";
@@ -39,6 +44,7 @@ export type PostgresRunnerHandle =
   | { runSql: PostgresSqlRunner; close?: () => Promise<void> };
 
 export const DEFAULT_IMDB_CONTAINER = "floci-gcp-cloudsql-floci-local-stage--imdb--db-lcl";
+export const DEFAULT_TERYT_CONTAINER = "floci-gcp-cloudsql-floci-local-stage--teryt--db-lcl";
 const CONTAINER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 
 export type PsqlExec = (
@@ -108,9 +114,13 @@ const formatPgLiteral = (value: unknown): string => {
   return formatPgString(String(value));
 };
 
+// The role and the database the runner connects as; the defaults are the IMDb ones.
+export type PostgresRole = { user: string; db: string };
+
 export const createDockerPostgresRunner = (
   container: string,
   exec: PsqlExec = defaultPsqlExec,
+  { user, db }: PostgresRole = { user: "imdb_reader", db: "imdb" },
 ): PostgresSqlRunner => {
   if (!CONTAINER_NAME.test(container)) {
     throw new CliError(`invalid container name "${container}"`);
@@ -132,9 +142,9 @@ export const createDockerPostgresRunner = (
       container,
       "psql",
       "-U",
-      "imdb_reader",
+      user,
       "-d",
-      "imdb",
+      db,
       "-X",
       "-q",
       "-tA",
@@ -157,7 +167,10 @@ export type CliDeps = {
   createReranker?: (config: RerankerConfig) => Reranker;
   createGraphStore?: (config: Neo4jConfig) => GraphStore;
   createPostgresRunner?: (databaseUrl: string) => PostgresRunnerHandle;
-  createContainerPostgresRunner?: (container: string) => PostgresRunnerHandle;
+  createContainerPostgresRunner?: (
+    container: string,
+    options?: PostgresRole,
+  ) => PostgresRunnerHandle;
 };
 
 export const defaultDeps: CliDeps = {
@@ -173,13 +186,14 @@ export const defaultDeps: CliDeps = {
       close: () => sql.close(),
     };
   },
-  createContainerPostgresRunner: (container) => createDockerPostgresRunner(container),
+  createContainerPostgresRunner: (container, options) =>
+    createDockerPostgresRunner(container, defaultPsqlExec, options),
 };
 
 const USAGE = [
   "usage: ingestion <command>",
   "  fetch <bun|duckdb|all>",
-  "  ingest <bun|duckdb|imdb|all> [--dry-run] [--limit N] [--container NAME]",
+  "  ingest <bun|duckdb|imdb|teryt|all> [--dry-run] [--limit N] [--container NAME]",
   "  search <query...> [--source bun|duckdb]",
   "  eval",
 ].join("\n");
@@ -332,26 +346,63 @@ const sinkFor = (source: string, file: string, config: Config, deps: CliDeps) =>
   return createMultiCatalogSink([jsonl, createNeo4jCatalogSink(createGraph(neo4j), source)]);
 };
 
-const imdbConnector = (
+// The Postgres databases `ingest` can read the schema of: where each keeps its settings, the
+// container Floci runs it in, the read-only role it is read as, and its logical joins.
+type PostgresSource = PostgresRole & {
+  source: string;
+  schema: string;
+  urlKey: "IMDB_DATABASE_URL" | "TERYT_DATABASE_URL";
+  containerKey: "IMDB_CONTAINER" | "TERYT_CONTAINER";
+  defaultContainer: string;
+  references: LogicalReference[];
+};
+
+const postgresSources: Record<string, PostgresSource> = {
+  imdb: {
+    source: "postgres:imdb",
+    schema: "imdb",
+    urlKey: "IMDB_DATABASE_URL",
+    containerKey: "IMDB_CONTAINER",
+    defaultContainer: DEFAULT_IMDB_CONTAINER,
+    user: "imdb_reader",
+    db: "imdb",
+    references: imdbLogicalReferences,
+  },
+  teryt: {
+    source: "postgres:teryt",
+    schema: "teryt",
+    urlKey: "TERYT_DATABASE_URL",
+    containerKey: "TERYT_CONTAINER",
+    defaultContainer: DEFAULT_TERYT_CONTAINER,
+    user: "teryt_reader",
+    db: "teryt",
+    references: terytLogicalReferences,
+  },
+};
+
+const postgresConnector = (
+  { source, schema, urlKey, containerKey, defaultContainer, user, db, references }: PostgresSource,
   config: Config,
   deps: CliDeps,
   containerFlag?: string,
 ): { connector: Connector; close?: () => Promise<void> } => {
-  const container = containerFlag || config.IMDB_CONTAINER;
+  const container = containerFlag || config[containerKey];
+  const url = config[urlKey];
   const handle =
-    !container && config.IMDB_DATABASE_URL
-      ? (deps.createPostgresRunner ?? defaultDeps.createPostgresRunner!)(config.IMDB_DATABASE_URL)
+    !container && url
+      ? (deps.createPostgresRunner ?? defaultDeps.createPostgresRunner!)(url)
       : (deps.createContainerPostgresRunner ?? defaultDeps.createContainerPostgresRunner!)(
-          container || DEFAULT_IMDB_CONTAINER,
+          container || defaultContainer,
+          { user, db },
         );
   const runSql = typeof handle === "function" ? handle : handle.runSql;
   const close = typeof handle === "function" ? undefined : handle.close;
   return {
     connector: createPostgresConnector({
-      source: "postgres:imdb",
-      schemas: ["imdb"],
+      source,
+      schemas: [schema],
       runSql,
-      logicalReferences: imdbLogicalReferences,
+      logicalReferences: references,
     }),
     close,
   };
@@ -365,11 +416,13 @@ const ingestCommand = async (
 ) => {
   const closers: (() => Promise<void>)[] = [];
   const connectors =
-    target === "imdb"
-      ? [imdbConnector(config, deps, flags.container)].map(({ connector, close }) => {
-          if (close) closers.push(close);
-          return connector;
-        })
+    target !== undefined && Object.hasOwn(postgresSources, target)
+      ? [postgresConnector(postgresSources[target]!, config, deps, flags.container)].map(
+          ({ connector, close }) => {
+            if (close) closers.push(close);
+            return connector;
+          },
+        )
       : await Promise.all(
           sourcesOf(target).map((source) => connectorFor(source, config, deps, flags.limit)),
         );

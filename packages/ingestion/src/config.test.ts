@@ -114,3 +114,15 @@ test("Neo4j and IMDB settings are decoded when present", () => {
   });
   expect(loadConfig({}).IMDB_CONTAINER).toBeUndefined();
 });
+
+test("TERYT settings are decoded when present", () => {
+  const config = loadConfig({
+    TERYT_DATABASE_URL: "postgres://teryt_reader:x@localhost:5432/teryt",
+    TERYT_CONTAINER: "floci-pg-teryt",
+  });
+  expect(config).toMatchObject({
+    TERYT_DATABASE_URL: "postgres://teryt_reader:x@localhost:5432/teryt",
+    TERYT_CONTAINER: "floci-pg-teryt",
+  });
+  expect(loadConfig({}).TERYT_CONTAINER).toBeUndefined();
+});

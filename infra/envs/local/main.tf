@@ -51,6 +51,8 @@ module "stage" {
         NEO4J_DATABASE    = var.neo4j_database
         # The knowledge agent's imdb-assistant reads the IMDb tables as the read-only role.
         IMDB_DATABASE_URL = "postgres://imdb_reader:${urlencode(var.imdb_reader_password)}@${var.imdb_db_host}:5432/imdb"
+        # ... and its teryt-assistant the TERYT tables as teryt_reader.
+        TERYT_DATABASE_URL = "postgres://teryt_reader:${urlencode(var.teryt_reader_password)}@${var.teryt_db_host}:5432/teryt"
       },
     )
   }

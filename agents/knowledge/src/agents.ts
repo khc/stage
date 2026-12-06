@@ -8,6 +8,7 @@ import { discoverAssets, exploreAsset } from "./graph";
 import { imdbAgent } from "./imdb-agent";
 import { searchKnowledgeBase, searchParameters } from "./knowledge-base";
 import { knowledgeOutput } from "./output";
+import { terytAgent } from "./teryt-agent";
 
 // Re-exported for callers/tests; searchParameters and searchKnowledgeBase live in knowledge-base.ts.
 export { knowledgeOutput, searchKnowledgeBase, searchParameters };
@@ -35,6 +36,15 @@ export const agentSet: AgentSet = {
     [imdbAgent.name]: {
       agent: imdbAgent,
       inputSchema: z.string().describe("A question about films, series or people, in plain text."),
+      outputSchema: knowledgeOutput,
+      // Quick runs on the agent service, workflow runs as a job (`agent_service_apps` in infra).
+      modes: ["quick", "workflow"],
+    },
+    [terytAgent.name]: {
+      agent: terytAgent,
+      inputSchema: z
+        .string()
+        .describe("A question about Polish municipalities, localities or streets, in plain text."),
       outputSchema: knowledgeOutput,
       // Quick runs on the agent service, workflow runs as a job (`agent_service_apps` in infra).
       modes: ["quick", "workflow"],

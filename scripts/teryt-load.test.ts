@@ -124,6 +124,34 @@ test("the indexes are named, rerunnable and on loaded tables", async () => {
   }
 });
 
+test("the indexes file installs unaccent in the teryt schema and an immutable norm() before any index", async () => {
+  const sql = await sqlFile("teryt-indexes.sql");
+  const firstIndex = sql.indexOf("CREATE INDEX");
+  const extension = sql.indexOf("CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA teryt");
+  const norm = sql.indexOf("CREATE OR REPLACE FUNCTION teryt.norm(text)");
+
+  expect(extension).toBeGreaterThan(-1);
+  expect(norm).toBeGreaterThan(extension);
+  expect(firstIndex).toBeGreaterThan(norm);
+  expect(sql.slice(norm, firstIndex)).toMatch(/\bIMMUTABLE\b/);
+});
+
+test("every normalized trigram index is on teryt.norm() of a name column of a loaded table", async () => {
+  const sql = await sqlFile("teryt-indexes.sql");
+  const statements = (sql.match(/CREATE INDEX[^;]*;/g) ?? []).filter((statement) =>
+    statement.includes("_norm_trgm_idx"),
+  );
+
+  expect(statements.map((statement) => statement.match(/EXISTS (\w+)/)?.[1])).toEqual([
+    "terc_norm_trgm_idx",
+    "simc_norm_trgm_idx",
+    "ulic_norm_trgm_idx",
+  ]);
+  for (const statement of statements) {
+    expect(statement).toMatch(/USING gin \(teryt\.norm\(nazwa(?:_1)?\) gin_trgm_ops\)/);
+  }
+});
+
 test("the access file gives teryt_reader read access and nothing that writes", async () => {
   const access = await sqlFile("teryt-access.sql");
   const statements = access

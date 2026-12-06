@@ -73,7 +73,7 @@ export const discoverAssetsParameters = z.object({
     .string()
     .min(1)
     .optional()
-    .describe("Filter by source name (e.g. bun, duckdb, postgres:imdb)."),
+    .describe("Filter by source name (e.g. bun, duckdb, postgres:imdb, postgres:teryt)."),
   limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe("Maximum results (1..50)."),
 });
 
@@ -94,11 +94,15 @@ export const findJoinPathParameters = z.object({
   fromId: z
     .string()
     .min(1)
-    .describe("Starting asset id (for example postgres:imdb:imdb.title_principals)."),
+    .describe(
+      "Starting asset id (for example postgres:imdb:imdb.title_principals or postgres:teryt:teryt.ulic).",
+    ),
   toId: z
     .string()
     .min(1)
-    .describe("Target asset id (for example postgres:imdb:imdb.title_ratings)."),
+    .describe(
+      "Target asset id (for example postgres:imdb:imdb.title_ratings or postgres:teryt:teryt.terc).",
+    ),
 });
 
 const errorResult = (err: unknown) => ({

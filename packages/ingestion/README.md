@@ -25,7 +25,9 @@ The corpora are cloned (shallow, sparse) into `OUT_DIR/corpora/<source>` and nev
 Needs Qdrant and, to embed, an OpenAI-compatible embeddings server (oMLX on the host). Optionally set `RERANK_MODEL` (plus `RERANK_URL` / `RERANK_API_KEY` if different from `EMBEDDING_URL` / `EMBEDDING_API_KEY`) to enable two-stage cross-encoder reranking (`POST /v1/rerank`: fetch 25 candidates in `search`, rerank to top 5). Set
 `NEO4J_URL` (plus `NEO4J_USER` / `NEO4J_PASSWORD`) to also write the catalog graph to Neo4j.
 `ingest imdb` queries Floci's `floci-gcp-cloudsql-floci-local-stage--imdb--db-lcl` container via `docker exec` by
-default (override with `--container` or `IMDB_DATABASE_URL`). Copy the `Ingestion` and
+default (override with `--container` or `IMDB_DATABASE_URL`); `ingest teryt` does the same for the
+`floci-gcp-cloudsql-floci-local-stage--teryt--db-lcl` container as `teryt_reader` (override with
+`--container` or `TERYT_DATABASE_URL`). Copy the `Ingestion` and
 `Neo4j graph discovery` sections of `.env.example` into `.env`.
 
 ```sh
@@ -35,6 +37,7 @@ bun --filter @stage/ingestion ingest all --dry-run          # counts only, no se
 bun --filter @stage/ingestion ingest bun --limit 20         # a quick trial
 bun --filter @stage/ingestion ingest all
 bun --filter @stage/ingestion ingest imdb                   # Postgres metadata -> Neo4j & Qdrant
+bun --filter @stage/ingestion ingest teryt                  # the TERYT register, the same way
 bun --filter @stage/ingestion search "start an http server" --source bun
 ```
 
@@ -68,7 +71,7 @@ same bytes.
 
 | Node kind  | Id                                        | Notes                                              |
 | ---------- | ----------------------------------------- | -------------------------------------------------- |
-| `source`   | `bun`, `postgres:imdb`                    | `repo`/`path`/`revision` or `engine`/`schemas`     |
+| `source`   | `bun`, `postgres:imdb`, `postgres:teryt`  | `repo`/`path`/`revision` or `engine`/`schemas`     |
 | `document` | `bun:runtime/http/server.mdx`             | `title`, `description`, `path`                     |
 | `section`  | `bun:runtime/http/server.mdx#basic-setup` | `path`, `depth`, `chunkIds`; `#_root` is the intro |
 | `schema`   | `postgres:imdb:imdb`                      | `schema`                                           |
@@ -77,7 +80,7 @@ same bytes.
 
 Edges: `CONTAINS` (source to document/schema, document to root section, section to sub-section,
 schema to table, table to column), `LINKS_TO` (document to document, from internal links), and
-`REFERENCES` (column to column, from declared FKs and logical IMDb joins). A chunk id is
+`REFERENCES` (column to column, from declared FKs and the logical IMDb and TERYT joins). A chunk id is
 `<section id>:<n>`; its Qdrant point id is a UUIDv5 of it, and the payload holds `source`, `doc_id`,
 `section_id`, `section_path`, `chunk_index`, `chunk_id` and `text`.
 
