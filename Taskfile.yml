@@ -65,6 +65,27 @@ tasks:
     cmds:
       - curl -fsS {{.JOBS_URL | shellQuote}}
 
+  gcloud:
+    desc: Run gcloud against Floci with the endpoints, project and a dummy token set, e.g. `task gcloud -- run jobs list` (read-only use; create resources through Terraform)
+    silent: true
+    env:
+      CLOUDSDK_CORE_PROJECT: "{{.PROJECT}}"
+      CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
+      CLOUDSDK_AUTH_ACCESS_TOKEN: floci
+      CLOUDSDK_RUN_REGION: "{{.REGION}}"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_ARTIFACTREGISTRY: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_CLOUDRESOURCEMANAGER: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_CLOUDSCHEDULER: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_FIRESTORE: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_IAM: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_PUBSUB: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_RUN: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_SECRETMANAGER: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_SQL: "{{.FLOCI}}/"
+      CLOUDSDK_API_ENDPOINT_OVERRIDES_STORAGE: "{{.FLOCI}}/"
+    cmds:
+      - gcloud {{.CLI_ARGS}}
+
   remove-job:
     desc: Delete a Cloud Run job from Floci, after confirmation (JOB=stage--generic-agents--job-lcl, --yes to skip the prompt)
     requires:
