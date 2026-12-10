@@ -4,5 +4,6 @@ include:
   - infra/compose/floci/compose.yaml
   - infra/compose/mlflow/compose.yaml
   - infra/compose/qdrant/compose.yaml
+  - infra/compose/redis/compose.yaml
   - infra/compose/neo4j/compose.yaml
   - infra/compose/traefik/compose.yaml

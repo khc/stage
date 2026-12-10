@@ -59,6 +59,8 @@ docker compose up -d floci-gcp floci-ui mlflow traefik
 
 `docker compose up -d` with no names also starts `qdrant` (<http://localhost:6333>) and `neo4j` (<http://localhost:7474>). They are only needed for the [knowledge agents](agents.md#knowledge-job), and Neo4j needs `NEO4J_PASSWORD` in `.env`.
 
+It also starts `redis` (`localhost:6379`), a plain Redis for `Bun.redis` that Floci does not emulate. Nothing in the repo uses it yet; set `REDIS_URL` (and optionally `REDIS_PASSWORD`) in `.env`. See [`.env.example`](../.env.example).
+
 With `traefik` running, the same tools answer on hostnames: <http://floci-ui.localhost>, <http://mlflow.localhost> and <http://qdrant.localhost/dashboard/>. The ports keep working, and the jobs in Floci still reach the tools through `host.docker.internal:<port>`. See [Operations](operations.md#traefik).
 
 **You should see:** `docker compose ps` lists the services as running, and `floci-gcp` as healthy.
