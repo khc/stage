@@ -91,6 +91,34 @@ describe("OpenAiLlm URL and schema helpers", () => {
 });
 
 describe("OpenAiLlm", () => {
+  test("sends reasoning_effort only when it is configured", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const ask = async (reasoningEffort?: "none") => {
+      const llm = new OpenAiLlm({
+        model: "gpt-6-luna",
+        baseUrl: "https://api.example.com/v1",
+        ...(reasoningEffort && { reasoningEffort }),
+        fetcher: async (_url, init) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return Response.json({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] });
+        },
+      });
+      const request = {
+        model: "gpt-6-luna",
+        contents: [{ role: "user", parts: [{ text: "hi" }] }],
+        toolsDict: {},
+        liveConnectConfig: {},
+      } as unknown as LlmRequest;
+      for await (const _response of llm.generateContentAsync(request)) void _response;
+    };
+
+    await ask();
+    await ask("none");
+
+    expect(bodies[0]).not.toHaveProperty("reasoning_effort");
+    expect(bodies[1]).toMatchObject({ reasoning_effort: "none" });
+  });
+
   test("is a BaseLlm, omits Authorization when apiKey is absent, and forwards system/history/images/tools/response_format", async () => {
     let seenUrl = "";
     let seenHeaders: Record<string, string> = {};

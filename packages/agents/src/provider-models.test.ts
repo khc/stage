@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 
 import type { Firestore } from "@google-cloud/firestore";
-import { Gemini, GoogleLLMVariant } from "@google/adk";
+import { Gemini, GoogleLLMVariant, type LlmRequest } from "@google/adk";
 
 import { VertexExpressGemini } from "./model";
 import { OpenAiLlm } from "./openai-llm";
@@ -123,4 +123,26 @@ test("an openai provider resolves OpenAiLlm with default or custom OpenAI-compat
   await fails(
     resolve({ ...openaiStored, baseUrl: "http://169.254.169.254/latest/meta-data" }, "gpt-4o"),
   );
+});
+
+test("an openai provider's reasoningEffort reaches its requests, and an unknown value is refused", async () => {
+  const openaiStored = { name: "OpenAI", kind: "openai", enabled: true, apiKey: KEY, models: ["gpt-6-luna"] };
+  const bodies: Record<string, unknown>[] = [];
+  const llm = await createModelResolver(fakeDb({ ...openaiStored, reasoningEffort: "none" }).db, {
+    fetcher: async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return Response.json({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] });
+    },
+  })({ providerId, model: "gpt-6-luna" });
+
+  for await (const _response of llm.generateContentAsync({
+    model: "gpt-6-luna",
+    contents: [{ role: "user", parts: [{ text: "hi" }] }],
+    toolsDict: {},
+    liveConnectConfig: {},
+  } as unknown as LlmRequest))
+    void _response;
+
+  expect(bodies[0]).toMatchObject({ reasoning_effort: "none" });
+  await fails(resolve({ ...openaiStored, reasoningEffort: "turbo" }, "gpt-6-luna"));
 });

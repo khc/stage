@@ -18,8 +18,15 @@ import {
   type OutboundFetcher,
 } from "@stage/http/outbound-url";
 
+// What OpenAI accepts as `reasoning_effort`; a model supports only some of them.
+export const reasoningEfforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export type ReasoningEffort = (typeof reasoningEfforts)[number];
+
 export type OpenAiLlmOptions = {
   model: string;
+  // Sent only when set: models and providers that are not reasoning models reject the parameter, and
+  // some reasoning models reject function tools at their default effort (`none` allows them).
+  reasoningEffort?: ReasoningEffort;
   apiKey?: string;
   baseUrl?: string;
   timeoutMs?: number;
@@ -346,6 +353,7 @@ const parseErrorDetail = (text: string, apiKey?: string): string => {
 };
 
 export class OpenAiLlm extends BaseLlm {
+  readonly #reasoningEffort?: ReasoningEffort;
   readonly #apiKey?: string;
   readonly #baseUrl?: string;
   readonly #timeoutMs: number;
@@ -357,6 +365,7 @@ export class OpenAiLlm extends BaseLlm {
 
   constructor({
     model,
+    reasoningEffort,
     apiKey,
     baseUrl,
     timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -370,6 +379,7 @@ export class OpenAiLlm extends BaseLlm {
     if (apiKey !== undefined && hasControlChars(apiKey)) {
       throw new Error("OpenAI API key contains unsupported control characters");
     }
+    this.#reasoningEffort = reasoningEffort;
     this.#apiKey = apiKey;
     this.#baseUrl = baseUrl;
     this.#timeoutMs = timeoutMs;
@@ -429,6 +439,7 @@ export class OpenAiLlm extends BaseLlm {
       stream,
       ...(tools && { tools }),
       ...(responseFormat && { response_format: responseFormat }),
+      ...(this.#reasoningEffort && { reasoning_effort: this.#reasoningEffort }),
       ...(config?.temperature !== undefined && { temperature: config.temperature }),
       ...(config?.maxOutputTokens !== undefined && { max_tokens: config.maxOutputTokens }),
       ...(config?.topP !== undefined && { top_p: config.topP }),
