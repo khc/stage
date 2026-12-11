@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { Context } from "@google/adk";
 
-import { createGraphqlQueryTool } from "./graphql-query";
+import { createGraphqlClient, createGraphqlQueryTool } from "./graphql-query";
 
 const toolContext = {} as Context;
 const query = "query ($id: ID!) { item(id: $id) { name } }";
@@ -175,4 +175,19 @@ test("returns a safe error for an interrupted request", async () => {
   expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
     error: "graphql_unavailable",
   });
+});
+
+test("the client runs a query without a model: variables sent, result returned, writes refused", async () => {
+  let body: unknown;
+  const client = createGraphqlClient({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async (url, init) => {
+      body = await new Request(url, init).json();
+      return Response.json({ data: { ok: true } });
+    },
+  });
+
+  expect(await client(query, { id: "1" })).toEqual({ data: { ok: true } });
+  expect(body).toEqual({ query, variables: { id: "1" } });
+  expect(await client("mutation { x }")).toEqual({ error: "graphql_query_only" });
 });

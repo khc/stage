@@ -9,7 +9,7 @@ vars:
   # One Cloud Run job per agent app (agents/<name>). The image is
   # stage/<name>-agents:latest and the job is named stage--<name>-agents--job-<env> (stage--generic-agents--job-lcl).
   # Override to pick some, e.g. `task build:agents JOBS=poet`.
-  JOBS: generic poet knowledge orchestrator
+  JOBS: generic poet knowledge orchestrator domu
   SERVICES_URL: "{{.FLOCI}}/v2/projects/{{.PROJECT | urlquery}}/locations/{{.REGION | urlquery}}/services"
   JOBS_URL: "{{.FLOCI}}/v2/projects/{{.PROJECT | urlquery}}/locations/{{.REGION | urlquery}}/jobs"
 

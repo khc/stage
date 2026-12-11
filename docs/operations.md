@@ -90,12 +90,12 @@ git push origin v1.2.3
 
 CI runs every check on the tag, then `.github/workflows/ci-image.yml` builds and pushes one image per entry of the `images` matrix in `ci.yml`, tagged `1.2.3` (not `latest`):
 
-| Image                                                                                        | Dockerfile                                                                            |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `ghcr.io/khc/stage/generic-agents`, `poet-agents`, `knowledge-agents`, `orchestrator-agents` | `docker/Dockerfile.agents`, with `APP=generic`, `poet`, `knowledge` or `orchestrator` |
-| `ghcr.io/khc/stage/control-service`                                                          | `docker/Dockerfile.control-service`                                                   |
-| `ghcr.io/khc/stage/extract-service`                                                          | `docker/Dockerfile.extract-service`                                                   |
-| `ghcr.io/khc/stage/ui`                                                                       | `docker/Dockerfile.ui`                                                                |
+| Image                                                                                                       | Dockerfile                                                                                    |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `ghcr.io/khc/stage/generic-agents`, `poet-agents`, `knowledge-agents`, `orchestrator-agents`, `domu-agents` | `docker/Dockerfile.agents`, with `APP=generic`, `poet`, `knowledge`, `orchestrator` or `domu` |
+| `ghcr.io/khc/stage/control-service`                                                                         | `docker/Dockerfile.control-service`                                                           |
+| `ghcr.io/khc/stage/extract-service`                                                                         | `docker/Dockerfile.extract-service`                                                           |
+| `ghcr.io/khc/stage/ui`                                                                                      | `docker/Dockerfile.ui`                                                                        |
 
 - A tag that is not on `main` fails with `<tag> is not on main`. This only catches mistakes; to restrict who may release, add a repository tag ruleset for `v*`.
 - The arm64 layers build under QEMU, so a release takes tens of minutes. Each image has a 45-minute limit.

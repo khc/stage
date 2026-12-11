@@ -38,6 +38,11 @@ module "platform" {
 
   # Only the knowledge job gets the Qdrant and embedding settings, keys included.
   agent_app_env = {
+    # The domu job reads the household server's GraphQL endpoint; without a URL it gets nothing and says so.
+    domu = var.domu_graphql_url == null ? {} : merge(
+      { DOMU_GRAPHQL_URL = var.domu_graphql_url },
+      var.domu_graphql_api_key == null ? {} : { DOMU_GRAPHQL_API_KEY = var.domu_graphql_api_key },
+    )
     # The orchestrator reaches the other agents over A2A at the service's gateway. It is the one job that
     # needs JOB_NAME at run time, to leave itself out of the agents it offers; the gateway is plain http
     # on a non-loopback host, which ADK accepts only when told to.

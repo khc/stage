@@ -74,7 +74,7 @@ task tf:apply           # create the jobs, services and topics in Floci
 task register-agents    # record each job's agents in Firestore
 ```
 
-`task tf:apply` creates the Pub/Sub topics, one Cloud Run job per agent app, the extract and control services, and a local Cloud SQL instance. The jobs are `stage--generic-agents--job-lcl`, `stage--poet-agents--job-lcl`, `stage--knowledge-agents--job-lcl` and `stage--orchestrator-agents--job-lcl`.
+`task tf:apply` creates the Pub/Sub topics, one Cloud Run job per agent app, the extract and control services, and a local Cloud SQL instance. The jobs are `stage--generic-agents--job-lcl`, `stage--poet-agents--job-lcl`, `stage--knowledge-agents--job-lcl`, `stage--orchestrator-agents--job-lcl` and `stage--domu-agents--job-lcl`. The domu job reads the domu server's GraphQL endpoint: set `DOMU_GRAPHQL_URL` (as the container reaches it, for example `http://host.docker.internal:<port>/api/graphql`) and `DOMU_GRAPHQL_API_KEY` in `.env` before `task tf:apply`.
 
 **You should see:** `task list-jobs` prints a JSON document that names the four jobs.
 

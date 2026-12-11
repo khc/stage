@@ -41,7 +41,7 @@ Open <http://localhost:5173>, create a task for `stage--generic-agents--job-lcl`
 | [apps/control-service](apps/control-service)      | The Elysia HTTP API: tasks, sessions, events, providers, A2A ([plan](apps/control-service/PLAN.md)) |
 | [apps/extract-service](apps/extract-service)      | Turns an uploaded document into text                                                                |
 | [apps/ui](apps/ui)                                | The React dashboard, built with Vite and shadcn                                                     |
-| [agents/](agents)                                 | One Cloud Run job image per agent app: `generic`, `poet`, `knowledge`, `orchestrator`               |
+| [agents/](agents)                                 | One Cloud Run job image per agent app: `generic`, `poet`, `knowledge`, `orchestrator`, `domu`       |
 | [packages/agents](packages/agents)                | Runtime shared by the agent apps: job entrypoint, ADK runner, Firestore sessions, registry          |
 | [packages/http](packages/http)                    | Plugins shared by the Elysia apps: request id, telemetry, config, errors                            |
 | [packages/tools](packages/tools)                  | Reusable agent tools, such as `search_web`                                                          |

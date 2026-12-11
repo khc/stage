@@ -12,6 +12,7 @@ Each app lives in `agents/<name>` and declares its agents in `agents/<name>/src/
 | `poet`         | `stage--poet-agents--job-lcl`         | `haiku-poet`, `limerick-poet`                                                               |
 | `knowledge`    | `stage--knowledge-agents--job-lcl`    | `knowledge-assistant`, `imdb-assistant`, `teryt-assistant`, `discovery-assistant`           |
 | `orchestrator` | `stage--orchestrator-agents--job-lcl` | `orchestrator`                                                                              |
+| `domu`         | `stage--domu-agents--job-lcl`         | `heating-curve-analyst` (reads the domu server over GraphQL; job only)                      |
 
 A task without an `agentName` runs the job's default agent. An unknown name makes the job exit 1 with `Unknown agent: <name>`.
 
@@ -67,7 +68,7 @@ Both run the same code on the same Firestore session state and run lease.
 
 - **Choose a mode:** `POST /tasks/:taskId/run` with `"mode": "quick"` in the body, alone or together with `message`, `sessionId` and `model`. Quick answers `202` with the session id as soon as the session exists; the service holds the call to the agent open in the background.
 - **Failures:** a quick run that fails on the agent, or never reached it, is recorded as a failed run on its session. A lease conflict clears the queued message instead. A run over its budget is stopped and recorded as failed with "stopped at its time budget".
-- **Which agents support it:** an agent lists the modes it supports as `modes` in its spec. Every agent of `generic` (except `document-analyser`, which reads task documents), `poet`, `knowledge` and `orchestrator` supports both. Unset means job only. They show in the registry and under `x-stage.modes` in the Agent Card.
+- **Which agents support it:** an agent lists the modes it supports as `modes` in its spec. Every agent of `generic` (except `document-analyser`, which reads task documents), `poet`, `knowledge` and `orchestrator` supports both; `domu` supports `workflow` only. Unset means job only. They show in the registry and under `x-stage.modes` in the Agent Card.
 - **`AGENT_QUICK`:** `register` keeps `quick` only when `AGENT_QUICK=true`, which Terraform sets on the job of every app in `agent_service_apps`. Run `task register-agents` with `AGENT_QUICK=true` for such an app, or register through the API, which uses the job's own environment.
 - **The agent service:** it runs `bun agents/<name>/src/main.ts serve` on `PORT` (default 8080) and answers `POST /run` with `{ taskId, sessionId?, budgetMs? }`: `200 { reply }`, `409` for a run in progress, `504 { error: "quick_timeout" }` when stopped at its budget, `400` for a bad body. A missing or larger `budgetMs` gets the 10-minute maximum, and a caller that disconnects stops the run.
 

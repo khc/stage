@@ -151,6 +151,9 @@ jobs:
           - name: orchestrator-agents
             file: docker/Dockerfile.agents
             args: APP=orchestrator
+          - name: domu-agents
+            file: docker/Dockerfile.agents
+            args: APP=domu
           - name: control-service
             file: docker/Dockerfile.control-service
           - name: extract-service

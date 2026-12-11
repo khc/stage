@@ -14,6 +14,7 @@ COPY agents/generic/package.json ./agents/generic/package.json
 COPY agents/poet/package.json ./agents/poet/package.json
 COPY agents/knowledge/package.json ./agents/knowledge/package.json
 COPY agents/orchestrator/package.json ./agents/orchestrator/package.json
+COPY agents/domu/package.json ./agents/domu/package.json
 COPY apps/extract-service/package.json ./apps/extract-service/package.json
 COPY apps/control-service/package.json ./apps/control-service/package.json
 # Elysia's optional peers (typescript, bun-types) get installed but are not used at runtime.

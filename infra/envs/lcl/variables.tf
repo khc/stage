@@ -30,7 +30,7 @@ variable "gemini_api_key" {
 
 variable "agent_apps" {
   type    = set(string)
-  default = ["generic", "poet", "knowledge", "orchestrator"]
+  default = ["generic", "poet", "knowledge", "orchestrator", "domu"]
 }
 
 variable "agent_service_apps" {
@@ -103,6 +103,19 @@ variable "knowledge_env" {
   default     = {}
   sensitive   = true
   description = "QDRANT_API_KEY, EMBEDDING_MODEL, EMBEDDING_API_KEY, EMBEDDING_QUERY_PREFIX, RERANK_MODEL, RERANK_API_KEY, NEO4J_USER, NEO4J_PASSWORD and EXA_API_KEY for the knowledge job. task tf:apply fills it from .env."
+}
+
+variable "domu_graphql_url" {
+  type        = string
+  default     = null
+  description = "The domu server's GraphQL endpoint as the domu job container reaches it, e.g. http://host.docker.internal:<port>/api/graphql (the server must listen on 0.0.0.0). Unset leaves the job without it, and it answers graphql_not_configured. task tf:apply reads DOMU_GRAPHQL_URL from .env."
+}
+
+variable "domu_graphql_api_key" {
+  type        = string
+  default     = null
+  sensitive   = true
+  description = "domu's GRAPHQL_API_KEY, sent as a bearer token. A plain env value on the Floci job (and so in local state): use a throwaway key. task tf:apply reads DOMU_GRAPHQL_API_KEY from .env."
 }
 
 variable "neo4j_url" {

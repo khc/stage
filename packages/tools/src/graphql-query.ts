@@ -34,55 +34,70 @@ export type GraphqlQueryToolDeps = {
   fetchGraphql?: (url: string, init: RequestInit) => Promise<Response>;
 };
 
-export const createGraphqlQueryTool = ({
+export type GraphqlResult = {
+  data?: unknown;
+  errors?: { message: string; code?: string }[];
+  error?: string;
+  retryAfter?: string;
+};
+
+export type GraphqlClient = (
+  query: string,
+  variables?: Record<string, unknown>,
+) => Promise<GraphqlResult>;
+
+export const createGraphqlClient = ({
   getEndpoint,
   getHeaders = () => undefined,
   fetchGraphql = fetch,
-}: GraphqlQueryToolDeps) =>
-  new FunctionTool({
+}: GraphqlQueryToolDeps): GraphqlClient => {
+  return async (query, variables) => {
+    if (!isReadOnly(query)) return { error: "graphql_query_only" };
+
+    const endpoint = endpointSchema.safeParse(getEndpoint()?.trim());
+    if (!endpoint.success) return { error: "graphql_not_configured" };
+
+    try {
+      const response = await fetchGraphql(endpoint.data, {
+        method: "POST",
+        headers: { ...getHeaders(), "content-type": "application/json" },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (response.status === 401 || response.status === 403)
+        return { error: "graphql_unauthorized" };
+      if (response.status === 429)
+        return {
+          error: "graphql_rate_limited",
+          retryAfter: response.headers.get("retry-after") ?? undefined,
+        };
+
+      const text = await response.text();
+      if (text.length > maxResponseLength) return { error: "graphql_response_too_large" };
+
+      const payload = responseSchema.safeParse(JSON.parse(text));
+      if (!payload.success) return { error: "graphql_unavailable" };
+
+      // A rejected document (400) answers with `errors` the model can act on; any other failure carries none.
+      const { data, errors } = payload.data;
+      if (!errors?.length) return response.ok ? { data } : { error: "graphql_unavailable" };
+      return {
+        data,
+        errors: errors.map(({ message, extensions }) => ({ message, code: extensions?.code })),
+      };
+    } catch {
+      return { error: "graphql_unavailable" };
+    }
+  };
+};
+
+export const createGraphqlQueryTool = (deps: GraphqlQueryToolDeps) => {
+  const client = createGraphqlClient(deps);
+  return new FunctionTool({
     name: "graphql_query",
     description:
       "Runs a read-only GraphQL query against the configured endpoint and returns its data or errors. Mutations and subscriptions are rejected.",
     parameters: argsSchema,
-    execute: async ({ query, variables }) => {
-      if (!isReadOnly(query)) return { error: "graphql_query_only" };
-
-      const endpoint = endpointSchema.safeParse(getEndpoint()?.trim());
-      if (!endpoint.success) return { error: "graphql_not_configured" };
-
-      try {
-        const response = await fetchGraphql(endpoint.data, {
-          method: "POST",
-          headers: { ...getHeaders(), "content-type": "application/json" },
-          body: JSON.stringify({ query, variables }),
-          signal: AbortSignal.timeout(30_000),
-        });
-        if (response.status === 401 || response.status === 403)
-          return { error: "graphql_unauthorized" };
-        if (response.status === 429)
-          return {
-            error: "graphql_rate_limited",
-            retryAfter: response.headers.get("retry-after") ?? undefined,
-          };
-
-        const text = await response.text();
-        if (text.length > maxResponseLength) return { error: "graphql_response_too_large" };
-
-        const payload = responseSchema.safeParse(JSON.parse(text));
-        if (!payload.success) return { error: "graphql_unavailable" };
-
-        // A rejected document (400) answers with `errors` the model can act on; any other failure carries none.
-        const { data, errors } = payload.data;
-        if (!errors?.length) return response.ok ? { data } : { error: "graphql_unavailable" };
-        return {
-          data,
-          errors: errors.map(({ message, extensions }) => ({
-            message,
-            code: extensions?.code,
-          })),
-        };
-      } catch {
-        return { error: "graphql_unavailable" };
-      }
-    },
+    execute: ({ query, variables }) => client(query, variables),
   });
+};
