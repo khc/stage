@@ -23,11 +23,11 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@langchain/core": "^1.0.0",
+    "@langchain/core": "^1.5.4",
     "@langchain/textsplitters": "^1.0.2",
     "@stage/http": "workspace:*",
     "elysia": "^1.4.32",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.6.0",
     "mdast-util-to-string": "^4.0.0",
     "remark-frontmatter": "^5.0.0",
     "remark-gfm": "^4.0.1",
@@ -37,6 +37,6 @@
     "unified": "^11.0.5"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4"
+    "@types/bun": "^1.4.5"
   }
 }

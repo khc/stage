@@ -26,13 +26,13 @@
   },
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",
-    "@google-cloud/pubsub": "^6.4.1",
-    "@google/adk": "^2.5.0",
+    "@google-cloud/pubsub": "^6.5.0",
+    "@google/adk": "^2.6.0",
     "@google/genai": "^2.32.0",
     "@stage/http": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4"
+    "@types/bun": "^1.4.5"
   }
 }
