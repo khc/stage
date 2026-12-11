@@ -63,7 +63,7 @@ export function AssistantSettingsPage() {
             Assistant
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex max-w-xl flex-col gap-6">
+        <CardContent className="flex flex-col gap-6 *:max-w-xl">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="default-agent">Default agent</Label>
             <Select

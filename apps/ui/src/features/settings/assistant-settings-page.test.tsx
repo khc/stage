@@ -22,3 +22,19 @@ test("AssistantSettingsPage offers a default agent and a default execution mode"
   expect(html).toContain(">Save</button>");
   expect(html).toContain("Saved in this browser.");
 });
+
+test("AssistantSettingsPage keeps its card body full width, so the rounded body spans the footer", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <AssistantSettingsPage />
+    </QueryClientProvider>,
+  );
+  const body =
+    /data-slot="card-content"[^>]*class="([^"]*)"|class="([^"]*)"[^>]*data-slot="card-content"/.exec(
+      html,
+    );
+  const classes = (body?.[1] ?? body?.[2] ?? "").split(" ");
+  expect(classes).not.toContain("max-w-xl");
+  expect(classes).toContain("*:max-w-xl");
+});

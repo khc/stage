@@ -227,7 +227,7 @@ export function ProvidersPage() {
 
   return (
     <>
-      <Card className="gap-0">
+      <Card className="[--card-gap:0px]">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
           <CardTitle className="flex items-center gap-2">
             <KeyRound className="size-4" />

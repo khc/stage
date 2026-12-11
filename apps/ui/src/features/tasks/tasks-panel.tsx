@@ -191,7 +191,7 @@ export function TasksPanel({ title, limit }: { title: string; limit?: number }) 
   const rows = table.getRowModel().rows;
   const total = tasks?.length ?? 0;
   return (
-    <Card className="gap-0">
+    <Card className="[--card-gap:0px]">
       <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
         <CardTitle className="flex items-center gap-2">
           <Layers3 className="size-4" />
