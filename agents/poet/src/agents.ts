@@ -5,6 +5,7 @@ import { limerickAgent, limerickInput, limerickOutput } from "./limerick-agent";
 
 export const agentSet: AgentSet = {
   defaultAgent: haikuAgent.name,
+  displayName: "Poet",
   agents: {
     [haikuAgent.name]: {
       agent: haikuAgent,

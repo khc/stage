@@ -15,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { jobDetails, jobEnvNames, shortJobName, type Job, type Task } from "@/lib/api";
+import { jobDetails, jobEnvNames, jobLabel, shortJobName, type Job, type Task } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 
 import {
@@ -65,7 +65,7 @@ function JobDetails({
       <PaneHeader
         eyebrow="JOB DETAILS"
         icon={<Server />}
-        title={name}
+        title={jobLabel(job)}
         id={job.name ?? "Resource name unavailable"}
       >
         <Badge variant="outline">

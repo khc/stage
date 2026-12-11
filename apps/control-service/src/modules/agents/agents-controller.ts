@@ -14,7 +14,7 @@ export const agentsController = (agentsService: AgentsService) =>
       ...doc(tag, "List the Cloud Run jobs", {
         200: {
           description:
-            "The jobs of the configured project and region, as Cloud Run reports them but with env variable names only, never their values.",
+            "The jobs of the configured project and region, as Cloud Run reports them but with env variable names only, never their values. A job whose image registered a display name carries it as `displayName`.",
           schema: t.Object({ jobs: t.Array(loose) }),
         },
         502: errors.dependency,

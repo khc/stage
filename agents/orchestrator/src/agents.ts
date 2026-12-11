@@ -88,6 +88,7 @@ export const orchestratorAgent = createOrchestratorAgent({
 
 export const agentSet: AgentSet = {
   defaultAgent: orchestratorAgent.name,
+  displayName: "Orchestrator",
   agents: {
     [orchestratorAgent.name]: {
       agent: orchestratorAgent,

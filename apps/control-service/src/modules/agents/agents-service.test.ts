@@ -8,6 +8,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) =>
     cloudRunJobs: { list: async () => [], registerAgents: async () => "op", ...overrides },
     agentRegistry: {
       list: async () => [{ name: "haiku", description: "writes haiku" }],
+      listAll: async () => [],
       ...overrides,
     },
   } as never);
@@ -82,7 +83,7 @@ describe("agents service", () => {
           { name: "projects/p/locations/l/jobs/migrate-db" },
         ],
       },
-      agentRegistry: { list: async () => [] },
+      agentRegistry: { list: async () => [], listAll: async () => [] },
       allowedJobs: new Set(["poet-agents"]),
     } as never);
     expect((await service.listJobs()).map((job) => job.name)).toEqual([
@@ -98,7 +99,7 @@ describe("agents service", () => {
           { name: "projects/p/locations/l/jobs/poet-agents" },
         ],
       },
-      agentRegistry: { list: async () => [] },
+      agentRegistry: { list: async () => [], listAll: async () => [] },
       agentServices: { has: (jobName: string) => jobName === "orchestrator-agents" },
     } as never);
     expect(
@@ -107,6 +108,23 @@ describe("agents service", () => {
       { name: "projects/p/locations/l/jobs/orchestrator-agents", quickService: true },
       { name: "projects/p/locations/l/jobs/poet-agents", quickService: false },
     ]);
+  });
+
+  test("lists a job with the display name its agents registered, and none without one", async () => {
+    const service = serviceWith({
+      list: async () => [
+        { name: "projects/p/locations/l/jobs/poet-agents" },
+        { name: "projects/p/locations/l/jobs/migrate-db" },
+      ],
+      listAll: async () => [
+        { jobName: "poet-agents", name: "a", jobDisplayName: "Poet" },
+        { jobName: "poet-agents", name: "b", jobDisplayName: "Other" },
+        { jobName: "migrate-db", name: "c" },
+      ],
+    });
+    const jobs = await service.listJobs();
+    expect(jobs[0]).toMatchObject({ displayName: "Poet" });
+    expect(jobs[1]).not.toHaveProperty("displayName");
   });
 
   test("does not register a job outside the allowed jobs", async () => {
@@ -134,6 +152,12 @@ describe("agents service", () => {
       "job_error",
       (s: ReturnType<typeof serviceWith>) => s.register("j"),
       "registerAgents",
+    ],
+    [
+      "listJobs (registry)",
+      "job_error",
+      (s: ReturnType<typeof serviceWith>) => s.listJobs(),
+      "listAll",
     ],
   ] as const)("%s failing is a %s dependency error", async (_name, code, call, failing) => {
     const err = await rejection(

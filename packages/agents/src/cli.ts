@@ -9,7 +9,7 @@ import type { RunMode } from "./run-mode";
 import { appName, createRunAgent, userId, type ResolveRunModel, type RunAgent } from "./runtime";
 import { createServeHandler, type RunTaskInput } from "./serve";
 import { FirestoreSessionService } from "./session-service";
-import { describeAgents, type AgentSet } from "./spec";
+import { describeAgents, jobDisplayNameSchema, type AgentSet } from "./spec";
 import { createGetTask, promptSchema, type GetTask } from "./task-contract";
 
 // The next message of a session being resumed; the service queues it in Firestore.
@@ -134,14 +134,23 @@ export const registerMain = async (
   env: Record<string, string | undefined>,
   register: AgentRegistry["register"],
   agents: AgentInfo[],
+  displayName?: string,
 ): Promise<number> => {
   const job = jobNameSchema.safeParse(env.JOB_NAME);
   if (!job.success) {
     console.error("JOB_NAME is required to register agents");
     return 1;
   }
+  const name = displayName === undefined ? undefined : jobDisplayNameSchema.safeParse(displayName);
+  if (name && !name.success) {
+    console.error("Invalid display name");
+    return 1;
+  }
   try {
-    await register(job.data, withHostedModes(env, agents));
+    // Without a display name `register` gets two arguments, as before.
+    const hosted = withHostedModes(env, agents);
+    if (name) await register(job.data, hosted, name.data);
+    else await register(job.data, hosted);
     console.log(`Registered ${agents.map((a) => a.name).join(", ")}`);
     return 0;
   } catch (err) {
@@ -196,7 +205,12 @@ export const runCli = async (set: AgentSet, argv = process.argv, env = process.e
   const register = mode === "register";
   const code = await traceJob(register ? "register_agents" : "agent_job", async () =>
     register
-      ? registerMain(env, createAgentRegistry(db).register, describeAgents(set.agents))
+      ? registerMain(
+          env,
+          createAgentRegistry(db).register,
+          describeAgents(set.agents),
+          set.displayName,
+        )
       : main(env, ...deps()),
   );
   await flushTelemetry();

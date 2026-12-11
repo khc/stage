@@ -39,6 +39,7 @@ export const assistantAgent = new LlmAgent({
 
 export const agentSet: AgentSet = {
   defaultAgent: assistantAgent.name,
+  displayName: "Generic assistant",
   agents: {
     [assistantAgent.name]: {
       agent: assistantAgent,

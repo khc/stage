@@ -133,6 +133,21 @@ test("register mode records the agents for JOB_NAME and reports success", async 
   expect(log).toHaveBeenCalledWith("Registered assistant, researcher");
 });
 
+test("register mode passes the trimmed display name to register", async () => {
+  const register = mock(async (..._args: unknown[]) => {});
+  const agents = [{ name: "assistant" }];
+  expect(await registerMain({ JOB_NAME: "j" }, register, agents, "  My job ")).toBe(0);
+  expect(register).toHaveBeenCalledWith("j", agents, "My job");
+});
+
+test("register mode rejects a blank or over-long display name without registering", async () => {
+  const register = mock(async (..._args: unknown[]) => {});
+  expect(await registerMain({ JOB_NAME: "j" }, register, [], "   ")).toBe(1);
+  expect(await registerMain({ JOB_NAME: "j" }, register, [], "x".repeat(65))).toBe(1);
+  expect(register).not.toHaveBeenCalled();
+  expect(error).toHaveBeenCalledWith("Invalid display name");
+});
+
 test("register mode needs JOB_NAME and fails when storing fails", async () => {
   const register = mock(async (_job: string, _agents: unknown[]) => {});
   expect(await registerMain({}, register, [])).toBe(1);

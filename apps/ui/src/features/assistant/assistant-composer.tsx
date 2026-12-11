@@ -115,7 +115,14 @@ export function AssistantComposer({
   const choices = [
     ...targetOptions,
     ...(target && !selectedOption
-      ? [{ id: targetKey(target), label: targetLabel(target), jobName: target.jobName }]
+      ? [
+          {
+            id: targetKey(target),
+            label: targetLabel(target),
+            jobName: target.jobName,
+            jobLabel: target.jobName,
+          },
+        ]
       : []),
   ];
   const selectItems = choices.map((choice) => ({ value: choice.id, label: choice.label }));
@@ -217,7 +224,7 @@ export function AssistantComposer({
                   <Fragment key={group.label}>
                     {index > 0 && <SelectSeparator />}
                     <SelectGroup>
-                      <SelectLabel>{group.label}</SelectLabel>
+                      <SelectLabel>{group.options[0]!.jobLabel}</SelectLabel>
                       {group.options.map((choice) => (
                         <SelectItem key={choice.id} value={choice.id}>
                           {choice.label}

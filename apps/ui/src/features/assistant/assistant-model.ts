@@ -1,5 +1,6 @@
 import { freeTextInputHint } from "@/features/tasks/session-parts";
 import {
+  jobLabel,
   parseJsonObject,
   shortJobName,
   type AgentInfo,
@@ -43,6 +44,8 @@ export const targetLabel = ({ jobName, agentName }: AssistantTarget): string =>
 export type AssistantTargetOption = AssistantTarget & {
   id: string;
   label: string;
+  // How the job is titled in the agent select's group heading.
+  jobLabel: string;
   description?: string;
   isOrchestrator: boolean;
   unsupportedHint?: string;
@@ -170,6 +173,7 @@ export function buildTargetOptions(
         ...jobTarget,
         id: jobId,
         label: targetLabel(jobTarget),
+        jobLabel: jobLabel(job),
         isOrchestrator: isOrchestratorLike(jobName) || jobId === defaultId,
       });
     }
@@ -181,6 +185,7 @@ export function buildTargetOptions(
         ...target,
         id,
         label: targetLabel(target),
+        jobLabel: jobLabel(job),
         description: agent.description,
         isOrchestrator: isOrchestratorLike(agent.name) || id === defaultId,
         unsupportedHint: freeTextInputHint(agent.inputSchema),

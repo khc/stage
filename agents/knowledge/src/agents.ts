@@ -25,6 +25,7 @@ export const knowledgeAgent = new LlmAgent({
 
 export const agentSet: AgentSet = {
   defaultAgent: knowledgeAgent.name,
+  displayName: "Knowledge",
   agents: {
     [knowledgeAgent.name]: {
       agent: knowledgeAgent,

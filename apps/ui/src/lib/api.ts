@@ -482,6 +482,8 @@ export const buildPrompt = (
   return { prompt: JSON.stringify(result) };
 };
 export const shortJobName = (job: Job) => job.name?.split("/").at(-1) ?? "Unnamed job";
+// How a job is titled: the display name its image registered, else the short name.
+export const jobLabel = (job: Job) => job.displayName || shortJobName(job);
 // A job's quick service is named like the job, with `svc` in place of `job` (docs/naming-rules.md).
 export const quickServiceName = (jobName: string) => jobName.replace(/--job-/, "--svc-");
 // ADK records event/session timestamps in milliseconds in this repository.

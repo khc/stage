@@ -404,3 +404,12 @@ test("stepState: a delegation with no run follows its turn", () => {
   expect(stepState(delegation, true)).toEqual({ pending: true, interrupted: false });
   expect(stepState(delegation, false)).toEqual({ pending: false, interrupted: true });
 });
+
+test("buildTargetOptions carries the job label of an agent option and of a job-only option", () => {
+  const options = buildTargetOptions(
+    [job("worker", { displayName: "Worker" } as Partial<Job>), job("bare")],
+    { worker: [{ name: "helper" }] },
+  );
+  expect(options.find((o) => o.agentName === "helper")).toMatchObject({ jobLabel: "Worker" });
+  expect(options.find((o) => o.jobName === "bare")).toMatchObject({ jobLabel: "bare" });
+});

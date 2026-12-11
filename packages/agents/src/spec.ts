@@ -27,7 +27,11 @@ export type AgentSpec = {
 export type AgentSet = {
   agents: Record<string, AgentSpec>;
   defaultAgent: string;
+  // How the UI titles this job, 1 to 64 characters; saved when the image registers.
+  displayName?: string;
 };
+
+export const jobDisplayNameSchema = z.string().trim().min(1).max(64);
 
 const toJsonSchema = (schema: z.ZodType): JsonSchema => {
   const { $schema: _schema, ...rest } = z.toJSONSchema(schema);

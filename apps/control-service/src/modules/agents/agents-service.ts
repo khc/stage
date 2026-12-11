@@ -6,7 +6,7 @@ import type { CloudRunJobs } from "../../platform/cloud-run-jobs-client";
 
 export type AgentsServiceDeps = {
   cloudRunJobs: Pick<CloudRunJobs, "list" | "registerAgents">;
-  agentRegistry: Pick<AgentRegistry, "list">;
+  agentRegistry: Pick<AgentRegistry, "list" | "listAll">;
   // Quick services configured for Cloud Run jobs; used to report service availability in listJobs.
   agentServices?: Pick<AgentServices, "has">;
   // The jobs that may be registered; undefined allows any.
@@ -14,13 +14,18 @@ export type AgentsServiceDeps = {
 };
 
 type Job = Awaited<ReturnType<CloudRunJobs["list"]>>[number];
-export type JobSummary = Job & { quickService?: boolean };
+export type JobSummary = Job & { quickService?: boolean; displayName?: string };
 
 // The job as Cloud Run reports it, but with only the names of the container env variables:
 // their values (and secret references) can hold credentials and never leave the service.
-export const toJobSummary = (job: Job, quickService?: boolean): JobSummary => ({
+export const toJobSummary = (
+  job: Job,
+  quickService?: boolean,
+  displayName?: string,
+): JobSummary => ({
   ...job,
   ...(quickService !== undefined && { quickService }),
+  ...(displayName !== undefined && { displayName }),
   template: job.template && {
     ...job.template,
     template: job.template.template && {
@@ -58,13 +63,19 @@ export const createAgentsService = ({
 }: AgentsServiceDeps): AgentsService => ({
   // Only the allowed jobs are listed, so a client never offers one the service would refuse.
   listJobs: () =>
-    guard("job_error", async () =>
-      (await cloudRunJobs.list())
+    guard("job_error", async () => {
+      const [jobs, registered] = await Promise.all([cloudRunJobs.list(), agentRegistry.listAll()]);
+      // The first display name registered for a job; one image sets one name.
+      const displayNames = new Map<string, string>();
+      for (const { jobName, jobDisplayName } of registered)
+        if (jobDisplayName && !displayNames.has(jobName)) displayNames.set(jobName, jobDisplayName);
+      return jobs
         .filter((job) => !allowedJobs || allowedJobs.has(job.name?.split("/").at(-1) ?? ""))
-        .map((job) =>
-          toJobSummary(job, agentServices?.has(job.name?.split("/").at(-1) ?? "") ?? false),
-        ),
-    ),
+        .map((job) => {
+          const name = job.name?.split("/").at(-1) ?? "";
+          return toJobSummary(job, agentServices?.has(name) ?? false, displayNames.get(name));
+        });
+    }),
   listAgents: (jobName) => guard("agents_error", () => agentRegistry.list(jobName)),
   async agentCard(jobName, agentName) {
     const known = await guard("agents_error", () => agentRegistry.list(jobName));

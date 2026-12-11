@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { shortJobName, type Job } from "@/lib/api";
+import { jobLabel, shortJobName, type Job } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { useJobs, useTasks } from "@/lib/queries";
 
@@ -25,7 +25,13 @@ import { RegisterAgentsButton, RegisterAgentsNote, useAgentRegistration } from "
 
 export const jobLocation = (job: Job) => job.name?.split("/locations/")[1]?.split("/")[0];
 
-type JobRow = { job: Job; name: string; location: string; tasks: number };
+type JobRow = { job: Job; name: string; label: string; location: string; tasks: number };
+
+// A search matches a job's display name or its technical name.
+export const jobMatches = ({ label, name }: Pick<JobRow, "label" | "name">, query: string) => {
+  const needle = query.trim().toLowerCase();
+  return [label, name].some((text) => text.toLowerCase().includes(needle));
+};
 
 const columnHelper = createColumnHelper<DataTableFeatures, JobRow>();
 const NAME = "name";
@@ -48,7 +54,7 @@ function JobName({ row }: { row: JobRow }) {
               void openJob(row.name);
             }}
           >
-            {row.name}
+            {row.label}
           </button>
         </ItemTitle>
         <ItemDescription className="flex min-w-0 items-center gap-1 text-xs">
@@ -112,7 +118,7 @@ function JobActions({ row }: { row: JobRow }) {
 }
 
 const columns = columnHelper.columns([
-  columnHelper.accessor("name", {
+  columnHelper.accessor("label", {
     id: NAME,
     header: ({ column }) => <SortHeader column={column} title="Job" />,
     sortFn: "text",
@@ -160,7 +166,13 @@ export function JobsTable() {
       if (task.jobName) counts.set(task.jobName, (counts.get(task.jobName) ?? 0) + 1);
     return (jobs ?? []).map((job) => {
       const name = shortJobName(job);
-      return { job, name, location: jobLocation(job) ?? "Cloud Run", tasks: counts.get(name) ?? 0 };
+      return {
+        job,
+        name,
+        label: jobLabel(job),
+        location: jobLocation(job) ?? "Cloud Run",
+        tasks: counts.get(name) ?? 0,
+      };
     });
   }, [jobs, tasks]);
   const table = useTable({
@@ -168,8 +180,7 @@ export function JobsTable() {
     data,
     columns,
     getRowId: (row, index) => row.job.name ?? String(index),
-    globalFilterFn: (row, _columnId, query: string) =>
-      row.original.name.toLowerCase().includes(query.trim().toLowerCase()),
+    globalFilterFn: (row, _columnId, query: string) => jobMatches(row.original, query),
     getColumnCanGlobalFilter: (column) => column.id === NAME,
     state: { globalFilter: search },
   });

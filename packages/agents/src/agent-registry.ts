@@ -15,10 +15,11 @@ export type AgentInfo = {
 export type AgentRegistry = {
   list: (jobName: string) => Promise<AgentInfo[]>;
   // Every registered agent of every job, ordered by job and then name.
-  listAll: () => Promise<(AgentInfo & { jobName: string })[]>;
+  listAll: () => Promise<(AgentInfo & { jobName: string; jobDisplayName?: string })[]>;
   // Replaces everything registered for the job, so agents removed from the
-  // image disappear from the registry on the next registration.
-  register: (jobName: string, agents: AgentInfo[]) => Promise<void>;
+  // image disappear from the registry on the next registration. The job's
+  // display name, when given, is stored on each of its agents.
+  register: (jobName: string, agents: AgentInfo[], displayName?: string) => Promise<void>;
 };
 
 const parseSchema = (value: unknown): JsonSchema | undefined => {
@@ -62,11 +63,17 @@ export const createAgentRegistry = (
   async listAll() {
     const stored = await db.collection(collections.agents).get();
     return stored.docs
-      .map((doc) => Object.assign(toAgentInfo(doc), { jobName: doc.get("jobName") as string }))
+      .map((doc) => {
+        const jobDisplayName = doc.get("jobDisplayName");
+        return Object.assign(toAgentInfo(doc), {
+          jobName: doc.get("jobName") as string,
+          ...(typeof jobDisplayName === "string" && { jobDisplayName }),
+        });
+      })
       .toSorted((a, b) => a.jobName.localeCompare(b.jobName) || a.name.localeCompare(b.name));
   },
 
-  async register(jobName, agents) {
+  async register(jobName, agents, displayName) {
     const collection = db.collection(collections.agents);
     const stored = await collection.where("jobName", "==", jobName).get();
     const keep = new Set(agents.map((agent) => agent.name));
@@ -78,6 +85,7 @@ export const createAgentRegistry = (
       batch.set(collection.doc(`${jobName}:${name}`), {
         jobName,
         name,
+        ...(displayName && { jobDisplayName: displayName }),
         ...(description && { description }),
         ...(inputSchema && { inputSchema: JSON.stringify(inputSchema) }),
         ...(outputSchema && { outputSchema: JSON.stringify(outputSchema) }),

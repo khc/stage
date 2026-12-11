@@ -138,6 +138,33 @@ test("lists the agents of every job with their job name, ordered by job then nam
   ]);
 });
 
+test("stores the job's display name on each agent only when given", async () => {
+  const { db, batch } = registerSetup([]);
+  await createAgentRegistry(db).register("my-job", [{ name: "a" }, { name: "b" }], "My job");
+  await createAgentRegistry(db).register("other", [{ name: "c" }]);
+  const sets = batch.set.mock.calls as [unknown, Record<string, unknown>][];
+  expect(sets[0]![1].jobDisplayName).toBe("My job");
+  expect(sets[1]![1].jobDisplayName).toBe("My job");
+  expect(sets[2]![1]).not.toHaveProperty("jobDisplayName");
+});
+
+test("listAll returns the job display name only for documents that have one", async () => {
+  const stored = [
+    { jobName: "a-job", name: "x", jobDisplayName: "A job" },
+    { jobName: "b-job", name: "y" },
+    { jobName: "c-job", name: "z", jobDisplayName: 3 },
+  ];
+  const get = mock(async () => ({
+    docs: stored.map((s) => ({ get: (f: string) => (s as Record<string, unknown>)[f] })),
+  }));
+  const db = { collection: () => ({ get }) } as never;
+  expect(await createAgentRegistry(db).listAll()).toEqual([
+    { jobName: "a-job", name: "x", jobDisplayName: "A job" },
+    { jobName: "b-job", name: "y" },
+    { jobName: "c-job", name: "z" },
+  ]);
+});
+
 test("stores modes only when set and non-empty, and reads back the valid ones", async () => {
   const { db, batch } = registerSetup([]);
   await createAgentRegistry(db).register("my-job", [

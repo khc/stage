@@ -2,11 +2,13 @@ import { describe, expect, mock, test } from "bun:test";
 
 import {
   ApiError,
+  type Job,
   type RunMode,
   createApi,
   inputExample,
   jobDetails,
   jobEnvNames,
+  jobLabel,
   lastOutput,
   buildPrompt,
   parseJsonObject,
@@ -569,4 +571,11 @@ test("quickServiceName names the quick service of a job", () => {
   expect(quickServiceName("stage--knowledge-agents--job-lcl")).toBe(
     "stage--knowledge-agents--svc-lcl",
   );
+});
+
+test("jobLabel shows the display name, else the short job name", () => {
+  const name = "projects/p/locations/l/jobs/poet-agents";
+  expect(jobLabel({ name, displayName: "Poet" } as Job)).toBe("Poet");
+  expect(jobLabel({ name } as Job)).toBe("poet-agents");
+  expect(jobLabel({ name, displayName: "" } as Job)).toBe("poet-agents");
 });

@@ -7,6 +7,7 @@ import { heatingAnalysisRequestSchema, heatingCurveAnalystResponseSchema } from 
 
 export const agentSet: AgentSet = {
   defaultAgent: heatingCurveAnalyst.name,
+  displayName: "Home assistant",
   agents: {
     [heatingCurveAnalyst.name]: {
       agent: heatingCurveAnalyst,
