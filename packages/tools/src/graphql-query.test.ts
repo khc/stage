@@ -18,7 +18,12 @@ test("posts the query and variables with the configured headers", async () => {
     },
   });
 
-  expect(await tool.runAsync({ args: { query, variables: { id: "1" } }, toolContext })).toEqual({
+  expect(
+    await tool.runAsync({
+      args: { query, variables: { id: "1" } },
+      toolContext,
+    }),
+  ).toEqual({
     data: { item: { name: "Widget" } },
   });
   expect(request?.url).toBe("https://api.example.com/graphql");
@@ -32,12 +37,60 @@ test("returns error messages next to partial data", async () => {
   const tool = createGraphqlQueryTool({
     getEndpoint: () => "https://api.example.com/graphql",
     fetchGraphql: async () =>
-      Response.json({ data: { item: null }, errors: [{ message: "not found", path: ["item"] }] }),
+      Response.json({
+        data: { item: null },
+        errors: [
+          {
+            message: "not found",
+            path: ["item"],
+            extensions: { code: "NOT_FOUND" },
+          },
+        ],
+      }),
   });
 
   expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
     data: { item: null },
-    errors: ["not found"],
+    errors: [{ message: "not found", code: "NOT_FOUND" }],
+  });
+});
+
+test("passes on the errors of a rejected document", async () => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () =>
+      Response.json({ errors: [{ message: "Cannot query field x" }] }, { status: 400 }),
+  });
+
+  expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+    errors: [{ message: "Cannot query field x" }],
+  });
+});
+
+test.each([401, 403])("reports an unauthorized session for status %d", async (status) => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () => Response.json({ error: "Not signed in." }, { status }),
+  });
+
+  expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+    error: "graphql_unauthorized",
+  });
+});
+
+test("reports a rate limit with its retry delay", async () => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () =>
+      Response.json(
+        { error: "Too many requests." },
+        { status: 429, headers: { "retry-after": "60" } },
+      ),
+  });
+
+  expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+    error: "graphql_rate_limited",
+    retryAfter: "60",
   });
 });
 
@@ -97,6 +150,7 @@ test("rejects an oversized response", async () => {
 
 test.each([
   ["non-success status", () => new Response("details", { status: 500 })],
+  ["timeout status", () => Response.json({ error: "too long" }, { status: 504 })],
   ["invalid JSON", () => new Response("not JSON")],
   ["malformed payload", () => Response.json({ errors: "boom" })],
 ])("returns a safe error for %s", async (_case, response) => {

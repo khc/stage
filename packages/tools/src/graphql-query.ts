@@ -9,7 +9,14 @@ const argsSchema = z.object({
 const endpointSchema = z.url({ protocol: /^https?$/ });
 const responseSchema = z.object({
   data: z.unknown().optional(),
-  errors: z.array(z.object({ message: z.string() })).optional(),
+  errors: z
+    .array(
+      z.object({
+        message: z.string(),
+        extensions: z.object({ code: z.string().optional().catch(undefined) }).nullish(),
+      }),
+    )
+    .optional(),
 });
 
 // Strings and comments are removed first so a keyword inside them neither blocks nor hides a write.
@@ -18,7 +25,8 @@ const stripLiterals = (document: string) =>
     .replace(/"""[\s\S]*?"""/g, "")
     .replace(/"(?:[^"\\\n]|\\.)*"/g, "")
     .replace(/#.*$/gm, "");
-const isReadOnly = (document: string) => !/\b(mutation|subscription)\b/.test(stripLiterals(document));
+const isReadOnly = (document: string) =>
+  !/\b(mutation|subscription)\b/.test(stripLiterals(document));
 
 export type GraphqlQueryToolDeps = {
   getEndpoint: () => string | undefined;
@@ -47,9 +55,15 @@ export const createGraphqlQueryTool = ({
           method: "POST",
           headers: { ...getHeaders(), "content-type": "application/json" },
           body: JSON.stringify({ query, variables }),
-          signal: AbortSignal.timeout(10_000),
+          signal: AbortSignal.timeout(30_000),
         });
-        if (!response.ok) return { error: "graphql_unavailable" };
+        if (response.status === 401 || response.status === 403)
+          return { error: "graphql_unauthorized" };
+        if (response.status === 429)
+          return {
+            error: "graphql_rate_limited",
+            retryAfter: response.headers.get("retry-after") ?? undefined,
+          };
 
         const text = await response.text();
         if (text.length > maxResponseLength) return { error: "graphql_response_too_large" };
@@ -57,8 +71,16 @@ export const createGraphqlQueryTool = ({
         const payload = responseSchema.safeParse(JSON.parse(text));
         if (!payload.success) return { error: "graphql_unavailable" };
 
+        // A rejected document (400) answers with `errors` the model can act on; any other failure carries none.
         const { data, errors } = payload.data;
-        return errors?.length ? { data, errors: errors.map(({ message }) => message) } : { data };
+        if (!errors?.length) return response.ok ? { data } : { error: "graphql_unavailable" };
+        return {
+          data,
+          errors: errors.map(({ message, extensions }) => ({
+            message,
+            code: extensions?.code,
+          })),
+        };
       } catch {
         return { error: "graphql_unavailable" };
       }
