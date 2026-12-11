@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
 
-import { createDomuGraphqlClient } from "./graphql-client";
+import { createDomuGraphqlClient, domuGraphqlDeps } from "./graphql-client";
+
+test("the shared deps read the URL and send the trimmed key as a bearer token, or no headers", () => {
+  const env = { DOMU_GRAPHQL_URL: "http://domu.test/g", DOMU_GRAPHQL_API_KEY: " k " };
+  const deps = domuGraphqlDeps(env);
+
+  expect(deps.getEndpoint()).toBe("http://domu.test/g");
+  expect(deps.getHeaders?.()).toEqual({ authorization: "Bearer k" });
+  expect(domuGraphqlDeps({ DOMU_GRAPHQL_URL: env.DOMU_GRAPHQL_URL }).getHeaders?.()).toBeUndefined();
+});
 
 test("is not configured without a URL", async () => {
   expect(await createDomuGraphqlClient({})("{ __typename }")).toEqual({
