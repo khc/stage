@@ -198,3 +198,28 @@ test("a google provider ignores a reasoning effort on the model ref", async () =
   });
   expect(llm).toBeInstanceOf(Gemini);
 });
+
+test("a resolved openai-compatible model reports a failed request under the stored provider name", async () => {
+  const stored = {
+    name: "Inception Labs",
+    kind: "openai",
+    enabled: true,
+    apiKey: KEY,
+    models: ["mercury-3"],
+  };
+  const llm = await createModelResolver(fakeDb(stored).db, {
+    fetcher: async () => Response.json({ error: { message: "refused" } }, { status: 400 }),
+  })({ providerId, model: "mercury-3" });
+  const err = await llm
+    .generateContentAsync({
+      contents: [{ role: "user", parts: [{ text: "hi" }] }],
+      toolsDict: {},
+      liveConnectConfig: {},
+    } as LlmRequest)
+    .next()
+    .then(
+      () => undefined,
+      (e) => e as Error,
+    );
+  expect(err?.message).toBe("Inception Labs (mercury-3) request failed (400): refused");
+});

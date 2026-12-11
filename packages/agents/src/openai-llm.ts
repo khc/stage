@@ -25,6 +25,8 @@ export type OpenAiLlmOptions = {
   // Sent only when set: models and providers that are not reasoning models reject the parameter, and
   // some reasoning models reject function tools at their default effort (`none` allows them).
   reasoningEffort?: ReasoningEffort;
+  /** Provider name shown in failure messages instead of "OpenAI". */
+  providerName?: string;
   apiKey?: string;
   baseUrl?: string;
   timeoutMs?: number;
@@ -353,6 +355,7 @@ const parseErrorDetail = (text: string, apiKey?: string): string => {
 export class OpenAiLlm extends BaseLlm {
   readonly #reasoningEffort?: ReasoningEffort;
   readonly #apiKey?: string;
+  readonly #label: string;
   readonly #baseUrl?: string;
   readonly #timeoutMs: number;
   readonly #maxResponseBytes: number;
@@ -364,6 +367,7 @@ export class OpenAiLlm extends BaseLlm {
   constructor({
     model,
     reasoningEffort,
+    providerName,
     apiKey,
     baseUrl,
     timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -379,6 +383,7 @@ export class OpenAiLlm extends BaseLlm {
     }
     this.#reasoningEffort = reasoningEffort;
     this.#apiKey = apiKey;
+    this.#label = providerName ? `${providerName} (${model})` : "OpenAI";
     this.#baseUrl = baseUrl;
     this.#timeoutMs = timeoutMs;
     this.#maxResponseBytes = maxResponseBytes;
@@ -463,7 +468,7 @@ export class OpenAiLlm extends BaseLlm {
     if (!response.ok) {
       const errorText = await readBoundedText(response, this.#maxErrorBytes).catch(() => "");
       throw new Error(
-        `OpenAI request failed (${response.status})${parseErrorDetail(errorText, this.#apiKey)}`,
+        `${this.#label} request failed (${response.status})${parseErrorDetail(errorText, this.#apiKey)}`,
       );
     }
 

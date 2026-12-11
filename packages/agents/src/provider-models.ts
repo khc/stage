@@ -73,6 +73,7 @@ export const createModelResolver =
       const reasoningEffort = requestedEffort ?? providerEffort;
       return new OpenAiLlm({
         model,
+        providerName: name,
         ...(reasoningEffort !== undefined && { reasoningEffort }),
         ...(apiKey !== undefined && { apiKey }),
         ...(baseUrl !== undefined && { baseUrl }),

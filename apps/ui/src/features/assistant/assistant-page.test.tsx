@@ -56,6 +56,33 @@ test("AssistantThread shows why a run failed even when it wrote no events", () =
   expect(html).not.toContain("Start a conversation");
 });
 
+test("AssistantThread shows a failed run once when the last turn already carries the error", () => {
+  const turns: ChatTurn[] = [
+    { id: "u1", kind: "user", text: "temperature?" },
+    {
+      id: "a1",
+      kind: "assistant",
+      author: "orchestrator",
+      thoughts: [],
+      tools: [],
+      textSegments: [],
+      a2ui: [],
+      errorMessage: "Inception Labs (mercury-3) request failed (400): refused",
+    },
+  ];
+  const html = renderToStaticMarkup(
+    <AssistantThread
+      turns={turns}
+      runError="Agent returned no final response"
+      onStarterSelect={() => {}}
+    />,
+  );
+
+  expect(html).toContain("request failed (400): refused");
+  expect(html).not.toContain("Run failed");
+  expect(html).not.toContain("Agent returned no final response");
+});
+
 test("AssistantThread renders user and Markdown assistant turns without raw technical dumps", () => {
   const turns: ChatTurn[] = [
     { id: "u1", kind: "user", text: "What did we find?" },

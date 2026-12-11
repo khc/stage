@@ -100,7 +100,9 @@ describe("OpenAiLlm", () => {
         ...(reasoningEffort && { reasoningEffort }),
         fetcher: async (_url, init) => {
           bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-          return Response.json({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] });
+          return Response.json({
+            choices: [{ message: { content: "ok" }, finish_reason: "stop" }],
+          });
         },
       });
       const request = {
@@ -539,3 +541,32 @@ describe("OpenAiLlm", () => {
 });
 
 type ChatMessage = { role: string; content: unknown };
+
+test("a failed request names the provider and model when the provider has a name, else says OpenAI", async () => {
+  const req = {
+    contents: [{ role: "user", parts: [{ text: "hi" }] }],
+    toolsDict: {},
+    liveConnectConfig: {},
+  } as LlmRequest;
+  const refuse = async () =>
+    Response.json({ error: { message: "I can't help with this." } }, { status: 400 });
+  const failure = async (providerName?: string) =>
+    (
+      await new OpenAiLlm({
+        model: "mercury-3",
+        apiKey: "sk-test",
+        fetcher: refuse,
+        ...(providerName !== undefined && { providerName }),
+      })
+        .generateContentAsync(req)
+        .next()
+        .then(
+          () => undefined,
+          (e) => e as Error,
+        )
+    )?.message;
+  expect(await failure("Inception Labs")).toBe(
+    "Inception Labs (mercury-3) request failed (400): I can't help with this.",
+  );
+  expect(await failure()).toBe("OpenAI request failed (400): I can't help with this.");
+});

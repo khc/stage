@@ -237,13 +237,15 @@ export function AssistantThread({
                 </MessageScrollerItem>
               );
             })}
-            {runError && !isRunning && (
-              <Alert variant="destructive">
-                <CircleAlert />
-                <AlertTitle>Run failed</AlertTitle>
-                <AlertDescription>{runError}</AlertDescription>
-              </Alert>
-            )}
+            {runError &&
+              !isRunning &&
+              !(lastTurn?.kind === "assistant" && lastTurn.errorMessage) && (
+                <Alert variant="destructive">
+                  <CircleAlert />
+                  <AlertTitle>Run failed</AlertTitle>
+                  <AlertDescription>{runError}</AlertDescription>
+                </Alert>
+              )}
             {showWorkingIndicator && (
               <MessageScrollerItem messageId="assistant-working">
                 <Message align="start" className="items-center gap-3">
