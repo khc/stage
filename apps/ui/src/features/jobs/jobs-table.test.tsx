@@ -38,6 +38,21 @@ test("the jobs table badges a registered agent by its display name", async () =>
   expect(html).not.toContain(">haiku-poet<");
 });
 
+test("the Register agents action is as small as Create task, and the row has no Details button", async () => {
+  const html = await renderWithApp(<JobsTable />, [
+    [["jobs"], { jobs: [job("alpha-agents")] }],
+    [["tasks"], { tasks: [] }],
+  ]);
+  const classOf = (label: string) =>
+    new RegExp(`<button[^>]*class="([^"]*)"[^>]*>(?:(?!</button>)[\\s\\S])*${label}`).exec(
+      html,
+    )?.[1];
+  const size = (label: string) => classOf(label)?.match(/\bh-\d+\b/)?.[0];
+  expect(size("Create task")).toBe("h-7");
+  expect(size("Register agents")).toBe(size("Create task"));
+  expect(html).not.toContain("Details");
+});
+
 test("jobMatches finds a job by its display name or its technical name", () => {
   const row = { label: "Poet", name: "poet-agents" };
   expect(jobMatches(row, "poet")).toBe(true);

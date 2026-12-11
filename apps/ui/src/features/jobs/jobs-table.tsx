@@ -1,5 +1,5 @@
 import { createColumnHelper, useTable } from "@tanstack/react-table";
-import { Box, ChevronRight, Plus, RefreshCw, Search, Server, Workflow } from "lucide-react";
+import { Box, Plus, RefreshCw, Search, Server, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { ariaSort, features, SortHeader, type DataTableFeatures } from "@/components/data-table";
@@ -83,24 +83,17 @@ function JobAgents({ row }: { row: JobRow }) {
 }
 
 function JobActions({ row }: { row: JobRow }) {
-  const { openJob, openCreate } = useNav();
+  const { openCreate } = useNav();
   const { register } = useAgentRegistration(row.name, !!row.job.name);
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center justify-end gap-1 max-md:flex-col max-md:items-stretch">
-        <Button
+        <RegisterAgentsButton
+          register={register}
+          disabled={!row.job.name}
           variant="ghost"
           size="sm"
-          className="max-md:hidden"
-          onClick={(e) => {
-            e.stopPropagation();
-            void openJob(row.name);
-          }}
-        >
-          Details
-          <ChevronRight />
-        </Button>
-        <RegisterAgentsButton register={register} disabled={!row.job.name} variant="ghost" />
+        />
         <Button
           size="sm"
           onClick={(e) => {

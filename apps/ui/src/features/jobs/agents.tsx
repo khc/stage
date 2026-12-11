@@ -40,15 +40,18 @@ export function RegisterAgentsButton({
   disabled,
   className,
   variant = "outline",
+  size,
 }: {
   register: Register;
   disabled?: boolean;
   className?: string;
   variant?: "outline" | "ghost";
+  size?: "sm";
 }) {
   return (
     <Button
       variant={variant}
+      size={size}
       className={className}
       disabled={disabled || register.isPending}
       onClick={() => register.mutate()}
