@@ -2,23 +2,11 @@ import { z } from "zod";
 
 // The contracts of domu's heating-curve analyst, re-declared here (domu is a separate repository).
 // Keep them in step with domu's `heatingCurveAnalystResponseSchema` and its GraphQL `heatingAnalysis`.
-export const heatingBuildingContextSchema = z.object({
-  heatSource: z.enum(["gas", "heat-pump"]).optional(),
-  emitter: z.enum(["radiators", "underfloor", "fan-coils"]).optional(),
-  buildingStandard: z.enum(["new", "renovated", "partly-renovated", "unrenovated"]).optional(),
-  thermalMass: z.enum(["heavy", "light"]).optional(),
-  designHeatLoadKw: z.number().positive().optional(),
-  designFlowTemperature: z.number().optional(),
-  designOutdoorTemperature: z.number().optional(),
-});
-export type HeatingBuildingContext = z.infer<typeof heatingBuildingContextSchema>;
-
 export const analystLanguages = ["en", "pl"] as const;
 export type AnalystLanguage = (typeof analystLanguages)[number];
 
 export const heatingAnalysisRequestSchema = z.object({
   systemId: z.string().min(1),
-  building: heatingBuildingContextSchema,
   // The language of the recommendation; English when absent.
   language: z.enum(analystLanguages).optional(),
 });
@@ -59,10 +47,15 @@ const recommendationSchema = z.object({
   observe: z.string().min(1),
 });
 
-// The model supplies only judgment: one recommendation, or null, per circuit.
+// The model supplies only judgment: one recommendation, or null, per circuit. For Polish it also
+// translates the explanation of every check, in order.
 export const heatingCurveAnalystAdviceSchema = z.object({
   circuits: z.array(
-    z.object({ circuitId: z.string(), recommendation: recommendationSchema.nullable() }),
+    z.object({
+      circuitId: z.string(),
+      recommendation: recommendationSchema.nullable(),
+      explanations: z.array(z.string().min(1)).optional(),
+    }),
   ),
 });
 

@@ -82,7 +82,7 @@ afterEach(() => {
   else process.env.GOOGLE_GENAI_USE_VERTEXAI = vertexFlag;
 });
 
-const prompt = JSON.stringify({ systemId: "s1", building: { heatSource: "gas" } });
+const prompt = JSON.stringify({ systemId: "s1" });
 
 // Sends each message to one session, in turn; returns the last final reply of every turn.
 const runTurns = async (steps: LlmResponse[], messages: string[]) => {
@@ -114,7 +114,7 @@ const run = async (steps: LlmResponse[], message = prompt) => {
 
 test("the last reply is the model's advice merged onto domu's analysis", async () => {
   const { reply, replies } = await run([
-    call("get_heating_analysis", { systemId: "s1", building: { heatSource: "gas" } }),
+    call("get_heating_analysis", { systemId: "s1" }),
     call("get_heating_facts", { systemId: "s1" }),
     advice([
       { circuitId: "s1:0", recommendation },
@@ -142,7 +142,7 @@ test("a model that answers with plain JSON text (native structured output) is me
   });
 
   const { reply } = await run([
-    call("get_heating_analysis", { systemId: "s1", building: {} }),
+    call("get_heating_analysis", { systemId: "s1" }),
     { content: { role: "model", parts: [{ text }] } },
   ]);
 
@@ -153,7 +153,7 @@ test("a model that answers with plain JSON text (native structured output) is me
 
 test("advice that breaks the gate is replaced by an error, never passed on", async () => {
   const { reply } = await run([
-    call("get_heating_analysis", { systemId: "s1", building: {} }),
+    call("get_heating_analysis", { systemId: "s1" }),
     advice([
       { circuitId: "s1:0", recommendation },
       { circuitId: "s1:1", recommendation },
@@ -190,7 +190,7 @@ const heatingAnalysisCalls = () => calls.filter(({ query }) => query.includes("h
 
 test("the analysis is read for the request in the message, whatever the model asks for", async () => {
   const { reply } = await run([
-    call("get_heating_analysis", { systemId: "other", building: { heatSource: "heat-pump" } }),
+    call("get_heating_analysis", { systemId: "other" }),
     call("get_heating_facts", { systemId: "other" }),
     advice([
       { circuitId: "s1:0", recommendation },
@@ -199,7 +199,7 @@ test("the analysis is read for the request in the message, whatever the model as
   ]);
 
   expect(heatingAnalysisCalls()).toHaveLength(1);
-  expect(heatingAnalysisCalls()[0]?.variables).toEqual({ building: { heatSource: "GAS" } });
+  expect(heatingAnalysisCalls()[0]?.variables).toBeUndefined();
   expect(JSON.parse(reply).circuits.map((c: { circuitId: string }) => c.circuitId)).toEqual([
     "s1:0",
     "s1:1",
@@ -208,7 +208,7 @@ test("the analysis is read for the request in the message, whatever the model as
 
 test("a message that is not a request reads nothing", async () => {
   const { reply } = await run(
-    [call("get_heating_analysis", { systemId: "s1", building: {} }), advice([])],
+    [call("get_heating_analysis", { systemId: "s1" }), advice([])],
     "How is my heating?",
   );
 
@@ -219,7 +219,7 @@ test("a message that is not a request reads nothing", async () => {
 test("a later turn that does not read the analysis is not merged onto an earlier one", async () => {
   const [first, second] = await runTurns(
     [
-      call("get_heating_analysis", { systemId: "s1", building: {} }),
+      call("get_heating_analysis", { systemId: "s1" }),
       advice([
         { circuitId: "s1:0", recommendation },
         { circuitId: "s1:1", recommendation: null },
@@ -247,7 +247,7 @@ test.each([
   const failing: GraphqlClient = async () => result;
   const agent = createHeatingCurveAnalyst({
     model: new ScriptedModel([
-      call("get_heating_analysis", { systemId: "s1", building: {} }),
+      call("get_heating_analysis", { systemId: "s1" }),
       advice([{ circuitId: "s1:0", recommendation: null }]),
     ]),
     client: failing,
@@ -270,7 +270,7 @@ test.each([
 
 test("a final reply that is not JSON is reported as unusable advice, not as a parser error", async () => {
   const { reply } = await run([
-    call("get_heating_analysis", { systemId: "s1", building: {} }),
+    call("get_heating_analysis", { systemId: "s1" }),
     { content: { role: "model", parts: [{ text: "I cannot help with that." }] } },
   ]);
 

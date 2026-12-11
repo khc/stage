@@ -16,7 +16,7 @@ test("the registry publishes the request and the merged response, not the model'
 
   expect(info).toMatchObject({
     name: "heating-curve-analyst",
-    inputSchema: { type: "object", required: ["systemId", "building"] },
+    inputSchema: { type: "object", required: ["systemId"] },
     outputSchema: { type: "object", required: ["circuits"] },
     modes: ["workflow"],
   });

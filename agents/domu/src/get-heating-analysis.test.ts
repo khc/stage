@@ -23,12 +23,9 @@ const circuit = {
 };
 const answer = (systems: unknown) => ({ data: { vaillant: { systems } } });
 const system = (id: string) => ({ id, heatingAnalysis: { circuits: [circuit] } });
-const request = {
-  systemId: "s1",
-  building: { heatSource: "heat-pump", emitter: "fan-coils", designFlowTemperature: 45 },
-} as const;
+const request = { systemId: "s1" };
 
-test("sends the building as GraphQL enums and maps the analysis back to the contract", async () => {
+test("asks for the analysis without building facts and maps it back to the contract", async () => {
   const calls: { query: string; variables?: Record<string, unknown> }[] = [];
   const client: GraphqlClient = async (query, variables) => {
     calls.push({ query, variables });
@@ -37,10 +34,8 @@ test("sends the building as GraphQL enums and maps the analysis back to the cont
 
   const result = await getHeatingAnalysis(client, request);
 
-  expect(calls[0]?.variables).toEqual({
-    building: { heatSource: "HEAT_PUMP", emitter: "FAN_COILS", designFlowTemperature: 45 },
-  });
-  expect(calls[0]?.query).toContain("heatingAnalysis(building: $building)");
+  expect(calls[0]?.variables).toBeUndefined();
+  expect(calls[0]?.query).toContain("heatingAnalysis {");
   expect(result).toEqual({
     analysis: {
       circuits: [
@@ -65,37 +60,6 @@ test("sends the building as GraphQL enums and maps the analysis back to the cont
   expect("analysis" in result && heatingAnalysisSchema.safeParse(result.analysis).success).toBe(
     true,
   );
-});
-
-test("maps every contract enum value to the GraphQL one", async () => {
-  let variables: Record<string, unknown> | undefined;
-  const client: GraphqlClient = async (_query, given) => {
-    variables = given;
-    return answer([system("s1")]);
-  };
-
-  await getHeatingAnalysis(client, {
-    systemId: "s1",
-    building: {
-      heatSource: "gas",
-      emitter: "underfloor",
-      buildingStandard: "partly-renovated",
-      thermalMass: "heavy",
-      designHeatLoadKw: 8,
-      designOutdoorTemperature: -20,
-    },
-  });
-
-  expect(variables).toEqual({
-    building: {
-      heatSource: "GAS",
-      emitter: "UNDERFLOOR",
-      buildingStandard: "PARTLY_RENOVATED",
-      thermalMass: "HEAVY",
-      designHeatLoadKw: 8,
-      designOutdoorTemperature: -20,
-    },
-  });
 });
 
 test("reports a system the account does not have", async () => {

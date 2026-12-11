@@ -29,11 +29,11 @@ export const outcomeOf = (state: unknown, invocationId: string) => {
     : undefined;
 };
 
-const query = `query ($building: HeatingBuildingInput) {
+const query = `{
   vaillant {
     systems {
       id
-      heatingAnalysis(building: $building) {
+      heatingAnalysis {
         circuits {
           circuitId
           verdict
@@ -77,18 +77,8 @@ const answerSchema = z.object({
     .nullable(),
 });
 
-// The contract and the GraphQL schema spell the same values alike: `heat-pump` is `HEAT_PUMP`,
-// `needs-attention` is `NEEDS_ATTENTION`.
-const toGraphql = (value: string) => value.toUpperCase().replaceAll("-", "_");
+// The contract and the GraphQL schema spell the same values alike: `needs-attention` is `NEEDS_ATTENTION`.
 const toContract = (value: string) => value.toLowerCase().replaceAll("_", "-");
-
-const toGraphqlBuilding = (building: HeatingAnalysisRequest["building"]) =>
-  Object.fromEntries(
-    Object.entries(building).map(([key, value]) => [
-      key,
-      typeof value === "string" ? toGraphql(value) : value,
-    ]),
-  );
 
 export type GetHeatingAnalysisResult =
   | { analysis: HeatingAnalysis }
@@ -97,9 +87,9 @@ export type GetHeatingAnalysisResult =
 // The deterministic analysis of one system, computed by domu and read here; nothing is recomputed.
 export const getHeatingAnalysis = async (
   client: GraphqlClient,
-  { systemId, building }: HeatingAnalysisRequest,
+  { systemId }: HeatingAnalysisRequest,
 ): Promise<GetHeatingAnalysisResult> => {
-  const result = await client(query, { building: toGraphqlBuilding(building) });
+  const result = await client(query);
   if (result.error)
     return { error: result.error, ...(result.retryAfter && { retryAfter: result.retryAfter }) };
 

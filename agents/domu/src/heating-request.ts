@@ -3,7 +3,7 @@ import type { Context } from "@google/adk";
 import { heatingAnalysisRequestSchema } from "./schemas";
 
 // The request the task was started with, read from the user's message. The tools use it and ignore
-// what the model passes them, so the model cannot analyse another system or invent building facts.
+// what the model passes them, so the model cannot analyse another system.
 export const requestOf = (context: Context | undefined) => {
   const text = context?.userContent?.parts?.find((part) => typeof part.text === "string")?.text;
   try {

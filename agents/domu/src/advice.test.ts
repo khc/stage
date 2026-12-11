@@ -141,3 +141,69 @@ test("validateAgentResponse rejects a changed deterministic fact", () => {
 
   expect(() => validateAgentResponse(tampered, analysis)).toThrow("changed deterministic");
 });
+
+const numbered: HeatingAnalysis = {
+  circuits: [
+    {
+      circuitId: "s1:0",
+      verdict: "needs-attention",
+      checks: [
+        { ...check("heating-curve", "warn"), explanation: "It estimates 59.9 °C, 10.1 °C below." },
+        { ...check("flow-limits", "ok"), explanation: "Flow limits are ordered." },
+      ],
+      missingInformation: [],
+    },
+  ],
+};
+
+test("uses the translated explanations and leaves everything else as domu read it", () => {
+  const response = mergeAgentAdvice(
+    {
+      circuits: [
+        {
+          circuitId: "s1:0",
+          recommendation,
+          explanations: ["Szacuje 59,9 °C, o 10,1 °C mniej.", "Limity przepływu są uporządkowane."],
+        },
+      ],
+    },
+    numbered,
+  );
+
+  expect(response.circuits[0]?.checks.map((c) => c.explanation)).toEqual([
+    "Szacuje 59,9 °C, o 10,1 °C mniej.",
+    "Limity przepływu są uporządkowane.",
+  ]);
+  expect(response.circuits[0]?.checks.map(({ explanation: _, ...rest }) => rest)).toEqual(
+    numbered.circuits[0]!.checks.map(({ explanation: _, ...rest }) => rest),
+  );
+});
+
+test("keeps the original explanation whose translation changes a number", () => {
+  const response = mergeAgentAdvice(
+    {
+      circuits: [
+        {
+          circuitId: "s1:0",
+          recommendation,
+          explanations: ["Szacuje 61 °C, o 10,1 °C mniej.", "Limity przepływu są uporządkowane."],
+        },
+      ],
+    },
+    numbered,
+  );
+
+  expect(response.circuits[0]?.checks.map((c) => c.explanation)).toEqual([
+    "It estimates 59.9 °C, 10.1 °C below.",
+    "Limity przepływu są uporządkowane.",
+  ]);
+});
+
+test("keeps the original explanations when the translation has the wrong length", () => {
+  const response = mergeAgentAdvice(
+    { circuits: [{ circuitId: "s1:0", recommendation, explanations: ["Tylko jedno."] }] },
+    numbered,
+  );
+
+  expect(response.circuits[0]?.checks).toEqual(numbered.circuits[0]!.checks);
+});
