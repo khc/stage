@@ -95,6 +95,17 @@ const SCHEMA_TYPES: Record<string, string> = {
   NULL: "null",
 };
 
+// ADK writes zod's `.min()` and `.max()` limits as Gemini int64 fields, which are strings ("1");
+// JSON Schema, and so OpenAI, wants integers.
+const INT64_KEYWORDS = new Set([
+  "minLength",
+  "maxLength",
+  "minItems",
+  "maxItems",
+  "minProperties",
+  "maxProperties",
+]);
+
 export const chatCompletionsUrlFor = (baseUrl?: string): string => {
   const parsed = new URL((baseUrl ?? OPENAI_DEFAULT_BASE).replace(/\/+$/, ""));
   const path = parsed.pathname.replace(/\/+$/, "");
@@ -134,7 +145,7 @@ export const toJsonSchema = (raw: unknown): Record<string, unknown> => {
       out[key] = value.map((item) => toJsonSchema(item));
       continue;
     }
-    out[key] = value;
+    out[key] = INT64_KEYWORDS.has(key) && typeof value === "string" ? Number(value) : value;
   }
   if (out.type === "object" && out.properties === undefined) {
     out.properties = {};

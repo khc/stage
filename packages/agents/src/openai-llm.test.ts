@@ -70,6 +70,24 @@ describe("OpenAiLlm URL and schema helpers", () => {
       required: ["a"],
     });
   });
+
+  test("toJsonSchema turns the int64 strings ADK writes for zod limits into integers", () => {
+    const { outputSchema } = new LlmAgent({
+      name: "limits",
+      model: "m",
+      outputSchema: z.object({
+        text: z.string().min(1).max(20),
+        list: z.array(z.string().min(2)).min(1).max(5),
+      }),
+    });
+
+    expect(toJsonSchema(outputSchema)).toMatchObject({
+      properties: {
+        text: { minLength: 1, maxLength: 20 },
+        list: { minItems: 1, maxItems: 5, items: { minLength: 2 } },
+      },
+    });
+  });
 });
 
 describe("OpenAiLlm", () => {
