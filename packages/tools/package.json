@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./exa-search": "./src/exa-search.ts",
+    "./graphql-query": "./src/graphql-query.ts",
     "./render-ui": "./src/render-ui.ts"
   },
   "scripts": {

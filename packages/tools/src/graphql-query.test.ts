@@ -1,0 +1,124 @@
+import { expect, test } from "bun:test";
+
+import type { Context } from "@google/adk";
+
+import { createGraphqlQueryTool } from "./graphql-query";
+
+const toolContext = {} as Context;
+const query = "query ($id: ID!) { item(id: $id) { name } }";
+
+test("posts the query and variables with the configured headers", async () => {
+  let request: Request | undefined;
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => " https://api.example.com/graphql ",
+    getHeaders: () => ({ authorization: "Bearer token" }),
+    fetchGraphql: async (url, init) => {
+      request = new Request(url, init);
+      return Response.json({ data: { item: { name: "Widget" } } });
+    },
+  });
+
+  expect(await tool.runAsync({ args: { query, variables: { id: "1" } }, toolContext })).toEqual({
+    data: { item: { name: "Widget" } },
+  });
+  expect(request?.url).toBe("https://api.example.com/graphql");
+  expect(request?.method).toBe("POST");
+  expect(request?.headers.get("authorization")).toBe("Bearer token");
+  expect(request?.headers.get("content-type")).toBe("application/json");
+  expect(await request?.json()).toEqual({ query, variables: { id: "1" } });
+});
+
+test("returns error messages next to partial data", async () => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () =>
+      Response.json({ data: { item: null }, errors: [{ message: "not found", path: ["item"] }] }),
+  });
+
+  expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+    data: { item: null },
+    errors: ["not found"],
+  });
+});
+
+test.each([
+  "mutation { deleteItem(id: 1) { id } }",
+  "subscription { itemChanged { id } }",
+  "# note\nquery { a }\nmutation { b }",
+])("rejects a document that is not read-only %#", async (document) => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () => expect.unreachable("the endpoint must not be contacted"),
+  });
+
+  expect(await tool.runAsync({ args: { query: document }, toolContext })).toEqual({
+    error: "graphql_query_only",
+  });
+});
+
+test("allows the word mutation inside strings and comments", async () => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () => Response.json({ data: {} }),
+  });
+
+  expect(
+    await tool.runAsync({
+      args: { query: '# mutation\nquery { search(text: "mutation") { id } }' },
+      toolContext,
+    }),
+  ).toEqual({ data: {} });
+});
+
+test.each([undefined, "  ", "ftp://example.com", "not a url"])(
+  "does not run without a valid endpoint %#",
+  async (endpoint) => {
+    const tool = createGraphqlQueryTool({
+      getEndpoint: () => endpoint,
+      fetchGraphql: async () => expect.unreachable("the endpoint must not be contacted"),
+    });
+
+    expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+      error: "graphql_not_configured",
+    });
+  },
+);
+
+test("rejects an oversized response", async () => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () => Response.json({ data: "a".repeat(100_001) }),
+  });
+
+  expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+    error: "graphql_response_too_large",
+  });
+});
+
+test.each([
+  ["non-success status", () => new Response("details", { status: 500 })],
+  ["invalid JSON", () => new Response("not JSON")],
+  ["malformed payload", () => Response.json({ errors: "boom" })],
+])("returns a safe error for %s", async (_case, response) => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () => response(),
+  });
+
+  expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+    error: "graphql_unavailable",
+  });
+});
+
+test("returns a safe error for an interrupted request", async () => {
+  const tool = createGraphqlQueryTool({
+    getEndpoint: () => "https://api.example.com/graphql",
+    fetchGraphql: async () => {
+      throw new TypeError("network failure");
+    },
+  });
+
+  expect(await tool.runAsync({ args: { query }, toolContext })).toEqual({
+    error: "graphql_unavailable",
+  });
+});
