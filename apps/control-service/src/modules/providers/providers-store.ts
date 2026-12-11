@@ -1,5 +1,6 @@
 import { FieldValue, type DocumentData, type Firestore } from "@google-cloud/firestore";
 import { collections } from "@stage/agents/collections";
+import { isReasoningEffort, type ReasoningEffort } from "@stage/agents/reasoning-effort";
 
 import type { ProviderKind, ProviderSummary } from "./providers-model";
 
@@ -11,6 +12,7 @@ export type NewProvider = {
   defaultModel?: string;
   models?: string[];
   disabledModels?: string[];
+  reasoningEffort?: ReasoningEffort;
   enabled?: boolean;
 };
 
@@ -22,6 +24,7 @@ export type ProviderPatch = {
   defaultModel?: string | null;
   models?: string[] | null;
   disabledModels?: string[] | null;
+  reasoningEffort?: ReasoningEffort | null;
   enabled?: boolean;
 };
 
@@ -51,6 +54,7 @@ const toProviderSummary = (providerId: string, data: DocumentData): ProviderSumm
     ...(typeof data.defaultModel === "string" && { defaultModel: data.defaultModel }),
     ...(Array.isArray(data.models) && { models: data.models as string[] }),
     ...(Array.isArray(data.disabledModels) && { disabledModels: data.disabledModels as string[] }),
+    ...(isReasoningEffort(data.reasoningEffort) && { reasoningEffort: data.reasoningEffort }),
     enabled: data.enabled !== false,
     hasApiKey: apiKey !== undefined,
     ...(apiKey !== undefined && { apiKeyHint: toApiKeyHint(apiKey) }),
@@ -59,7 +63,14 @@ const toProviderSummary = (providerId: string, data: DocumentData): ProviderSumm
   };
 };
 
-const CLEARABLE_FIELDS = ["apiKey", "baseUrl", "defaultModel", "models", "disabledModels"] as const;
+const CLEARABLE_FIELDS = [
+  "apiKey",
+  "baseUrl",
+  "defaultModel",
+  "models",
+  "disabledModels",
+  "reasoningEffort",
+] as const;
 
 export const createProvidersStore = (
   firestore: Pick<Firestore, "collection" | "runTransaction">,
@@ -81,6 +92,7 @@ export const createProvidersStore = (
         ...(input.defaultModel !== undefined && { defaultModel: input.defaultModel }),
         ...(input.models !== undefined && { models: input.models }),
         ...(input.disabledModels !== undefined && { disabledModels: input.disabledModels }),
+        ...(input.reasoningEffort !== undefined && { reasoningEffort: input.reasoningEffort }),
       };
       await providers.doc(providerId).create(record);
       return toProviderSummary(providerId, record);

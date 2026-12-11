@@ -12,9 +12,17 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api, taskTitle, type ModelRef, type RunMode, type Task } from "@/lib/api";
 import { readAssistantSettings } from "@/lib/assistant-settings";
-import { modelOptions, pickedModel, type ModelPick } from "@/lib/models";
+import {
+  modelOptions,
+  pickedEffort,
+  pickedModel,
+  withEffort,
+  type EffortPick,
+  type ModelPick,
+} from "@/lib/models";
 import { NEW_CHAT_EVENT, useNav } from "@/lib/nav";
 import { useProviders, useTasks } from "@/lib/queries";
+import type { Effort } from "@/lib/reasoning-effort";
 import { cn } from "@/lib/utils";
 
 import { a2uiActionText } from "./a2ui-action";
@@ -140,6 +148,9 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
   const [lastModel, setLastModel] = useState<ModelRef | undefined>(
     () => readAssistantSettings().defaultModel,
   );
+  // The reasoning effort picked for the message, kept like the model: per chat, the last pick for a new one.
+  const [effortPick, setEffortPick] = useState<EffortPick | null>(null);
+  const [lastEffort, setLastEffort] = useState<Effort | undefined>();
   const [runMode, setRunMode] = useState<RunMode>(() => readAssistantSettings().runMode);
   const models = modelOptions(useProviders().data?.providers ?? []);
 
@@ -162,6 +173,13 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
     pickKey,
     models,
     chatId ? chat.taskQuery.data?.defaultModel : lastModel,
+  );
+  const effort = pickedEffort(
+    effortPick,
+    pickKey,
+    models,
+    model,
+    chatId ? chat.taskQuery.data?.defaultModel?.reasoningEffort : lastEffort,
   );
   const allTasks = tasksQuery.data?.tasks;
   const rootTasks = useMemo(() => rootChatTasks(allTasks ?? []), [allTasks]);
@@ -213,7 +231,7 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
         text,
         target: chat.activeTarget,
         files: chat.stagedFiles,
-        model,
+        model: withEffort(model, effort),
         mode: effectiveRunMode,
       },
       {
@@ -230,7 +248,7 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
       text,
       target: chat.activeTarget,
       files: [],
-      model,
+      model: withEffort(model, effort),
       mode: effectiveRunMode,
     });
   };
@@ -376,6 +394,11 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
           onModelChange={(next) => {
             setModelPick({ key: pickKey, model: next });
             setLastModel(next);
+          }}
+          effort={effort}
+          onEffortChange={(next) => {
+            setEffortPick({ key: pickKey, effort: next });
+            setLastEffort(next);
           }}
           hasHistory={turns.length > 0}
           runMode={effectiveRunMode}

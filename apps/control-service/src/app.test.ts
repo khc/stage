@@ -277,7 +277,11 @@ describe("tasks", () => {
   });
 
   test("POST /tasks passes the default model and answers 400 unknown_model for an unusable one", async () => {
-    const defaultModel = { providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11", model: "m" };
+    const defaultModel = {
+      providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11",
+      model: "m",
+      reasoningEffort: "high",
+    };
     let received: unknown;
     const created = appWith({
       create: async (input) => {
@@ -297,10 +301,18 @@ describe("tasks", () => {
     expect(
       (await call(created, "/tasks", json({ ...body, defaultModel: { model: "m" } }))).status,
     ).toBe(400);
+    const unknownEffort = { ...defaultModel, reasoningEffort: "turbo" };
+    expect(
+      (await call(created, "/tasks", json({ ...body, defaultModel: unknownEffort }))).status,
+    ).toBe(400);
   });
 
   test("POST /tasks/:id/run passes the model of a message and answers 400 unknown_model", async () => {
-    const model = { providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11", model: "m" };
+    const model = {
+      providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11",
+      model: "m",
+      reasoningEffort: "none",
+    };
     let received: unknown;
     const app = appWith({
       run: async (_id, resume) => {
@@ -319,6 +331,8 @@ describe("tasks", () => {
       body: { error: "unknown_model" },
     });
     expect((await call(app, url, json({ message: "hi", model: { model: "m" } }))).status).toBe(400);
+    const unknownEffort = { ...model, reasoningEffort: "turbo" };
+    expect((await call(app, url, json({ message: "hi", model: unknownEffort }))).status).toBe(400);
   });
 
   test("a body that claims to be JSON but is not answers 400 invalid_request, not a server error", async () => {

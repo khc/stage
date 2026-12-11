@@ -1,3 +1,4 @@
+import { reasoningEfforts } from "@stage/agents/reasoning-effort";
 import { t } from "elysia";
 
 // "google-express" is a Vertex AI express-mode key: generation only, no model-list API.
@@ -6,6 +7,7 @@ const providerKind = t.Union([
   t.Literal("google-express"),
   t.Literal("openai"),
 ]);
+const reasoningEffort = t.UnionEnum([...reasoningEfforts]);
 export const MAX_MODEL_ID_LENGTH = 200;
 export const MAX_PROVIDER_MODELS = 500;
 const nonBlank = (maxLength: number) =>
@@ -25,6 +27,8 @@ export const ProvidersModel = {
     models: t.Optional(modelList),
     // Models in `models` that are switched off; absent means every model is enabled.
     disabledModels: t.Optional(modelList),
+    // Sent as `reasoning_effort` by OpenAI providers; absent means the model's own default.
+    reasoningEffort: t.Optional(reasoningEffort),
     enabled: t.Optional(t.Boolean()),
   }),
   updateBody: t.Object({
@@ -35,6 +39,7 @@ export const ProvidersModel = {
     defaultModel: t.Optional(t.Union([nonBlank(MAX_MODEL_ID_LENGTH), t.Null()])),
     models: t.Optional(t.Union([modelList, t.Null()])),
     disabledModels: t.Optional(t.Union([modelList, t.Null()])),
+    reasoningEffort: t.Optional(t.Union([reasoningEffort, t.Null()])),
     enabled: t.Optional(t.Boolean()),
   }),
   fetchModelsBody: t.Object({
@@ -55,6 +60,7 @@ export const ProvidersModel = {
     defaultModel: t.Optional(t.String()),
     models: t.Optional(t.Array(t.String())),
     disabledModels: t.Optional(t.Array(t.String())),
+    reasoningEffort: t.Optional(reasoningEffort),
     enabled: t.Boolean(),
     hasApiKey: t.Boolean(),
     apiKeyHint: t.Optional(t.String()),

@@ -156,6 +156,47 @@ test("AssistantComposer shows the model picker with the chosen model, and hides 
   expect(without).not.toContain('aria-label="Model"');
 });
 
+test("AssistantComposer shows the reasoning effort picker only for a model that takes one", () => {
+  const base = {
+    value: "hi",
+    onChange: () => {},
+    onSubmit: () => {},
+    target: { jobName: "orchestrator" },
+    targetOptions: [],
+    onTargetChange: () => {},
+    onAttachFiles: () => {},
+    onModelChange: () => {},
+    onEffortChange: () => {},
+  };
+  const modelOptions = [
+    { ref: { providerId: "p", model: "flash" }, label: "Express · flash" },
+    {
+      ref: { providerId: "o", model: "gpt-6-luna" },
+      label: "OpenAI · gpt-6-luna",
+      supportsEffort: true as const,
+    },
+  ];
+  const picker = 'aria-label="Reasoning effort"';
+  const openai = renderToStaticMarkup(
+    <AssistantComposer
+      {...base}
+      modelOptions={modelOptions}
+      model={modelOptions[1]!.ref}
+      effort="high"
+    />,
+  );
+  expect(openai).toContain(picker);
+  expect(openai).toContain("High");
+  const google = renderToStaticMarkup(
+    <AssistantComposer {...base} modelOptions={modelOptions} model={modelOptions[0]!.ref} />,
+  );
+  expect(google).not.toContain(picker);
+  const jobDefault = renderToStaticMarkup(
+    <AssistantComposer {...base} modelOptions={modelOptions} />,
+  );
+  expect(jobDefault).not.toContain(picker);
+});
+
 test("AssistantComposer shows the agent and model pickers as the same pill, and locks the agent", () => {
   const base = {
     value: "hi",

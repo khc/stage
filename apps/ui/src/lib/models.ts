@@ -1,10 +1,12 @@
 import type { ModelRef, Provider } from "@/lib/api";
+import type { Effort } from "@/lib/reasoning-effort";
 
 // The provider kinds a job can run; the same list as RUNNABLE_KINDS in packages/agents/src/model-ref.ts
 // (the UI has no dependency on that package), checked by the same case table in models.test.ts.
 const RUNNABLE_KINDS = new Set(["google", "google-express", "openai"]);
 
-export type ModelOption = { ref: ModelRef; label: string };
+// `supportsEffort`: the provider takes a reasoning effort per message (openai providers).
+export type ModelOption = { ref: ModelRef; label: string; supportsEffort?: true };
 
 const isSelectable = (provider: Provider, model: string) =>
   provider.enabled &&
@@ -20,6 +22,7 @@ export const modelOptions = (providers: Provider[]): ModelOption[] =>
       .map((model) => ({
         ref: { providerId: provider.providerId, model },
         label: `${provider.name} · ${model}`,
+        supportsEffort: provider.kind === "openai" ? (true as const) : undefined,
       })),
   );
 
@@ -49,3 +52,27 @@ export const pickedModel = (
   options: ModelOption[],
   defaultModel?: ModelRef,
 ): ModelRef | undefined => (pick?.key === key ? pick.model : usableModel(options, defaultModel));
+
+// Whether the chosen model takes a reasoning effort with the message.
+export const supportsEffort = (options: ModelOption[], model?: ModelRef): boolean =>
+  !!model && options.some((option) => option.supportsEffort && sameModel(option.ref, model));
+
+// The model with the effort chosen for it. The effort is no part of the model's identity: `sameModel`
+// and `modelKey` ignore it, so changing only the effort never asks to switch models.
+export const withEffort = (model?: ModelRef, effort?: Effort): ModelRef | undefined =>
+  model && effort ? { ...model, reasoningEffort: effort } : model;
+
+// What a user picked in a message box; `effort` undefined is the choice Default.
+export type EffortPick = { key: string; effort?: Effort };
+
+// The effort shown in a message box: the user's pick for this chat or task, else the fallback (the
+// task's last one, or the last pick of a new chat). None for a model that takes no effort. Derived on
+// render, so a pick survives a switch to another kind of model and back.
+export const pickedEffort = (
+  pick: EffortPick | null,
+  key: string,
+  options: ModelOption[],
+  model?: ModelRef,
+  fallback?: Effort,
+): Effort | undefined =>
+  supportsEffort(options, model) ? (pick?.key === key ? pick.effort : fallback) : undefined;

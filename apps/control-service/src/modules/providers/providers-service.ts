@@ -159,6 +159,7 @@ export const createProvidersService = ({
       ...(input.defaultModel !== undefined && { defaultModel: input.defaultModel.trim() }),
       ...(models !== undefined && { models }),
       ...(disabledModels !== undefined && { disabledModels }),
+      ...(input.reasoningEffort !== undefined && { reasoningEffort: input.reasoningEffort }),
       ...(input.enabled !== undefined && { enabled: input.enabled }),
     };
     return {
@@ -200,6 +201,7 @@ export const createProvidersService = ({
       ...(defaultModel !== undefined && { defaultModel }),
       ...(models !== undefined && { models }),
       ...(disabledModels !== undefined && { disabledModels }),
+      ...(patch.reasoningEffort !== undefined && { reasoningEffort: patch.reasoningEffort }),
       ...(patch.enabled !== undefined && { enabled: patch.enabled }),
     };
     const updated = await guard("provider_error", () => providersStore.update(providerId, clean));

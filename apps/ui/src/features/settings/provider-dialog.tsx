@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { api, type Provider, type ProviderKind } from "@/lib/api";
+import { EFFORT_CHOICES, type Effort } from "@/lib/reasoning-effort";
 
 export type ProviderFormState = {
   name: string;
@@ -32,6 +33,8 @@ export type ProviderFormState = {
   apiKey: string;
   clearApiKey: boolean;
   baseUrl: string;
+  // Only OpenAI providers send it.
+  reasoningEffort: Effort | "default";
   // The models added to this provider, and the ones among them that are switched off.
   models: string[];
   disabledModels: string[];
@@ -84,6 +87,10 @@ export const canFetchModels = (form: ProviderFormState, provider?: Provider) => 
   return !!form.apiKey.trim() || !!form.baseUrl.trim() || savedKeyUsable;
 };
 
+// The effort to send, if any: only an OpenAI provider with a chosen value.
+const effortOf = (form: ProviderFormState) =>
+  form.kind === "openai" && form.reasoningEffort !== "default" ? form.reasoningEffort : undefined;
+
 export const buildCreatePayload = (form: ProviderFormState) => {
   const apiKey = form.apiKey.trim();
   const baseUrl = form.baseUrl.trim();
@@ -92,6 +99,7 @@ export const buildCreatePayload = (form: ProviderFormState) => {
     kind: form.kind,
     ...(apiKey && { apiKey }),
     ...(baseUrl && { baseUrl }),
+    ...(effortOf(form) && { reasoningEffort: effortOf(form) }),
     ...(form.models.length > 0 && { models: form.models }),
     ...(form.disabledModels.length > 0 && { disabledModels: form.disabledModels }),
     enabled: form.enabled,
@@ -107,6 +115,11 @@ export const buildUpdatePayload = (provider: Provider, form: ProviderFormState) 
     kind: form.kind,
     ...(form.clearApiKey ? { apiKey: null } : apiKey ? { apiKey } : {}),
     ...(baseUrl ? { baseUrl } : provider.baseUrl !== undefined ? { baseUrl: null } : {}),
+    ...(effortOf(form)
+      ? { reasoningEffort: effortOf(form) }
+      : provider.reasoningEffort !== undefined
+        ? { reasoningEffort: null }
+        : {}),
     ...(form.models.length > 0
       ? { models: form.models }
       : provider.models !== undefined
@@ -127,6 +140,7 @@ const initialForm = (provider?: Provider): ProviderFormState => ({
   apiKey: "",
   clearApiKey: false,
   baseUrl: provider?.baseUrl ?? "",
+  reasoningEffort: provider?.reasoningEffort ?? "default",
   models: provider?.models ?? [],
   disabledModels: provider?.disabledModels ?? [],
   enabled: provider?.enabled ?? true,
@@ -136,6 +150,12 @@ const KIND_OPTIONS: { value: ProviderKind; label: string }[] = [
   { value: "google", label: "Google" },
   { value: "google-express", label: "Google Express" },
   { value: "openai", label: "OpenAI" },
+];
+
+// "default" is the form's way to say none is sent (the model's own default).
+const EFFORT_OPTIONS: { value: ProviderFormState["reasoningEffort"]; label: string }[] = [
+  { value: "default", label: "Default (not sent)" },
+  ...EFFORT_CHOICES,
 ];
 
 const EXPRESS = "google-express";
@@ -387,6 +407,38 @@ export function ProviderForm({ provider, onClose }: { provider?: Provider; onClo
           </p>
         )}
       </div>
+
+      {form.kind === "openai" && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="provider-reasoning-effort" className="justify-between">
+            Reasoning effort
+            <span className="text-xs font-normal text-muted-foreground">Optional</span>
+          </Label>
+          <Select
+            value={form.reasoningEffort}
+            items={EFFORT_OPTIONS}
+            onValueChange={(next) => {
+              const option = EFFORT_OPTIONS.find((o) => o.value === next);
+              if (option) setForm((f) => ({ ...f, reasoningEffort: option.value }));
+            }}
+          >
+            <SelectTrigger id="provider-reasoning-effort" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {EFFORT_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Leave on Default unless a model needs it. Reasoning models such as gpt-6-luna reject
+            function tools unless this is None.
+          </p>
+        </div>
+      )}
 
       <section aria-labelledby="provider-models-heading" className="flex flex-col gap-2">
         <div className="flex items-center justify-between">

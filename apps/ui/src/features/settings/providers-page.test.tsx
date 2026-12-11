@@ -153,6 +153,7 @@ describe("ProviderForm", () => {
       kind: "google" as const,
       apiKey: "",
       clearApiKey: false,
+      reasoningEffort: "default" as const,
       baseUrl: "",
       models: ["a"],
       disabledModels: [],
@@ -178,6 +179,7 @@ describe("ProviderForm", () => {
         kind: "google",
         apiKey: "   ",
         clearApiKey: false,
+        reasoningEffort: "default",
         baseUrl: "",
         models: ["gemini-2.5-flash", "gemini-2.5-pro"],
         disabledModels: ["gemini-2.5-pro"],
@@ -199,6 +201,7 @@ describe("ProviderForm", () => {
         kind: "openai",
         apiKey: "",
         clearApiKey: false,
+        reasoningEffort: "default",
         baseUrl: "",
         models: [],
         disabledModels: [],
@@ -219,12 +222,46 @@ describe("ProviderForm", () => {
         kind: "openai",
         apiKey: "",
         clearApiKey: true,
+        reasoningEffort: "default",
         baseUrl: "https://api.openai.com/v1",
         models: ["gpt-4o"],
         disabledModels: [],
         enabled: true,
       }),
     ).toMatchObject({ apiKey: null });
+  });
+
+  test("sends reasoningEffort for OpenAI only, and clears a saved one on Default or another type", () => {
+    const form = {
+      name: "OpenAI",
+      kind: "openai" as const,
+      apiKey: "",
+      clearApiKey: false,
+      reasoningEffort: "none" as const,
+      baseUrl: "",
+      models: [],
+      disabledModels: [],
+      enabled: true,
+    };
+    expect(buildCreatePayload(form)).toMatchObject({ reasoningEffort: "none" });
+    expect(buildCreatePayload({ ...form, reasoningEffort: "default" })).not.toHaveProperty(
+      "reasoningEffort",
+    );
+    expect(buildCreatePayload({ ...form, kind: "google" })).not.toHaveProperty("reasoningEffort");
+
+    const saved: Provider = { ...sample, baseUrl: undefined, reasoningEffort: "none" };
+    expect(buildUpdatePayload(saved, { ...form, reasoningEffort: "high" })).toMatchObject({
+      reasoningEffort: "high",
+    });
+    expect(buildUpdatePayload(saved, { ...form, reasoningEffort: "default" })).toMatchObject({
+      reasoningEffort: null,
+    });
+    expect(buildUpdatePayload(saved, { ...form, kind: "google" })).toMatchObject({
+      reasoningEffort: null,
+    });
+    expect(buildUpdatePayload(sample, { ...form, reasoningEffort: "default" })).not.toHaveProperty(
+      "reasoningEffort",
+    );
   });
 
   test("validates baseUrl and checks fetch readiness", () => {
@@ -240,6 +277,7 @@ describe("ProviderForm", () => {
         kind: "google",
         apiKey: "",
         clearApiKey: false,
+        reasoningEffort: "default",
         baseUrl: "",
         models: [],
         disabledModels: [],
@@ -253,6 +291,7 @@ describe("ProviderForm", () => {
           kind: "openai",
           apiKey: "",
           clearApiKey: false,
+          reasoningEffort: "default",
           baseUrl: sample.baseUrl!,
           models: [],
           disabledModels: [],
@@ -269,6 +308,7 @@ describe("ProviderForm", () => {
           kind: "openai",
           apiKey: "",
           clearApiKey: true,
+          reasoningEffort: "default",
           baseUrl: sample.baseUrl!,
           models: [],
           disabledModels: [],
@@ -284,6 +324,7 @@ describe("ProviderForm", () => {
           kind: "google",
           apiKey: "",
           clearApiKey: true,
+          reasoningEffort: "default",
           baseUrl: "",
           models: [],
           disabledModels: [],
@@ -299,6 +340,7 @@ describe("ProviderForm", () => {
           kind: "openai",
           apiKey: "",
           clearApiKey: false,
+          reasoningEffort: "default",
           baseUrl: "",
           models: [],
           disabledModels: [],
@@ -314,6 +356,7 @@ describe("ProviderForm", () => {
           kind: "google",
           apiKey: "",
           clearApiKey: false,
+          reasoningEffort: "default",
           baseUrl: "",
           models: [],
           disabledModels: [],

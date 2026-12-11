@@ -40,6 +40,15 @@ test("a model ref needs a provider uuid and a model name", () => {
   expect(modelRefSchema.safeParse({ providerId, model: "  " }).success).toBe(false);
 });
 
+test("a model ref may carry a reasoning effort, which must be a known one", () => {
+  const providerId = "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10";
+  const parse = (extra: object) => modelRefSchema.safeParse({ providerId, model: "m", ...extra });
+  expect(parse({ reasoningEffort: "high" }).success).toBe(true);
+  expect(parse({}).success).toBe(true);
+  expect(parse({ reasoningEffort: "turbo" }).success).toBe(false);
+  expect(parse({}).data).not.toHaveProperty("reasoningEffort");
+});
+
 test("a model remembers the ref it was tagged with, and an untagged one has none", () => {
   const providerId = "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10";
   const llm = {};

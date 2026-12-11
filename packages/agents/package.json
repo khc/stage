@@ -13,6 +13,7 @@
     "./openai-llm": "./src/openai-llm.ts",
     "./parent-ref": "./src/parent-ref.ts",
     "./provider-models": "./src/provider-models.ts",
+    "./reasoning-effort": "./src/reasoning-effort.ts",
     "./run-mode": "./src/run-mode.ts",
     "./runtime": "./src/runtime.ts",
     "./serve": "./src/serve.ts",

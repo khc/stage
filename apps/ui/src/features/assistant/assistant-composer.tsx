@@ -21,8 +21,10 @@ import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModelPicker } from "@/features/models/model-picker";
+import { ReasoningEffortPicker } from "@/features/models/reasoning-effort-picker";
 import type { DocumentSummary, ModelRef, RunMode } from "@/lib/api";
-import type { ModelOption } from "@/lib/models";
+import { supportsEffort, type ModelOption } from "@/lib/models";
+import type { Effort } from "@/lib/reasoning-effort";
 
 import {
   parseTargetKey,
@@ -47,6 +49,8 @@ export function AssistantComposer({
   modelOptions,
   model,
   onModelChange,
+  effort,
+  onEffortChange,
   hasHistory = false,
   runMode = "workflow",
   onRunModeChange,
@@ -72,6 +76,9 @@ export function AssistantComposer({
   modelOptions: ModelOption[];
   model?: ModelRef;
   onModelChange: (next?: ModelRef) => void;
+  // The reasoning effort of the message; the picker shows only for a model that takes one.
+  effort?: Effort;
+  onEffortChange?: (next?: Effort) => void;
   // True once the conversation has messages: changing the model then asks first.
   hasHistory?: boolean;
   runMode?: RunMode;
@@ -214,6 +221,13 @@ export function AssistantComposer({
                 value={model}
                 onChange={onModelChange}
                 hasHistory={hasHistory}
+                disabled={isSending}
+              />
+            )}
+            {supportsEffort(modelOptions, model) && (
+              <ReasoningEffortPicker
+                value={effort}
+                onChange={(next) => onEffortChange?.(next)}
                 disabled={isSending}
               />
             )}

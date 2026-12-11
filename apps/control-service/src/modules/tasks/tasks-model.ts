@@ -1,3 +1,4 @@
+import { reasoningEfforts } from "@stage/agents/reasoning-effort";
 import { t, type Static } from "elysia";
 
 import { agentName, jobName } from "../agents/agents-model";
@@ -6,6 +7,8 @@ import { agentName, jobName } from "../agents/agents-model";
 const modelRef = t.Object({
   providerId: t.String({ format: "uuid" }),
   model: t.String({ pattern: "\\S", maxLength: 200 }),
+  // Overrides the provider's reasoning effort for this model (openai providers only).
+  reasoningEffort: t.Optional(t.UnionEnum([...reasoningEfforts])),
 });
 
 // How a run executes: `workflow` starts a Cloud Run job in the background; `quick` calls the job's service.

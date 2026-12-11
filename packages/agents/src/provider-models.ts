@@ -10,7 +10,8 @@ import {
 import { collections } from "./collections";
 import { VertexExpressGemini } from "./model";
 import { isSelectableModel, type ModelRef } from "./model-ref";
-import { OpenAiLlm, reasoningEfforts, type ReasoningEffort } from "./openai-llm";
+import { OpenAiLlm } from "./openai-llm";
+import { isReasoningEffort } from "./reasoning-effort";
 
 // A chosen model cannot be used: its provider is gone, disabled or unsupported, or it was switched off.
 // The message names the provider and model only, never a key.
@@ -40,7 +41,7 @@ export const createModelResolver =
     db: Pick<Firestore, "collection">,
     { fetcher, resolver, allowLocalBaseUrl = false }: CreateModelResolverOptions = {},
   ): ResolveModel =>
-  async ({ providerId, model }) => {
+  async ({ providerId, model, reasoningEffort: requestedEffort }) => {
     const doc = await db.collection(collections.providers).doc(providerId).get();
     if (!doc.exists) throw new ModelUnavailableError(`Provider ${providerId} no longer exists`);
     const name = String(doc.get("name") ?? providerId);
@@ -66,12 +67,13 @@ export const createModelResolver =
       if (baseUrl !== undefined && !isValidHttpUrl(baseUrl, allowLocalBaseUrl))
         throw new ModelUnavailableError(`Provider "${name}" has an invalid Base URL`);
       if (!baseUrl && !apiKey) throw new ModelUnavailableError(`Provider "${name}" has no API key`);
-      const reasoningEffort = doc.get("reasoningEffort") as unknown;
-      if (reasoningEffort !== undefined && !reasoningEfforts.includes(reasoningEffort as ReasoningEffort))
+      const providerEffort: unknown = doc.get("reasoningEffort");
+      if (providerEffort !== undefined && !isReasoningEffort(providerEffort))
         throw new ModelUnavailableError(`Provider "${name}" has an invalid reasoning effort`);
+      const reasoningEffort = requestedEffort ?? providerEffort;
       return new OpenAiLlm({
         model,
-        ...(reasoningEffort !== undefined && { reasoningEffort: reasoningEffort as ReasoningEffort }),
+        ...(reasoningEffort !== undefined && { reasoningEffort }),
         ...(apiKey !== undefined && { apiKey }),
         ...(baseUrl !== undefined && { baseUrl }),
         fetcher,

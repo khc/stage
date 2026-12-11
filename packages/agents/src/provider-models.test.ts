@@ -126,7 +126,13 @@ test("an openai provider resolves OpenAiLlm with default or custom OpenAI-compat
 });
 
 test("an openai provider's reasoningEffort reaches its requests, and an unknown value is refused", async () => {
-  const openaiStored = { name: "OpenAI", kind: "openai", enabled: true, apiKey: KEY, models: ["gpt-6-luna"] };
+  const openaiStored = {
+    name: "OpenAI",
+    kind: "openai",
+    enabled: true,
+    apiKey: KEY,
+    models: ["gpt-6-luna"],
+  };
   const bodies: Record<string, unknown>[] = [];
   const llm = await createModelResolver(fakeDb({ ...openaiStored, reasoningEffort: "none" }).db, {
     fetcher: async (_url, init) => {
@@ -145,4 +151,50 @@ test("an openai provider's reasoningEffort reaches its requests, and an unknown 
 
   expect(bodies[0]).toMatchObject({ reasoning_effort: "none" });
   await fails(resolve({ ...openaiStored, reasoningEffort: "turbo" }, "gpt-6-luna"));
+});
+
+// The body of the first request an openai model sends for `ref`, on a provider stored as given.
+const requestBody = async (stored: Record<string, unknown>, effort?: string) => {
+  const bodies: Record<string, unknown>[] = [];
+  const llm = await createModelResolver(fakeDb(stored).db, {
+    fetcher: async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return Response.json({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] });
+    },
+  })({ providerId, model: "gpt-6-luna", ...(effort && { reasoningEffort: effort as "low" }) });
+  for await (const _response of llm.generateContentAsync({
+    model: "gpt-6-luna",
+    contents: [{ role: "user", parts: [{ text: "hi" }] }],
+    toolsDict: {},
+    liveConnectConfig: {},
+  } as unknown as LlmRequest))
+    void _response;
+  return bodies[0]!;
+};
+
+test("a reasoning effort on the model ref overrides the provider's, which stays the default", async () => {
+  const openai = {
+    name: "OpenAI",
+    kind: "openai",
+    enabled: true,
+    apiKey: KEY,
+    models: ["gpt-6-luna"],
+  };
+  expect(await requestBody({ ...openai, reasoningEffort: "none" }, "high")).toMatchObject({
+    reasoning_effort: "high",
+  });
+  expect(await requestBody({ ...openai, reasoningEffort: "none" })).toMatchObject({
+    reasoning_effort: "none",
+  });
+  expect(await requestBody(openai, "low")).toMatchObject({ reasoning_effort: "low" });
+  expect(await requestBody(openai)).not.toHaveProperty("reasoning_effort");
+});
+
+test("a google provider ignores a reasoning effort on the model ref", async () => {
+  const llm = await createModelResolver(fakeDb(stored).db)({
+    providerId,
+    model: "gemini-2.5-flash",
+    reasoningEffort: "high",
+  });
+  expect(llm).toBeInstanceOf(Gemini);
 });

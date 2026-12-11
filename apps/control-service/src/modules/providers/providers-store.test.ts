@@ -220,6 +220,33 @@ describe("providers store", () => {
     expect(isDeleteSentinel(lastUpdates.at(-1)?.baseUrl)).toBe(true);
   });
 
+  test("stores reasoningEffort, clears it with null, and omits an unknown stored value", async () => {
+    const { firestore, lastUpdates } = fakeDb({
+      "bad-id": {
+        name: "Bad",
+        kind: "openai",
+        reasoningEffort: "turbo",
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    });
+    const store = createProvidersStore(firestore);
+
+    const created = await store.create({ name: "OpenAI", kind: "openai", reasoningEffort: "none" });
+    expect(created.reasoningEffort).toBe("none");
+    expect((await store.get(created.providerId))?.reasoningEffort).toBe("none");
+
+    expect(
+      (await store.update(created.providerId, { reasoningEffort: "low" }))?.reasoningEffort,
+    ).toBe("low");
+    expect(
+      (await store.update(created.providerId, { reasoningEffort: null }))?.reasoningEffort,
+    ).toBeUndefined();
+    expect(isDeleteSentinel(lastUpdates.at(-1)?.reasoningEffort)).toBe(true);
+
+    expect((await store.get("bad-id"))?.reasoningEffort).toBeUndefined();
+  });
+
   test("deletes existing provider and returns false when missing", async () => {
     const { firestore } = fakeDb();
     const store = createProvidersStore(firestore);

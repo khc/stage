@@ -1,12 +1,16 @@
 import { z } from "zod";
 
+import { reasoningEfforts } from "./reasoning-effort";
+
 // The provider kinds a job can run: ADK has a model for each.
 export const RUNNABLE_KINDS = ["google", "google-express", "openai"] as const;
 
-// A model chosen on a saved provider; the choice carries ids only, never a key.
+// A model chosen on a saved provider; the choice carries ids only, never a key. A reasoning effort
+// overrides the provider's own for an openai provider; the other kinds ignore it.
 export const modelRefSchema = z.object({
   providerId: z.uuid(),
   model: z.string().trim().min(1).max(200),
+  reasoningEffort: z.enum(reasoningEfforts).optional(),
 });
 export type ModelRef = z.infer<typeof modelRefSchema>;
 

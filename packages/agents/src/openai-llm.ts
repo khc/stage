@@ -18,9 +18,7 @@ import {
   type OutboundFetcher,
 } from "@stage/http/outbound-url";
 
-// What OpenAI accepts as `reasoning_effort`; a model supports only some of them.
-export const reasoningEfforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-export type ReasoningEffort = (typeof reasoningEfforts)[number];
+import type { ReasoningEffort } from "./reasoning-effort";
 
 export type OpenAiLlmOptions = {
   model: string;

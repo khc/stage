@@ -1,13 +1,17 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import type { Provider } from "@/lib/api";
 
 import {
+  modelKey,
   modelOptions,
   needsSwitchConfirmation,
+  pickedEffort,
   pickedModel,
   sameModel,
+  supportsEffort,
   usableModel,
+  withEffort,
 } from "./models";
 
 const express = {
@@ -55,6 +59,7 @@ test("options are labelled Provider · model and carry the ref", () => {
     {
       ref: { providerId: openrouter.providerId, model: "openai/gpt-4o" },
       label: "OpenRouter · openai/gpt-4o",
+      supportsEffort: true,
     },
   ]);
   expect(modelOptions([])).toEqual([]);
@@ -97,4 +102,47 @@ test("a message box shows the user's pick for this chat, else the task default w
   expect(pickedModel({ key: "t1", model: other }, "t1", options, def)).toEqual(other);
   expect(pickedModel(null, "t1", options, other)).toBeUndefined();
   expect(pickedModel(null, "t1", [], def)).toBeUndefined();
+});
+
+describe("the reasoning effort of a message", () => {
+  const openai = {
+    providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11",
+    name: "OpenAI",
+    kind: "openai",
+    enabled: true,
+    hasApiKey: true,
+    models: ["gpt-6-luna"],
+    createdAt: 2,
+    updatedAt: 2,
+  } as Provider;
+  const options = modelOptions([express, openai]);
+  const google = options[0]!.ref;
+  const gpt = options[1]!.ref;
+
+  test("only an openai model supports it; no model does not", () => {
+    expect(supportsEffort(options, gpt)).toBe(true);
+    expect(supportsEffort(options, google)).toBe(false);
+    expect(supportsEffort(options, undefined)).toBe(false);
+    expect(supportsEffort(options, { providerId: "gone", model: "m" })).toBe(false);
+  });
+
+  test("withEffort adds it to a model, and leaves the model's identity alone", () => {
+    expect(withEffort(gpt, "high")).toEqual({ ...gpt, reasoningEffort: "high" });
+    expect(withEffort(gpt, undefined)).toBe(gpt);
+    expect(withEffort(undefined, "high")).toBeUndefined();
+    expect(sameModel(withEffort(gpt, "high"), gpt)).toBe(true);
+    expect(modelKey(withEffort(gpt, "high")!)).toBe(modelKey(gpt));
+    expect(needsSwitchConfirmation(true, gpt, withEffort(gpt, "low"))).toBe(false);
+  });
+
+  test("the pick for this chat wins, even Default; else the fallback; none on a model without support", () => {
+    expect(pickedEffort(null, "c", options, gpt, "low")).toBe("low");
+    expect(pickedEffort({ key: "c", effort: "high" }, "c", options, gpt, "low")).toBe("high");
+    expect(pickedEffort({ key: "c", effort: undefined }, "c", options, gpt, "low")).toBeUndefined();
+    expect(pickedEffort({ key: "other", effort: "high" }, "c", options, gpt, "low")).toBe("low");
+    expect(pickedEffort({ key: "c", effort: "high" }, "c", options, google, "low")).toBeUndefined();
+    expect(pickedEffort({ key: "c", effort: "high" }, "c", options, undefined)).toBeUndefined();
+    // Back on an openai model, the pick is still there.
+    expect(pickedEffort({ key: "c", effort: "high" }, "c", options, gpt)).toBe("high");
+  });
 });

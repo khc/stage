@@ -200,6 +200,30 @@ test("executeNewChatSend gives the new task its default model and starts the ses
   expect(Object.keys(create.mock.calls[0]![0] as object)).not.toContain("defaultModel");
 });
 
+test("executeNewChatSend carries the reasoning effort of the model to the task and the session", async () => {
+  const create = mock(async (_input: unknown) => ({ taskId: "task-9" }));
+  const startSession = mock(async (_t: string, _m: string, _model?: unknown) => ({
+    operation: "op",
+    sessionId: "s-9",
+  }));
+  const model = {
+    providerId: "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10",
+    model: "gpt-6-luna",
+    reasoningEffort: "none" as const,
+  };
+  await executeNewChatSend({
+    client: { create, uploadDocument: mock(), startSession } as never,
+    pending: null,
+    setPending: () => {},
+    target: { jobName: "job" },
+    message: "Hi",
+    files: [],
+    model,
+  });
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ defaultModel: model }));
+  expect(startSession).toHaveBeenCalledWith("task-9", "Hi", model);
+});
+
 const userTurn = (id: string, text: string): ChatTurn => ({ id, kind: "user", text });
 const reply: ChatTurn = {
   id: "a1",

@@ -146,6 +146,23 @@ describe("providers service", () => {
     void update;
   });
 
+  test("passes reasoningEffort through on create and update, and null clears it", async () => {
+    const { service, create, update } = setup();
+
+    await service.create({ name: "OpenAI", kind: "openai", reasoningEffort: "none" });
+    expect(create).toHaveBeenCalledWith({
+      name: "OpenAI",
+      kind: "openai",
+      reasoningEffort: "none",
+    });
+
+    await service.update(sample.providerId, { reasoningEffort: "high" });
+    expect(update).toHaveBeenLastCalledWith(sample.providerId, { reasoningEffort: "high" });
+
+    await service.update(sample.providerId, { reasoningEffort: null });
+    expect(update).toHaveBeenLastCalledWith(sample.providerId, { reasoningEffort: null });
+  });
+
   test("wraps store failures in DependencyError('provider_error')", async () => {
     const { service } = setup({
       list: async () => {

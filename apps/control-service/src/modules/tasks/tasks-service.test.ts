@@ -158,6 +158,9 @@ describe("tasks service run", () => {
         agentRegistry: { list: async () => [] },
         cloudRunJobs: { run: runJob },
         sessionsStore: { create, delete: del, get, queueMessage, clearMessage, failRun },
+        providersStore: {
+          get: async () => ({ enabled: true, kind: "openai", models: ["gpt-6-luna"] }),
+        },
         allowedJobs: overrides.allowedJobs,
         agentServices: overrides.agentServices,
       } as unknown as TasksServiceDeps,
@@ -241,6 +244,17 @@ describe("tasks service run", () => {
     const { service, runJob } = setupRun({ queue: async () => false });
     expect(await service.run(taskId, resume)).toEqual({ status: "session_not_found" });
     expect(runJob).not.toHaveBeenCalled();
+  });
+
+  test("a resume with a model queues the whole model ref, reasoning effort included", async () => {
+    const { service, queueMessage } = setupRun();
+    const model = {
+      providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11",
+      model: "gpt-6-luna",
+      reasoningEffort: "none" as const,
+    };
+    expect(await service.run(taskId, { ...resume, model })).toMatchObject({ status: "started" });
+    expect(queueMessage).toHaveBeenCalledWith(taskId, "s1", "answer", model);
   });
 
   test("a running session, or a message still waiting, stops the resume before the job", async () => {

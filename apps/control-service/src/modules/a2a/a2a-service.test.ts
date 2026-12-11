@@ -324,6 +324,13 @@ describe("a2a service", () => {
       expect(create).toHaveBeenCalledWith(expect.objectContaining({ defaultModel: ref }));
     });
 
+    test("a reasoning effort named with the model is kept", async () => {
+      const { service, create } = setup();
+      const withEffort = { ...ref, reasoningEffort: "low" };
+      await call(service, send(text("hi"), true, { "stage:model": withEffort }));
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ defaultModel: withEffort }));
+    });
+
     test.each([
       ["no model", undefined],
       ["a model of the wrong shape", { "stage:model": "mercury-3" }],
