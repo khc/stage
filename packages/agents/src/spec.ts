@@ -20,6 +20,8 @@ export type AgentSpec = {
   outputSchema: z.ZodType;
   // The run modes the agent supports; unset means job only.
   modes?: RunMode[];
+  // How the UI titles the agent, 1 to 64 characters; saved when the image registers.
+  displayName?: string;
 };
 
 // The agents one job image holds. A task selects one by its `agentName`;
@@ -31,7 +33,7 @@ export type AgentSet = {
   displayName?: string;
 };
 
-export const jobDisplayNameSchema = z.string().trim().min(1).max(64);
+export const displayNameSchema = z.string().trim().min(1).max(64);
 
 const toJsonSchema = (schema: z.ZodType): JsonSchema => {
   const { $schema: _schema, ...rest } = z.toJSONSchema(schema);
@@ -42,6 +44,7 @@ export const describeAgents = (agents: Record<string, AgentSpec>): AgentInfo[] =
   Object.entries(agents).map(([name, spec]): AgentInfo => {
     const info: AgentInfo = { name };
     if (spec.agent.description) info.description = spec.agent.description;
+    if (spec.displayName !== undefined) info.displayName = spec.displayName;
     info.inputSchema = toJsonSchema(spec.inputSchema);
     info.outputSchema = toJsonSchema(spec.outputSchema);
     if (spec.modes) info.modes = spec.modes;

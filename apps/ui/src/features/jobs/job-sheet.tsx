@@ -15,7 +15,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { jobDetails, jobEnvNames, jobLabel, shortJobName, type Job, type Task } from "@/lib/api";
+import {
+  agentLabel,
+  jobDetails,
+  jobEnvNames,
+  jobLabel,
+  shortJobName,
+  type Job,
+  type Task,
+} from "@/lib/api";
 import { useNav } from "@/lib/nav";
 
 import {
@@ -138,7 +146,10 @@ function JobDetails({
               <article key={agent.name} className="flex flex-col gap-2 rounded-lg border p-3">
                 <h3 className="flex items-center gap-1.5 font-medium">
                   <Workflow className="size-3.5" />
-                  {agent.name}
+                  {agentLabel(agent)}
+                  {agentLabel(agent) !== agent.name && (
+                    <code className="text-xs font-normal text-muted-foreground">{agent.name}</code>
+                  )}
                 </h3>
                 {agent.description && (
                   <p className="text-sm text-muted-foreground">{agent.description}</p>

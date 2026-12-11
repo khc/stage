@@ -165,6 +165,31 @@ test("listAll returns the job display name only for documents that have one", as
   ]);
 });
 
+test("stores an agent's display name only when it has one, and reads it back", async () => {
+  const { db, batch } = registerSetup([]);
+  await createAgentRegistry(db).register("my-job", [
+    { name: "a", displayName: "Agent A" },
+    { name: "b" },
+  ]);
+  const sets = batch.set.mock.calls as [unknown, Record<string, unknown>][];
+  expect(sets[0]![1].displayName).toBe("Agent A");
+  expect(sets[1]![1]).not.toHaveProperty("displayName");
+
+  const docs = [
+    { jobName: "j", name: "a", displayName: "Agent A" },
+    { jobName: "j", name: "b" },
+    { jobName: "j", name: "c", displayName: 3 },
+  ].map((d) => ({ get: (f: string) => (d as Record<string, unknown>)[f] }));
+  const where = mock((..._a: unknown[]) => ({ get: async () => ({ docs }) }));
+  const db2 = { collection: () => ({ where, get: async () => ({ docs }) }) } as never;
+  expect(await createAgentRegistry(db2).list("j")).toEqual([
+    { name: "a", displayName: "Agent A" },
+    { name: "b" },
+    { name: "c" },
+  ]);
+  expect((await createAgentRegistry(db2).listAll())[0]).toMatchObject({ displayName: "Agent A" });
+});
+
 test("stores modes only when set and non-empty, and reads back the valid ones", async () => {
   const { db, batch } = registerSetup([]);
   await createAgentRegistry(db).register("my-job", [

@@ -6,6 +6,8 @@ import { runModeSchema, type RunMode } from "./run-mode";
 export type JsonSchema = Record<string, unknown>;
 export type AgentInfo = {
   name: string;
+  // How the UI titles the agent; the technical `name` is its identifier.
+  displayName?: string;
   description?: string;
   inputSchema?: JsonSchema;
   outputSchema?: JsonSchema;
@@ -41,6 +43,8 @@ const parseModes = (value: unknown): RunMode[] =>
 
 const toAgentInfo = (doc: { get: (field: string) => unknown }): AgentInfo => {
   const info: AgentInfo = { name: doc.get("name") as string };
+  const displayName = doc.get("displayName");
+  if (typeof displayName === "string") info.displayName = displayName;
   const description = doc.get("description");
   if (description !== undefined) info.description = description as string;
   const inputSchema = parseSchema(doc.get("inputSchema"));
@@ -81,17 +85,20 @@ export const createAgentRegistry = (
     for (const doc of stored.docs) if (!keep.has(doc.get("name"))) batch.delete(doc.ref);
     // Schemas are stored as JSON text: Firestore restricts nested arrays and
     // some key names that JSON Schema can contain.
-    for (const { name, description, inputSchema, outputSchema, modes } of agents)
+    for (const agent of agents) {
+      const { name, description, inputSchema, outputSchema, modes } = agent;
       batch.set(collection.doc(`${jobName}:${name}`), {
         jobName,
         name,
         ...(displayName && { jobDisplayName: displayName }),
+        ...(agent.displayName && { displayName: agent.displayName }),
         ...(description && { description }),
         ...(inputSchema && { inputSchema: JSON.stringify(inputSchema) }),
         ...(outputSchema && { outputSchema: JSON.stringify(outputSchema) }),
         ...(modes?.length && { modes }),
         registeredAt: Date.now(),
       });
+    }
     await batch.commit();
   },
 });

@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { jobLabel, shortJobName, type Job } from "@/lib/api";
+import { agentLabel, jobLabel, shortJobName, type Job } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { useJobs, useTasks } from "@/lib/queries";
 
@@ -73,7 +73,7 @@ function JobAgents({ row }: { row: JobRow }) {
       {agents.map((agent) => (
         <Badge key={agent.name} variant="secondary" className="font-mono" title={agent.description}>
           <Workflow />
-          {agent.name}
+          {agentLabel(agent)}
         </Badge>
       ))}
     </div>

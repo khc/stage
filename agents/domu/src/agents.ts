@@ -7,10 +7,11 @@ import { heatingAnalysisRequestSchema, heatingCurveAnalystResponseSchema } from 
 
 export const agentSet: AgentSet = {
   defaultAgent: heatingCurveAnalyst.name,
-  displayName: "Home assistant",
+  displayName: "DOMU",
   agents: {
     [heatingCurveAnalyst.name]: {
       agent: heatingCurveAnalyst,
+      displayName: "Heating curve analyst",
       inputSchema: heatingAnalysisRequestSchema,
       // The merged response, not the model's advice: `afterAgentCallback` replaces the reply.
       outputSchema: heatingCurveAnalystResponseSchema,
@@ -19,6 +20,7 @@ export const agentSet: AgentSet = {
     },
     [homeAssistant.name]: {
       agent: homeAssistant,
+      displayName: "Home assistant",
       // A chat: any message in, free text out, answered while the caller waits.
       inputSchema: z.string(),
       outputSchema: z.string(),

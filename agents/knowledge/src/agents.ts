@@ -29,6 +29,7 @@ export const agentSet: AgentSet = {
   agents: {
     [knowledgeAgent.name]: {
       agent: knowledgeAgent,
+      displayName: "Knowledge assistant",
       inputSchema: z.string().describe("A question about the documentation, in plain text."),
       outputSchema: knowledgeOutput,
       // Quick runs on the agent service, workflow runs as a job (`agent_service_apps` in infra).
@@ -36,6 +37,7 @@ export const agentSet: AgentSet = {
     },
     [imdbAgent.name]: {
       agent: imdbAgent,
+      displayName: "IMDb assistant",
       inputSchema: z.string().describe("A question about films, series or people, in plain text."),
       outputSchema: knowledgeOutput,
       // Quick runs on the agent service, workflow runs as a job (`agent_service_apps` in infra).
@@ -43,6 +45,7 @@ export const agentSet: AgentSet = {
     },
     [terytAgent.name]: {
       agent: terytAgent,
+      displayName: "TERYT assistant",
       inputSchema: z
         .string()
         .describe("A question about Polish municipalities, localities or streets, in plain text."),
@@ -52,6 +55,7 @@ export const agentSet: AgentSet = {
     },
     [discoveryAgent.name]: {
       agent: discoveryAgent,
+      displayName: "Discovery assistant",
       inputSchema: z
         .string()
         .describe(

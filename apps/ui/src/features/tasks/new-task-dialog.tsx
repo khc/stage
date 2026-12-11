@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AgentContract } from "@/features/jobs/agents";
 import { ModelPicker } from "@/features/models/model-picker";
 import {
+  agentLabel,
   api,
   buildPrompt,
   inputExample,
@@ -192,7 +193,7 @@ export function NewTaskForm({
           disabled={!jobName}
           items={[
             { value: DEFAULT_AGENT, label: "Default agent" },
-            ...jobAgents.map((agent) => ({ value: agent.name, label: agent.name })),
+            ...jobAgents.map((agent) => ({ value: agent.name, label: agentLabel(agent) })),
           ]}
           onValueChange={(next) => {
             setAgentName(next === DEFAULT_AGENT ? "" : (next ?? ""));
@@ -206,7 +207,7 @@ export function NewTaskForm({
             <SelectItem value={DEFAULT_AGENT}>Default agent</SelectItem>
             {jobAgents.map((agent) => (
               <SelectItem key={agent.name} value={agent.name}>
-                {agent.name}
+                {agentLabel(agent)}
                 {agent.description ? ` — ${agent.description}` : ""}
               </SelectItem>
             ))}

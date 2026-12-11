@@ -8,6 +8,7 @@ import {
   inputExample,
   jobDetails,
   jobEnvNames,
+  agentLabel,
   jobLabel,
   lastOutput,
   buildPrompt,
@@ -578,4 +579,10 @@ test("jobLabel shows the display name, else the short job name", () => {
   expect(jobLabel({ name, displayName: "Poet" } as Job)).toBe("Poet");
   expect(jobLabel({ name } as Job)).toBe("poet-agents");
   expect(jobLabel({ name, displayName: "" } as Job)).toBe("poet-agents");
+});
+
+test("agentLabel shows the display name, else the technical agent name", () => {
+  expect(agentLabel({ name: "haiku-poet", displayName: "Haiku poet" })).toBe("Haiku poet");
+  expect(agentLabel({ name: "haiku-poet" })).toBe("haiku-poet");
+  expect(agentLabel({ name: "haiku-poet", displayName: "" })).toBe("haiku-poet");
 });

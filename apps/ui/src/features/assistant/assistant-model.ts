@@ -1,5 +1,6 @@
 import { freeTextInputHint } from "@/features/tasks/session-parts";
 import {
+  agentLabel,
   jobLabel,
   parseJsonObject,
   shortJobName,
@@ -184,7 +185,7 @@ export function buildTargetOptions(
       options.push({
         ...target,
         id,
-        label: targetLabel(target),
+        label: agentLabel(agent),
         jobLabel: jobLabel(job),
         description: agent.description,
         isOrchestrator: isOrchestratorLike(agent.name) || id === defaultId,

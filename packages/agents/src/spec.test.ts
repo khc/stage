@@ -48,6 +48,20 @@ test("describeAgents publishes JSON Schema without $schema", () => {
   ]);
 });
 
+test("describeAgents publishes an agent's display name only when it sets one", () => {
+  const [named, plain] = describeAgents({
+    named: { ...text, displayName: "Named agent" },
+    plain: text,
+  });
+  expect(named).toMatchObject({ name: "named", displayName: "Named agent" });
+  expect(plain).not.toHaveProperty("displayName");
+  // An empty name is published as set, so registration can reject it.
+  expect(describeAgents({ blank: { ...text, displayName: "" } })[0]).toHaveProperty(
+    "displayName",
+    "",
+  );
+});
+
 test("checkInput accepts any text for free-text agents and validates JSON for structured ones", () => {
   expect(() => checkInput(text, "anything at all")).not.toThrow();
   expect(() => checkInput(structured, '{"n":1}')).not.toThrow();

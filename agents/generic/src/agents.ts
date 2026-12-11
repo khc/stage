@@ -39,10 +39,11 @@ export const assistantAgent = new LlmAgent({
 
 export const agentSet: AgentSet = {
   defaultAgent: assistantAgent.name,
-  displayName: "Generic assistant",
+  displayName: "Generic assistants",
   agents: {
     [assistantAgent.name]: {
       agent: assistantAgent,
+      displayName: "Assistant",
       inputSchema: z.string().describe("A question or request, in plain text."),
       outputSchema: z.string().describe("The assistant's plain-text reply."),
       // A question is quick; a long request can run as a background workflow.
@@ -50,6 +51,7 @@ export const agentSet: AgentSet = {
     },
     [documentAnalyserAgent.name]: {
       agent: documentAnalyserAgent,
+      displayName: "Document analyser",
       inputSchema: documentAnalyserInput,
       outputSchema: documentAnalyserOutput,
     },

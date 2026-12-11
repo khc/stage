@@ -28,6 +28,16 @@ test("the jobs table has a row per job and a footer with the count and refresh r
   expect(html).toContain("Refreshes every 15 seconds");
 });
 
+test("the jobs table badges a registered agent by its display name", async () => {
+  const html = await renderWithApp(<JobsTable />, [
+    [["jobs"], { jobs: [job("poet-agents")] }],
+    [["tasks"], { tasks: [] }],
+    [["agents", "poet-agents"], { agents: [{ name: "haiku-poet", displayName: "Haiku poet" }] }],
+  ]);
+  expect(html).toContain("Haiku poet");
+  expect(html).not.toContain(">haiku-poet<");
+});
+
 test("jobMatches finds a job by its display name or its technical name", () => {
   const row = { label: "Poet", name: "poet-agents" };
   expect(jobMatches(row, "poet")).toBe(true);

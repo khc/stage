@@ -9,7 +9,7 @@ import type { RunMode } from "./run-mode";
 import { appName, createRunAgent, userId, type ResolveRunModel, type RunAgent } from "./runtime";
 import { createServeHandler, type RunTaskInput } from "./serve";
 import { FirestoreSessionService } from "./session-service";
-import { describeAgents, jobDisplayNameSchema, type AgentSet } from "./spec";
+import { describeAgents, displayNameSchema, type AgentSet } from "./spec";
 import { createGetTask, promptSchema, type GetTask } from "./task-contract";
 
 // The next message of a session being resumed; the service queues it in Firestore.
@@ -141,14 +141,25 @@ export const registerMain = async (
     console.error("JOB_NAME is required to register agents");
     return 1;
   }
-  const name = displayName === undefined ? undefined : jobDisplayNameSchema.safeParse(displayName);
+  const name = displayName === undefined ? undefined : displayNameSchema.safeParse(displayName);
   if (name && !name.success) {
     console.error("Invalid display name");
     return 1;
   }
+  // An agent's display name is stored trimmed; one that does not parse fails the registration.
+  const named: AgentInfo[] = [];
+  for (const agent of agents) {
+    const parsed =
+      agent.displayName === undefined ? undefined : displayNameSchema.safeParse(agent.displayName);
+    if (parsed && !parsed.success) {
+      console.error(`Invalid display name for agent "${agent.name}"`);
+      return 1;
+    }
+    named.push(parsed ? { ...agent, displayName: parsed.data } : agent);
+  }
   try {
     // Without a display name `register` gets two arguments, as before.
-    const hosted = withHostedModes(env, agents);
+    const hosted = withHostedModes(env, named);
     if (name) await register(job.data, hosted, name.data);
     else await register(job.data, hosted);
     console.log(`Registered ${agents.map((a) => a.name).join(", ")}`);

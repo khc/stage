@@ -413,3 +413,14 @@ test("buildTargetOptions carries the job label of an agent option and of a job-o
   expect(options.find((o) => o.agentName === "helper")).toMatchObject({ jobLabel: "Worker" });
   expect(options.find((o) => o.jobName === "bare")).toMatchObject({ jobLabel: "bare" });
 });
+
+test("buildTargetOptions labels an agent by its display name and keeps its identifiers technical", () => {
+  const [option] = buildTargetOptions([job("poet")], {
+    poet: [{ name: "haiku-poet", displayName: "Haiku poet" }],
+  });
+  expect(option).toMatchObject({
+    id: targetKey({ jobName: "poet", agentName: "haiku-poet" }),
+    agentName: "haiku-poet",
+    label: "Haiku poet",
+  });
+});
