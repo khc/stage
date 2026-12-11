@@ -136,8 +136,8 @@ test("AssistantComposer shows the model picker with the chosen model, and hides 
     onAttachFiles: () => {},
   };
   const modelOptions = [
-    { ref: { providerId: "p", model: "flash" }, label: "Express · flash" },
-    { ref: { providerId: "p", model: "pro" }, label: "Express · pro" },
+    { ref: { providerId: "p", model: "flash" }, label: "Express · flash", provider: "Express" },
+    { ref: { providerId: "p", model: "pro" }, label: "Express · pro", provider: "Express" },
   ];
   const withModels = renderToStaticMarkup(
     <AssistantComposer
@@ -169,10 +169,11 @@ test("AssistantComposer shows the reasoning effort picker only for a model that 
     onEffortChange: () => {},
   };
   const modelOptions = [
-    { ref: { providerId: "p", model: "flash" }, label: "Express · flash" },
+    { ref: { providerId: "p", model: "flash" }, label: "Express · flash", provider: "Express" },
     {
       ref: { providerId: "o", model: "gpt-6-luna" },
       label: "OpenAI · gpt-6-luna",
+      provider: "OpenAI",
       supportsEffort: true as const,
     },
   ];
@@ -208,7 +209,9 @@ test("AssistantComposer shows the agent and model pickers as the same pill, and 
       { id: '["poet"]', label: "poet" },
     ] as AssistantTargetOption[],
     onTargetChange: () => {},
-    modelOptions: [{ ref: { providerId: "p", model: "flash" }, label: "Express · flash" }],
+    modelOptions: [
+      { ref: { providerId: "p", model: "flash" }, label: "Express · flash", provider: "Express" },
+    ],
     onModelChange: () => {},
     onAttachFiles: () => {},
   };

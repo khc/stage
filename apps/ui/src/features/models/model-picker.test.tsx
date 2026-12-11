@@ -7,9 +7,9 @@ import type { ModelOption } from "@/lib/models";
 import { ModelPicker, SwitchModelDialog, switchModelCopy } from "./model-picker";
 
 const options: ModelOption[] = [
-  { ref: { providerId: "p1", model: "flash" }, label: "Express · flash" },
-  { ref: { providerId: "p1", model: "pro" }, label: "Express · pro" },
-  { ref: { providerId: "p2", model: "gpt-4o" }, label: "OpenAI · gpt-4o" },
+  { ref: { providerId: "p1", model: "flash" }, label: "Express · flash", provider: "Express" },
+  { ref: { providerId: "p1", model: "pro" }, label: "Express · pro", provider: "Express" },
+  { ref: { providerId: "p2", model: "gpt-4o" }, label: "OpenAI · gpt-4o", provider: "OpenAI" },
 ];
 
 test("the picker shows the selected model, or Job default when none is selected", () => {

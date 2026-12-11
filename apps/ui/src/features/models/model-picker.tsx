@@ -1,5 +1,5 @@
 import { Cpu } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { PillSelectTrigger } from "@/components/pill-select-trigger";
 import {
@@ -15,12 +15,16 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import type { ModelRef } from "@/lib/api";
 import { modelKey, needsSwitchConfirmation, type ModelOption } from "@/lib/models";
+import { groupOptions } from "@/lib/select-groups";
 import { cn } from "@/lib/utils";
 
 const NONE = "__none";
@@ -130,10 +134,18 @@ export function ModelPicker({
         </Trigger>
         <SelectContent align="start" className="min-w-72">
           <SelectItem value={NONE}>Job default</SelectItem>
-          {options.map((o) => (
-            <SelectItem key={modelKey(o.ref)} value={modelKey(o.ref)}>
-              {o.label}
-            </SelectItem>
+          {groupOptions(options, (o) => o.provider).map((group) => (
+            <Fragment key={group.label}>
+              <SelectSeparator />
+              <SelectGroup>
+                <SelectLabel>{group.label}</SelectLabel>
+                {group.options.map((o) => (
+                  <SelectItem key={modelKey(o.ref)} value={modelKey(o.ref)}>
+                    {o.ref.model}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </Fragment>
           ))}
         </SelectContent>
       </Select>

@@ -6,7 +6,8 @@ import type { Effort } from "@/lib/reasoning-effort";
 const RUNNABLE_KINDS = new Set(["google", "google-express", "openai"]);
 
 // `supportsEffort`: the provider takes a reasoning effort per message (openai providers).
-export type ModelOption = { ref: ModelRef; label: string; supportsEffort?: true };
+// `provider` is the provider's name, which the pickers group by; `label` is "Provider · model".
+export type ModelOption = { ref: ModelRef; label: string; provider: string; supportsEffort?: true };
 
 const isSelectable = (provider: Provider, model: string) =>
   provider.enabled &&
@@ -22,6 +23,7 @@ export const modelOptions = (providers: Provider[]): ModelOption[] =>
       .map((model) => ({
         ref: { providerId: provider.providerId, model },
         label: `${provider.name} · ${model}`,
+        provider: provider.name,
         supportsEffort: provider.kind === "openai" ? (true as const) : undefined,
       })),
   );

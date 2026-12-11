@@ -1,5 +1,5 @@
 import { ArrowUp, FileText, Plus, Server, X, Zap } from "lucide-react";
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 
 import { PillSelectTrigger } from "@/components/pill-select-trigger";
 import {
@@ -17,7 +17,15 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
-import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModelPicker } from "@/features/models/model-picker";
@@ -25,6 +33,7 @@ import { ReasoningEffortPicker } from "@/features/models/reasoning-effort-picker
 import type { DocumentSummary, ModelRef, RunMode } from "@/lib/api";
 import { supportsEffort, type ModelOption } from "@/lib/models";
 import type { Effort } from "@/lib/reasoning-effort";
+import { groupOptions } from "@/lib/select-groups";
 
 import {
   parseTargetKey,
@@ -102,17 +111,14 @@ export function AssistantComposer({
   const canSend =
     !!value.trim() && !!target && !disabled && !blockedHint && !isSending && !isUploading;
 
-  const selectItems = [
-    ...targetOptions.map((option) => ({ value: option.id, label: option.label })),
+  // The saved target of a job or agent that is no longer listed stays choosable under its job.
+  const choices = [
+    ...targetOptions,
     ...(target && !selectedOption
-      ? [
-          {
-            value: targetKey(target),
-            label: targetLabel(target),
-          },
-        ]
+      ? [{ id: targetKey(target), label: targetLabel(target), jobName: target.jobName }]
       : []),
   ];
+  const selectItems = choices.map((choice) => ({ value: choice.id, label: choice.label }));
 
   const hasAttachments = stagedFiles.length > 0 || documents.length > 0;
 
@@ -207,10 +213,18 @@ export function AssistantComposer({
                 <SelectValue placeholder="No agents available" />
               </PillSelectTrigger>
               <SelectContent align="start" className="min-w-80">
-                {selectItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
+                {groupOptions(choices, (choice) => choice.jobName).map((group, index) => (
+                  <Fragment key={group.label}>
+                    {index > 0 && <SelectSeparator />}
+                    <SelectGroup>
+                      <SelectLabel>{group.label}</SelectLabel>
+                      {group.options.map((choice) => (
+                        <SelectItem key={choice.id} value={choice.id}>
+                          {choice.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </Fragment>
                 ))}
               </SelectContent>
             </Select>

@@ -55,10 +55,12 @@ test("options are labelled Provider · model and carry the ref", () => {
     {
       ref: { providerId: express.providerId, model: "gemini-2.5-flash" },
       label: "Express · gemini-2.5-flash",
+      provider: "Express",
     },
     {
       ref: { providerId: openrouter.providerId, model: "openai/gpt-4o" },
       label: "OpenRouter · openai/gpt-4o",
+      provider: "OpenRouter",
       supportsEffort: true,
     },
   ]);
