@@ -51,7 +51,8 @@ Anything an agent does is shown with the AI Elements patterns, built on `Trace`.
 
 - Thinking: `ReasoningTrace`. Tool call: `ToolTrace`. A tool named `<job>__<agent>` is a delegation: `SubagentTrace`.
 - Arguments and results are shown in a `CodeBlock` (`JsonCode`), never as raw colored JSON. Plain text results are shown as text or Markdown.
-- Running steps use the `running` status (shimmer), not a custom spinner. Failed ones use `error`.
+- Running steps use the `running` status (shimmer), not a custom spinner. Failed ones use `error`. A tool or delegation whose result is an `{ error }` is a failed step with the error text in a destructive `CodeBlock`; a call still pending after its turn ended reads "did not finish" (`stepState` in `assistant-model.ts`); a thought is open while it runs. `lib/tool-result.ts` holds the readers of a result (`toolError`, `webSources`).
+- A `search_web` call is a `SearchTrace`: one line with the query and the number of sources, opening to the sources as links (http and https only).
 - Messages are `Message` with a `Bubble`; the thread is a `MessageScroller`.
 - The prompt input is an `InputGroup` with a textarea, `Attachment` chips, a `+` attach button, the agent picker as a radio `DropdownMenu` and a round send button. Enter sends and Shift+Enter adds a line; show the hint with `Kbd`.
 - The empty thread uses `Empty` and one-click starter prompts as outline `Button`s.

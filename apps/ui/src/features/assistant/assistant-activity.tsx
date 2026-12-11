@@ -4,6 +4,7 @@ import { Workflow } from "lucide-react";
 import {
   AgentValue,
   ReasoningTrace,
+  SearchTrace,
   SubagentTrace,
   ToolTrace,
   Trace,
@@ -11,12 +12,25 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
-import { parseDelegation, subagentView, type ChatTurn, type SubagentRun } from "./assistant-model";
+import {
+  parseDelegation,
+  stepState,
+  subagentView,
+  type ChatTurn,
+  type SubagentRun,
+} from "./assistant-model";
 import { useAgUiSession } from "./use-ag-ui-session";
 
 type AssistantTurn = Extract<ChatTurn, { kind: "assistant" }>;
 
 const NO_LIVE = new Set<string>();
+
+// The web search tool of @stage/tools/exa-search, whose argument is `{ query?: string }`.
+const SEARCH_TOOL = "search_web";
+const searchQuery = (args: unknown): string | undefined => {
+  const query = (args as { query?: unknown } | null | undefined)?.query;
+  return typeof query === "string" && query.trim() ? query.trim() : undefined;
+};
 
 // What a sub-agent did, streamed from its own session: its steps and its reply, as in the chat.
 function SubagentStream({ run }: { run: SubagentRun }) {
@@ -90,24 +104,32 @@ export function Activity({
       ))}
       {turn.tools.map((tool) => {
         const delegation = parseDelegation(tool.name);
-        const run = pairs?.get(tool.id);
+        const run = delegation ? pairs?.get(tool.id) : undefined;
+        const state = stepState(tool, !!active, run);
         return delegation ? (
           <SubagentTrace
             key={tool.id}
             {...delegation}
             args={tool.args}
             response={tool.response}
-            pending={tool.pending}
+            {...state}
           >
             {run && <SubagentWork run={run} live={live} />}
           </SubagentTrace>
+        ) : tool.name === SEARCH_TOOL ? (
+          <SearchTrace
+            key={tool.id}
+            query={searchQuery(tool.args)}
+            response={tool.response}
+            {...state}
+          />
         ) : (
           <ToolTrace
             key={tool.id}
             name={tool.name}
             args={tool.args}
             response={tool.response}
-            pending={tool.pending}
+            {...state}
           />
         );
       })}

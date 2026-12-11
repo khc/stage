@@ -323,12 +323,12 @@ test("AssistantThread opens a running delegation to the work of its paired run",
   expect(html).toContain("Work");
 });
 
-test("AssistantThread shows a delegation without a paired run as before", async () => {
+test("AssistantThread shows a delegation without a paired run, in a turn that ended, as not finished", async () => {
   const html = await renderThread(
     [delegationTurn("a1", "find Alien")],
     [subagentRun("child", 1, "find Predator")],
   );
-  expect(html).toContain("Delegating to");
+  expect(html).toContain("Delegation to imdb did not finish");
   expect(html).not.toContain("Work");
 });
 

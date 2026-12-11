@@ -1,5 +1,5 @@
-import { Brain, Check, Workflow, Wrench } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowUpRight, Brain, Check, CircleAlert, Globe, Workflow, Wrench } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { Markdown } from "@/components/markdown";
 import { Overline } from "@/components/states";
@@ -15,6 +15,7 @@ import {
   TraceTitle,
 } from "@/components/ui/trace";
 import { parseJsonObject } from "@/lib/api";
+import { toolError, webSources } from "@/lib/tool-result";
 
 // The agent-step rows of a turn (Reasoning, Tool), built on Trace so each step has one shape.
 export { Trace };
@@ -24,6 +25,17 @@ export function JsonCode({ value }: { value: unknown }) {
     <CodeBlock size="sm">
       <CodeBlockContent wrap className="max-h-64">
         {typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? "null")}
+      </CodeBlockContent>
+    </CodeBlock>
+  );
+}
+
+// What a failed step shows: the error text.
+function ErrorCode({ text }: { text: string }) {
+  return (
+    <CodeBlock size="sm" variant="destructive">
+      <CodeBlockContent wrap className="max-h-64">
+        {text}
       </CodeBlockContent>
     </CodeBlock>
   );
@@ -46,6 +58,8 @@ export function ReasoningTrace({
   running?: boolean;
   defaultOpen?: boolean;
 }) {
+  // Open while it runs; once the person opens or closes it, that choice stays.
+  const [open, setOpen] = useState<boolean>();
   const line = (
     <TraceLine status={running ? "running" : undefined}>
       <TraceIcon>
@@ -56,7 +70,7 @@ export function ReasoningTrace({
   );
   if (!text.trim()) return line;
   return (
-    <TraceCollapsible defaultOpen={defaultOpen}>
+    <TraceCollapsible open={open ?? (running || !!defaultOpen)} onOpenChange={setOpen}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="whitespace-pre-wrap">{text}</TraceCollapsibleContent>
     </TraceCollapsible>
@@ -68,6 +82,7 @@ export function ToolTrace({
   args,
   response,
   pending = false,
+  interrupted = false,
   defaultOpen,
   icon,
   label,
@@ -77,15 +92,28 @@ export function ToolTrace({
   args?: unknown;
   response?: unknown;
   pending?: boolean;
+  // The call never got a result: its turn ended first.
+  interrupted?: boolean;
   defaultOpen?: boolean;
   icon?: ReactNode;
   label?: string;
   description?: string;
 }) {
-  const title = label ?? `${pending ? "Calling" : "Called"} ${name}`;
+  const error = toolError(response);
+  const stopped = error !== undefined || interrupted;
+  const outcome = error !== undefined ? "failed" : "did not finish";
+  const title = stopped
+    ? label
+      ? `${label} (${outcome})`
+      : error !== undefined
+        ? `Failed ${name}`
+        : `${name} did not finish`
+    : (label ?? `${pending ? "Calling" : "Called"} ${name}`);
   const line = (
-    <TraceLine status={pending ? "running" : undefined}>
-      <TraceIcon>{icon ?? (response !== undefined ? <Check /> : <Wrench />)}</TraceIcon>
+    <TraceLine status={stopped ? "error" : pending ? "running" : undefined}>
+      <TraceIcon>
+        {stopped ? <CircleAlert /> : (icon ?? (response !== undefined ? <Check /> : <Wrench />))}
+      </TraceIcon>
       <TraceTitle>{title}</TraceTitle>
       {description && <TraceDescription>{description}</TraceDescription>}
     </TraceLine>
@@ -95,8 +123,97 @@ export function ToolTrace({
     <TraceCollapsible defaultOpen={defaultOpen}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="flex flex-col gap-2">
+        {error !== undefined && <ErrorCode text={error} />}
         {args !== undefined && <JsonCode value={args} />}
-        {response !== undefined && <JsonCode value={response} />}
+        {error === undefined && response !== undefined && <JsonCode value={response} />}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  );
+}
+
+// A `search_web` call: the sources it found, as a list of links.
+export function SearchTrace({
+  query,
+  response,
+  pending = false,
+  interrupted = false,
+  defaultOpen,
+}: {
+  query?: string;
+  response?: unknown;
+  pending?: boolean;
+  // The search never got a result: its turn ended first.
+  interrupted?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const error = toolError(response);
+  if (error !== undefined || interrupted) {
+    const line = (
+      <TraceLine status="error">
+        <TraceIcon>
+          <CircleAlert />
+        </TraceIcon>
+        <TraceTitle>
+          {error !== undefined ? "Failed to search the web" : "Web search did not finish"}
+        </TraceTitle>
+      </TraceLine>
+    );
+    if (error === undefined) return line;
+    return (
+      <TraceCollapsible defaultOpen={defaultOpen}>
+        <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+          <ErrorCode text={error} />
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    );
+  }
+  if (pending) {
+    return (
+      <TraceLine status="running">
+        <TraceIcon>
+          <Globe />
+        </TraceIcon>
+        <TraceTitle>Searching the web</TraceTitle>
+      </TraceLine>
+    );
+  }
+  const sources = webSources(response);
+  const line = (
+    <TraceLine>
+      <TraceIcon>
+        <Globe />
+      </TraceIcon>
+      <TraceTitle>{query ? `Searched the web for “${query}”` : "Searched the web"}</TraceTitle>
+      <TraceDescription>
+        {sources.length} {sources.length === 1 ? "source" : "sources"}
+      </TraceDescription>
+    </TraceLine>
+  );
+  if (!sources.length) return line;
+  return (
+    <TraceCollapsible defaultOpen={defaultOpen}>
+      <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <Trace>
+          {sources.map((source) => (
+            <a key={source.url} href={source.url} target="_blank" rel="noreferrer">
+              <TraceLine>
+                <TraceIcon>
+                  <Globe />
+                </TraceIcon>
+                <TraceTitle>
+                  {source.title}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </TraceTitle>
+                <TraceDescription>{source.host}</TraceDescription>
+                <TraceIcon>
+                  <ArrowUpRight />
+                </TraceIcon>
+              </TraceLine>
+            </a>
+          ))}
+        </Trace>
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );
@@ -150,6 +267,7 @@ export function SubagentTrace({
   args,
   response,
   pending = false,
+  interrupted = false,
   children,
 }: {
   job: string;
@@ -157,14 +275,20 @@ export function SubagentTrace({
   args?: unknown;
   response?: unknown;
   pending?: boolean;
+  // The delegation never got a result: its turn ended first.
+  interrupted?: boolean;
   // What the sub-agent did, shown above the request and the result; a step that has it starts open.
   children?: ReactNode;
 }) {
+  const error = toolError(response);
+  const stopped = error !== undefined || interrupted;
   const line = (
-    <TraceLine status={pending ? "running" : undefined}>
-      <TraceIcon>{pending ? <Workflow /> : <Check />}</TraceIcon>
+    <TraceLine status={stopped ? "error" : pending ? "running" : undefined}>
+      <TraceIcon>{stopped ? <CircleAlert /> : pending ? <Workflow /> : <Check />}</TraceIcon>
       <TraceTitle>
-        {pending ? "Delegating to" : "Delegated to"} {agent}
+        {stopped
+          ? `Delegation to ${agent} ${error !== undefined ? "failed" : "did not finish"}`
+          : `${pending ? "Delegating to" : "Delegated to"} ${agent}`}
       </TraceTitle>
       <TraceDescription>{job}</TraceDescription>
     </TraceLine>
@@ -181,7 +305,10 @@ export function SubagentTrace({
           </div>
         )}
         {args !== undefined && <Section label="Request" value={args} />}
-        {response !== undefined && <Section label="Result" value={response} markdown />}
+        {error !== undefined && <ErrorCode text={error} />}
+        {error === undefined && response !== undefined && (
+          <Section label="Result" value={response} markdown />
+        )}
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );

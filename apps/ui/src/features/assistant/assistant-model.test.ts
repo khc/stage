@@ -15,6 +15,7 @@ import {
   resolveEffectiveRunMode,
   resolveSavedTarget,
   rootChatTasks,
+  stepState,
   subagentView,
   type SubagentRun,
   type ToolActivity,
@@ -365,4 +366,41 @@ test("matchDelegations gives the run to the retry of a call that failed, not to 
   expect(pairs.has("t1")).toBe(false);
   // A failed call still takes a run that exists when nothing else wants it (a timed-out quick run).
   expect(matchDelegations([failed], runs).get("t1")?.taskId).toBe("started");
+});
+
+const step = (name: string, pending: boolean): ToolActivity => ({ id: "t", name, pending });
+
+test("stepState: a plain call still pending runs while its turn is active and is interrupted after", () => {
+  expect(stepState(step("search_docs", true), true)).toEqual({ pending: true, interrupted: false });
+  expect(stepState(step("search_docs", true), false)).toEqual({
+    pending: false,
+    interrupted: true,
+  });
+});
+
+test("stepState: a plain call with a result is neither", () => {
+  expect(stepState(step("search_docs", false), true)).toEqual({
+    pending: false,
+    interrupted: false,
+  });
+  expect(stepState(step("search_docs", false), false)).toEqual({
+    pending: false,
+    interrupted: false,
+  });
+});
+
+test("stepState: a pending delegation keeps running while its turn or its run is running", () => {
+  const delegation = step("poets__haiku", true);
+  const running = run("a", 1, { running: true });
+  const done = run("a", 1);
+  expect(stepState(delegation, true, running)).toEqual({ pending: true, interrupted: false });
+  expect(stepState(delegation, true, done)).toEqual({ pending: true, interrupted: false });
+  expect(stepState(delegation, false, running)).toEqual({ pending: true, interrupted: false });
+  expect(stepState(delegation, false, done)).toEqual({ pending: false, interrupted: true });
+});
+
+test("stepState: a delegation with no run follows its turn", () => {
+  const delegation = step("poets__haiku", true);
+  expect(stepState(delegation, true)).toEqual({ pending: true, interrupted: false });
+  expect(stepState(delegation, false)).toEqual({ pending: false, interrupted: true });
 });

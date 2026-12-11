@@ -8,6 +8,7 @@ import {
   type SessionEvent,
   type Task,
 } from "@/lib/api";
+import { toolError } from "@/lib/tool-result";
 
 import { userTurnText } from "./a2ui-action";
 
@@ -220,9 +221,7 @@ export const delegationRequest = (args: unknown): string | undefined => {
   return typeof request === "string" ? request : undefined;
 };
 
-// A call the tool rejected or that failed: its result is an `{ error }` object.
-const failedCall = ({ response }: ToolActivity) =>
-  typeof response === "object" && response !== null && "error" in response;
+const failedCall = ({ response }: ToolActivity) => toolError(response) !== undefined;
 
 // Pairs each delegation with the run of the same job, agent and request. `tools` are the calls of every
 // assistant turn in thread order, so a request repeated in two turns takes two runs, earliest first.
@@ -246,6 +245,17 @@ export const matchDelegations = (
     if (at >= 0) pairs.set(tool.id, unused.splice(at, 1)[0]!);
   }
   return pairs;
+};
+
+// A call with no result yet is running while its turn is, and interrupted once the turn has ended. A
+// delegation also keeps running while its paired run does (pass `run` for delegations only).
+export const stepState = (
+  tool: ToolActivity,
+  active: boolean,
+  run?: SubagentRun,
+): { pending: boolean; interrupted: boolean } => {
+  const running = active || !!run?.running;
+  return { pending: tool.pending && running, interrupted: tool.pending && !running };
 };
 
 // Browsers hold about 6 event streams per origin and the chat itself uses two.
