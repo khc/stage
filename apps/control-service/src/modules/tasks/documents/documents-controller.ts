@@ -86,6 +86,7 @@ export const documentsController = ({ tasksService, documentsService }: Document
               filename: t.String(),
               checksum: t.String(),
               contentType: t.String(),
+              size: t.Optional(t.Integer({ minimum: 0 })),
               content: t.String(),
             }),
           },

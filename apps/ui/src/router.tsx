@@ -289,52 +289,78 @@ function Stat({
 }
 
 const story = [
-  { icon: Layers3, word: "Tasks", rest: "define the work.", underline: "decoration-brand-1" },
-  { icon: Server, word: "Jobs", rest: "execute it.", underline: "decoration-brand-2" },
-  { icon: Terminal, word: "Sessions", rest: "tell the story.", underline: "decoration-brand-3" },
+  {
+    icon: Layers3,
+    word: "Tasks",
+    rest: "define the work.",
+    underline: "decoration-brand-1",
+    tile: "bg-brand-1/15 text-brand-1 ring-brand-1/40",
+  },
+  {
+    icon: Server,
+    word: "Jobs",
+    rest: "execute it.",
+    underline: "decoration-brand-2",
+    tile: "bg-brand-2/15 text-brand-2 ring-brand-2/40",
+  },
+  {
+    icon: Terminal,
+    word: "Sessions",
+    rest: "tell the story.",
+    underline: "decoration-brand-3",
+    tile: "bg-brand-3/15 text-brand-3 ring-brand-3/40",
+  },
 ] as const;
+
+// The icons read as the flow: a job runs a task and leaves a session.
+const flow = [story[1], story[0], story[2]] as const;
 
 // The idea of the product in one line, set in the wordmark's typeface over a wash of the palette.
 function StoryBanner() {
   return (
     <section
       aria-label="How Stage works"
-      className="relative overflow-hidden rounded-2xl border bg-card"
+      className="relative overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-md"
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-linear-to-br from-brand-1/15 via-brand-2/10 to-brand-3/15"
+        className="pointer-events-none absolute inset-0 bg-linear-to-br from-brand-1/30 via-brand-2/20 to-brand-3/30"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute -top-20 -right-12 size-60 rounded-full bg-brand-3/25 blur-3xl"
+        className="pointer-events-none absolute -top-20 -right-12 size-72 rounded-full bg-brand-3/40 blur-3xl"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute -right-24 -bottom-24 size-60 rounded-full bg-brand-4/20 blur-3xl"
+        className="pointer-events-none absolute -right-24 -bottom-24 size-72 rounded-full bg-brand-4/35 blur-3xl"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-brand-1/20 blur-3xl"
+        className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-brand-1/35 blur-3xl"
       />
-      <div className="relative flex flex-wrap items-center justify-between gap-6 px-6 py-8 md:px-10">
-        <p className="font-display text-2xl leading-snug md:text-3xl">
+      <div className="relative flex flex-wrap items-center justify-between gap-6 px-6 py-8 md:px-10 md:py-10">
+        <p className="font-display text-2xl leading-snug md:text-4xl">
           {story.map(({ word, rest, underline }) => (
             <span key={word} className="block">
-              <span className={cn("underline decoration-2 underline-offset-4", underline)}>
+              <span className={cn("underline decoration-[3px] underline-offset-[5px]", underline)}>
                 {word}
               </span>{" "}
               {rest}
             </span>
           ))}
         </p>
-        <ol aria-hidden className="flex items-center gap-3 text-primary">
-          {story.map(({ icon: Icon, word }, i) => (
-            <li key={word} className="flex items-center gap-3">
-              <span className="grid size-12 place-items-center rounded-2xl bg-card/80 shadow-sm ring-1 ring-border backdrop-blur [&_svg]:size-6">
+        <ol aria-hidden className="flex items-center gap-3">
+          {flow.map(({ icon: Icon, word, tile }, i) => (
+            <li key={word} className="flex items-center gap-4">
+              <span
+                className={cn(
+                  "grid size-14 place-items-center rounded-2xl shadow-md ring-1 backdrop-blur md:size-16 [&_svg]:size-7 md:[&_svg]:size-8",
+                  tile,
+                )}
+              >
                 <Icon />
               </span>
-              {i < story.length - 1 && <ChevronRight className="size-4 text-muted-foreground" />}
+              {i < flow.length - 1 && <ChevronRight className="size-5 text-muted-foreground" />}
             </li>
           ))}
         </ol>

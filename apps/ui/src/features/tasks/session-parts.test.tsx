@@ -12,6 +12,7 @@ import {
   RunHostBadge,
   SessionComposer,
   StructuredInputNotice,
+  TaskDocuments,
   freeTextInputHint,
   pairSessionEvents,
   sessionHeading,
@@ -268,4 +269,33 @@ test("RunBadge uses semantic success styling and StructuredInputNotice renders a
   );
   expect(notice).toContain('role="status"');
   expect(notice).toContain("structured input");
+});
+
+test("a document row shows its size after the content type, and only the type when unknown", () => {
+  const documents = [
+    {
+      documentId: "a",
+      filename: "a.pdf",
+      checksum: "a",
+      contentType: "application/pdf",
+      size: 1536,
+    },
+    { documentId: "b", filename: "b.pdf", checksum: "b", contentType: "application/pdf" },
+  ];
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <TaskDocuments
+        taskId="t1"
+        query={{
+          isPending: false,
+          isError: false,
+          error: null,
+          data: { documents },
+          refetch: () => {},
+        }}
+      />
+    </QueryClientProvider>,
+  );
+  expect(html).toContain("application/pdf · 1.5 KB");
+  expect(html).toContain(">application/pdf<");
 });

@@ -20,14 +20,6 @@ import { JsonView } from "@/components/json-view";
 import { Markdown } from "@/components/markdown";
 import { PaneSectionHeader } from "@/components/pane";
 import { CopyButton, Empty, ErrorBox, IdBadge, Loading, Overline } from "@/components/states";
-import {
-  Attachment,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentDescription,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@/components/ui/attachment";
 import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -43,6 +35,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ModelPicker } from "@/features/models/model-picker";
 import {
   api,
+  formatBytes,
   formatTime,
   lastOutput,
   parseJsonObject,
@@ -591,25 +584,27 @@ export function TaskDocuments({
           Upload a file to make its extracted content available to this task.
         </Empty>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           {query.data.documents.map((doc) => (
-            <Attachment key={doc.documentId} className="w-full">
-              <AttachmentMedia>
+            <div key={doc.documentId} className="flex items-center gap-3 rounded-lg border p-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4">
                 <FileText />
-              </AttachmentMedia>
-              <AttachmentContent>
-                <AttachmentTitle>{doc.filename}</AttachmentTitle>
-                <AttachmentDescription>{doc.contentType}</AttachmentDescription>
-              </AttachmentContent>
-              <AttachmentActions>
-                <ConfirmDelete
-                  label="Remove document"
-                  question="Remove this document?"
-                  remove={() => api.deleteDocument(taskId, doc.documentId)}
-                  onDeleted={() => void refresh()}
-                />
-              </AttachmentActions>
-            </Attachment>
+              </span>
+              <span className="min-w-0 flex-1">
+                <strong className="block truncate text-sm">{doc.filename}</strong>
+                <small className="block truncate text-muted-foreground">
+                  {doc.size === undefined
+                    ? doc.contentType
+                    : `${doc.contentType} · ${formatBytes(doc.size)}`}
+                </small>
+              </span>
+              <ConfirmDelete
+                label="Remove document"
+                question="Remove this document?"
+                remove={() => api.deleteDocument(taskId, doc.documentId)}
+                onDeleted={() => void refresh()}
+              />
+            </div>
           ))}
         </div>
       )}

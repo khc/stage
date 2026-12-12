@@ -454,7 +454,7 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
           ) : (
             <>
               <PaneSectionHeader
-                className="pt-3 pb-2"
+                className="pt-3 pb-1"
                 title="Execution sessions"
                 description="Each attempt has its own conversation."
                 action={

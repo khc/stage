@@ -5,6 +5,7 @@ import {
   type Job,
   type RunMode,
   createApi,
+  formatBytes,
   inputExample,
   jobDetails,
   jobEnvNames,
@@ -585,4 +586,14 @@ test("agentLabel shows the display name, else the technical agent name", () => {
   expect(agentLabel({ name: "haiku-poet", displayName: "Haiku poet" })).toBe("Haiku poet");
   expect(agentLabel({ name: "haiku-poet" })).toBe("haiku-poet");
   expect(agentLabel({ name: "haiku-poet", displayName: "" })).toBe("haiku-poet");
+});
+
+test("formatBytes picks a readable unit", () => {
+  expect(formatBytes(0)).toBe("0 B");
+  expect(formatBytes(1023)).toBe("1023 B");
+  expect(formatBytes(1536)).toBe("1.5 KB");
+  expect(formatBytes(320 * 1024)).toBe("320 KB");
+  expect(formatBytes(5 * 1024 * 1024)).toBe("5.0 MB");
+  expect(formatBytes(25 * 1024 * 1024)).toBe("25 MB");
+  expect(formatBytes(1024 * 1024 - 1)).toBe("1.0 MB");
 });

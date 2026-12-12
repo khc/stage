@@ -490,6 +490,18 @@ export const agentLabel = (agent: AgentInfo) => agent.displayName || agent.name;
 export const jobLabel = (job: Job) => job.displayName || shortJobName(job);
 // A job's quick service is named like the job, with `svc` in place of `job` (docs/naming-rules.md).
 export const quickServiceName = (jobName: string) => jobName.replace(/--job-/, "--svc-");
+// A byte count for people: 1.5 MB, 320 KB, 12 B.
+export const formatBytes = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (Math.round(value) >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+};
 // ADK records event/session timestamps in milliseconds in this repository.
 export const formatTime = (timestamp: number) =>
   new Date(timestamp).toLocaleString(undefined, {

@@ -29,6 +29,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("documents store", () => {
         filename: "a.txt",
         checksum: HELLO,
         contentType: "text/plain",
+        size: 5,
       });
       await docs.create(t2, file("hello", "other-name.txt"));
       expect(extracted).toEqual(["a.txt"]);
@@ -48,6 +49,31 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("documents store", () => {
         firestore.collection("tasks").doc(t2).delete(),
         firestore.collection("documents").doc(HELLO).delete(),
       ]);
+      await firestore.terminate();
+    }
+  });
+
+  test("re-uploading a document stored without a size records it", async () => {
+    const firestore = new Firestore();
+    const extractClient = {
+      extract: async () => ({ content: "text:hello", mimeType: "text/plain" }),
+    };
+    const docs = createDocumentsStore({ firestore, extractClient });
+    const taskId = crypto.randomUUID();
+    const stored = firestore.collection("documents").doc(HELLO);
+    try {
+      await firestore.collection("tasks").doc(taskId).set({ documents: [] });
+      await stored.set({
+        filename: "a.txt",
+        checksum: HELLO,
+        contentType: "text/plain",
+        content: "text:hello",
+      });
+      expect((await docs.create(taskId, file("hello"))).size).toBe(5);
+      expect((await stored.get()).get("size")).toBe(5);
+      expect((await docs.list(taskId))[0]?.size).toBe(5);
+    } finally {
+      await Promise.all([firestore.collection("tasks").doc(taskId).delete(), stored.delete()]);
       await firestore.terminate();
     }
   });

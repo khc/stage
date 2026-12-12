@@ -8,6 +8,8 @@ export type DocumentSummary = {
   filename: string;
   checksum: string;
   contentType: string;
+  // Bytes of the uploaded file; absent on documents stored before it was recorded.
+  size?: number;
 };
 export type StoredDocument = DocumentSummary & { content: string };
 
@@ -32,6 +34,7 @@ const toDocumentSummary = (id: string, data: FirebaseFirestore.DocumentData): Do
   filename: data.filename,
   checksum: data.checksum,
   contentType: data.contentType,
+  ...(typeof data.size === "number" && { size: data.size }),
 });
 
 const sha256 = (bytes: Uint8Array) => new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
@@ -82,11 +85,14 @@ export const createDocumentsStore = ({
         if (Buffer.byteLength(content) > MAX_CONTENT_BYTES) throw new DocumentTooLargeError();
         data = { filename: file.name, checksum, contentType: mimeType || file.type, content };
       }
+      // The same bytes always have the same size, so a document stored without one learns it here.
+      const stored = { ...data, size: file.size };
       // Storing and linking are one transaction: a release that deleted the document since
       // it was read cannot leave the task pointing at nothing.
-      const stored = data;
       await firestore.runTransaction(async (tx) => {
-        if (!(await tx.get(ref)).exists) tx.set(ref, stored);
+        const snap = await tx.get(ref);
+        if (!snap.exists) tx.set(ref, stored);
+        else if (snap.get("size") === undefined) tx.update(ref, { size: file.size });
         tx.update(tasks.doc(taskId), {
           documents: FieldValue.arrayUnion({ documentId: checksum }),
         });

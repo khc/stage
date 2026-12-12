@@ -17,7 +17,9 @@ module "platform" {
   use_vertexai          = var.use_vertexai
   deletion_protection   = false
   extract_ingress       = "INGRESS_TRAFFIC_ALL"
-  service_ingress       = "INGRESS_TRAFFIC_ALL"
+  # PDF extraction needs more than the 512Mi default; the container was OOM-killed on a PDF.
+  extract_resources = { memory = "2Gi" }
+  service_ingress   = "INGRESS_TRAFFIC_ALL"
   # Quick hosts: each agent image also runs as a service. Floci has no IAM, so ingress is open here.
   agent_service_apps    = var.agent_service_apps
   agent_service_ingress = "INGRESS_TRAFFIC_ALL"
