@@ -690,6 +690,7 @@ describe("OpenAiLlm on the Responses API", () => {
           type: "json_schema",
           name: "response",
           schema: { type: "object", properties: { answer: { type: "string" } } },
+          strict: false,
         },
       },
       reasoning: { effort: "low" },

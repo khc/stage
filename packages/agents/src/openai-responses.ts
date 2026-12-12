@@ -95,7 +95,8 @@ export type ResponsesBodyInput = {
 };
 
 // `store: false` keeps the conversation off OpenAI's servers, as /chat/completions does. Function
-// tools are `strict: false` because Responses would otherwise try to force the schema into strict mode.
+// tools and the json_schema text format are `strict: false` because Responses would otherwise force
+// their schema into strict mode, which rejects objects without `additionalProperties: false`.
 // The API has no `seed` or `stop`, so those two are not sent.
 export const toResponsesBody = ({
   model,
@@ -116,7 +117,7 @@ export const toResponsesBody = ({
     tools: tools.map(({ function: fn }) => ({ type: "function", ...fn, strict: false })),
   }),
   ...(responseFormat && {
-    text: { format: { type: "json_schema", ...responseFormat.json_schema } },
+    text: { format: { type: "json_schema", ...responseFormat.json_schema, strict: false } },
   }),
   ...(reasoningEffort && { reasoning: { effort: reasoningEffort } }),
   ...(config?.temperature !== undefined && { temperature: config.temperature }),
