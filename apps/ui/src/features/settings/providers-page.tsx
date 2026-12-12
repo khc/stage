@@ -10,13 +10,15 @@ import {
   features,
   SortHeader,
   TablePagination,
+  tableCard,
   type DataTableFeatures,
 } from "@/components/data-table";
 import { SearchInput } from "@/components/search-input";
 import { CopyButton, Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
+import { LayerFooter } from "@/components/surface";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import {
   Table,
@@ -265,99 +267,104 @@ export function ProvidersPage() {
 
   return (
     <>
-      <Card className="[--card-gap:0px]">
-        <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="size-4" />
-            Providers
-            {providersQuery.data && <Badge variant="secondary">{data.length}</Badge>}
-          </CardTitle>
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchInput label="Search providers" value={search} onChange={setSearch} />
-            <Button onClick={openCreate}>
-              <Plus />
-              Add provider
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="px-0">
-          {providersQuery.isPending ? (
-            <Loading label="Loading providers…" />
-          ) : providersQuery.isError ? (
-            <div className="px-4">
-              <ErrorBox error={providersQuery.error} retry={() => void providersQuery.refetch()} />
+      <div>
+        <Card className={tableCard}>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
+            <CardTitle className="flex items-center gap-2">
+              <KeyRound className="size-4" />
+              Providers
+              {providersQuery.data && <Badge variant="secondary">{data.length}</Badge>}
+            </CardTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput label="Search providers" value={search} onChange={setSearch} />
+              <Button onClick={openCreate}>
+                <Plus />
+                Add provider
+              </Button>
             </div>
-          ) : !data.length ? (
-            <Empty
-              icon={<KeyRound />}
-              title="No providers configured"
-              action={
-                <Button size="sm" onClick={openCreate}>
-                  <Plus />
-                  Add provider
-                </Button>
-              }
-            >
-              Add Google or OpenAI credentials to configure model providers for this workspace.
-            </Empty>
-          ) : !rows.length ? (
-            <Empty icon={<Search />} title="No matching providers">
-              Try another provider name, type, or model ID.
-            </Empty>
-          ) : (
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((group) => (
-                  <TableRow key={group.id}>
-                    {group.headers.map((header) => (
-                      <TableHead
-                        key={header.id}
-                        aria-sort={ariaSort(header.column.getIsSorted())}
-                        className={
-                          MOBILE_HIDDEN.has(header.column.id)
-                            ? "hidden md:table-cell"
-                            : header.column.id === NAME
-                              ? "pl-4"
-                              : "pr-4"
-                        }
-                      >
-                        {header.isPlaceholder ? null : <table.FlexRender header={header} />}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    className="cursor-pointer"
-                    // Portaled dialogs (delete confirmation) bubble through React, not the DOM.
-                    onClick={(e) => {
-                      if (e.currentTarget.contains(e.target as Node)) openEdit(row.original);
-                    }}
-                  >
-                    {row.getAllCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
-                        className={
-                          MOBILE_HIDDEN.has(cell.column.id)
-                            ? "hidden md:table-cell"
-                            : cell.column.id === NAME
-                              ? "max-w-64 pl-4"
-                              : "pr-4"
-                        }
-                      >
-                        <table.FlexRender cell={cell} />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-        <CardFooter className="flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+          </CardHeader>
+          <CardContent className="px-0">
+            {providersQuery.isPending ? (
+              <Loading label="Loading providers…" />
+            ) : providersQuery.isError ? (
+              <div className="px-4">
+                <ErrorBox
+                  error={providersQuery.error}
+                  retry={() => void providersQuery.refetch()}
+                />
+              </div>
+            ) : !data.length ? (
+              <Empty
+                icon={<KeyRound />}
+                title="No providers configured"
+                action={
+                  <Button size="sm" onClick={openCreate}>
+                    <Plus />
+                    Add provider
+                  </Button>
+                }
+              >
+                Add Google or OpenAI credentials to configure model providers for this workspace.
+              </Empty>
+            ) : !rows.length ? (
+              <Empty icon={<Search />} title="No matching providers">
+                Try another provider name, type, or model ID.
+              </Empty>
+            ) : (
+              <Table>
+                <TableHeader>
+                  {table.getHeaderGroups().map((group) => (
+                    <TableRow key={group.id}>
+                      {group.headers.map((header) => (
+                        <TableHead
+                          key={header.id}
+                          aria-sort={ariaSort(header.column.getIsSorted())}
+                          className={
+                            MOBILE_HIDDEN.has(header.column.id)
+                              ? "hidden md:table-cell"
+                              : header.column.id === NAME
+                                ? "pl-4"
+                                : "pr-4"
+                          }
+                        >
+                          {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      className="cursor-pointer"
+                      // Portaled dialogs (delete confirmation) bubble through React, not the DOM.
+                      onClick={(e) => {
+                        if (e.currentTarget.contains(e.target as Node)) openEdit(row.original);
+                      }}
+                    >
+                      {row.getAllCells().map((cell) => (
+                        <TableCell
+                          key={cell.id}
+                          className={
+                            MOBILE_HIDDEN.has(cell.column.id)
+                              ? "hidden md:table-cell"
+                              : cell.column.id === NAME
+                                ? "max-w-64 pl-4"
+                                : "pr-4"
+                          }
+                        >
+                          <table.FlexRender cell={cell} />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+        <LayerFooter>
           <span>
             {providersQuery.data
               ? search
@@ -370,8 +377,8 @@ export function ProvidersPage() {
             <RefreshCw className="size-3" />
             Refreshes every 15 seconds
           </span>
-        </CardFooter>
-      </Card>
+        </LayerFooter>
+      </div>
 
       <ProviderDialog open={dialogOpen} provider={editing} onOpenChange={setDialogOpen} />
     </>

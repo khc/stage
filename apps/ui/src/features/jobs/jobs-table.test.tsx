@@ -71,12 +71,13 @@ test("jobMatches finds a job by its display name or its technical name", () => {
   expect(jobMatches(row, "knowledge")).toBe(false);
 });
 
-test("the jobs table rows area is directly followed by the footer, so the card rounds the rows over it", async () => {
+test("the jobs table footer sits below the card, so the shadow covers only the header and the rows", async () => {
   const html = await renderWithApp(<JobsTable />, [
     [["jobs"], { jobs: [job("alpha-agents")] }],
     [["tasks"], { tasks: [] }],
   ]);
+  expect(html).not.toContain('data-slot="card-footer"');
   expect(html).toMatch(
-    /data-slot="card-content"[^>]*>[\s\S]*<\/div><div[^>]*data-slot="card-footer"/,
+    /data-slot="card-content"[\s\S]*<\/div><div[^>]*>[^<]*<span>1 of 1 jobs shown/,
   );
 });

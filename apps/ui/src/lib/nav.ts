@@ -47,9 +47,9 @@ export function useNav() {
         ? navigate({
             to: "/assistant/$chatId",
             params: { chatId },
-            search: keepSearch(),
+            search: keepSearch({ history: undefined }),
           })
-        : navigate({ to: "/", search: keepSearch() }),
+        : navigate({ to: "/", search: keepSearch({ history: undefined }) }),
     openJob: (jobName: string) =>
       navigate({
         to: "/jobs/$jobName",
@@ -60,5 +60,7 @@ export function useNav() {
     closeTask: () => navigate({ to: "/tasks", search: keepSearch() }),
     closeJob: () => navigate({ to: "/jobs", search: keepSearch() }),
     closeCreate: () => setSearch({ new: undefined, for: undefined }),
+    openHistory: () => setSearch({ history: true }),
+    closeHistory: () => setSearch({ history: undefined }),
   };
 }

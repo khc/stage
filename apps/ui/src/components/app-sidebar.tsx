@@ -70,7 +70,16 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const providers = useProviders();
   const { label } = useHealthLabel();
   return (
-    <Sidebar variant="floating" {...props}>
+    <Sidebar
+      variant="floating"
+      footer={
+        <div className="flex items-center gap-2">
+          <StatusDot />
+          {label}
+        </div>
+      }
+      {...props}
+    >
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -188,10 +197,6 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
           <FontPicker />
           <ThemePicker />
           <ThemeToggle />
-        </div>
-        <div className="flex items-center gap-2 px-2 pt-1 text-xs text-muted-foreground">
-          <StatusDot />
-          {label}
         </div>
       </SidebarFooter>
     </Sidebar>

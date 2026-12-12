@@ -17,6 +17,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 
+import { layerCard } from "@/components/surface";
 import { Button } from "@/components/ui/button";
 
 // The table behavior Stage's lists use: sorting, a global search, sub-rows and pages.
@@ -34,6 +35,9 @@ export const features = tableFeatures({
 });
 
 export type DataTableFeatures = typeof features;
+
+// The Card of a list page: header and table on the shared surface, with no gap between them; its LayerFooter sits below.
+export const tableCard = `${layerCard} [--card-gap:0px]`;
 
 export const ariaSort = (direction: false | "asc" | "desc") =>
   direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined;

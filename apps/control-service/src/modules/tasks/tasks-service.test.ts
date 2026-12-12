@@ -837,7 +837,9 @@ describe("tasks service run with a model", () => {
 });
 
 describe("tasks service list", () => {
-  const listWith = (counts: () => Promise<Map<string, number>>) =>
+  const listWith = (
+    stats: () => Promise<Map<string, { sessionCount: number; lastUpdateTime: number }>>,
+  ) =>
     createTasksService({
       tasksStore: {
         list: async () => [
@@ -845,12 +847,16 @@ describe("tasks service list", () => {
           { taskId: "other", prompt: "q" },
         ],
       },
-      sessionsStore: { countByTask: counts },
+      sessionsStore: { statsByTask: stats },
     } as unknown as TasksServiceDeps);
 
-  test("adds each task's session count, 0 when it has none", async () => {
-    const service = listWith(async () => new Map([[taskId, 3]]));
-    expect((await service.list()).map((task) => task.sessionCount)).toEqual([3, 0]);
+  test("adds each task's session count and last update, 0 and none when it has no session", async () => {
+    const service = listWith(
+      async () => new Map([[taskId, { sessionCount: 3, lastUpdateTime: 99 }]]),
+    );
+    const tasks = await service.list();
+    expect(tasks.map((task) => task.sessionCount)).toEqual([3, 0]);
+    expect(tasks.map((task) => task.lastUpdateTime)).toEqual([99, undefined]);
   });
 
   test("a failing count is a dependency error", async () => {

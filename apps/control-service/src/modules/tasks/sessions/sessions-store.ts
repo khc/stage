@@ -18,13 +18,15 @@ export type SessionSummary = Pick<Session, "id" | "appName" | "userId" | "lastUp
   run?: RunState;
 };
 
+export type TaskSessionStats = { sessionCount: number; lastUpdateTime: number };
+
 // A thin adapter over the session service in @stage/agents, which the agent jobs use too
 // (leases, run state, queued messages), so the service and the jobs share one implementation.
 export type SessionsStore = {
   create: (taskId: string, name?: string) => Promise<string>;
   list: (taskId: string) => Promise<SessionSummary[]>;
-  // The number of sessions of every task that has one, from a single query.
-  countByTask: () => Promise<Map<string, number>>;
+  // The number of sessions and the newest session update of every task that has one, from a single query.
+  statsByTask: () => Promise<Map<string, TaskSessionStats>>;
   get: (
     taskId: string,
     sessionId: string,
@@ -96,14 +98,23 @@ export const createSessionsStore = (firestore: Firestore): SessionsStore => {
         .get();
       return snapshot.docs.map((doc) => toSessionSummary(taskId, doc));
     },
-    async countByTask() {
-      const snapshot = await firestore.collection(collections.sessions).select("taskId").get();
-      const counts = new Map<string, number>();
+    async statsByTask() {
+      const snapshot = await firestore
+        .collection(collections.sessions)
+        .select("taskId", "lastUpdateTime")
+        .get();
+      const stats = new Map<string, TaskSessionStats>();
       for (const doc of snapshot.docs) {
         const taskId = doc.get("taskId") as string | undefined;
-        if (taskId) counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
+        if (!taskId) continue;
+        const current = stats.get(taskId);
+        const updated = (doc.get("lastUpdateTime") as number | undefined) ?? 0;
+        stats.set(taskId, {
+          sessionCount: (current?.sessionCount ?? 0) + 1,
+          lastUpdateTime: Math.max(current?.lastUpdateTime ?? 0, updated),
+        });
       }
-      return counts;
+      return stats;
     },
     async get(taskId, sessionId) {
       const doc = await find(taskId, sessionId);

@@ -4,6 +4,7 @@ import {
   jobLabel,
   parseJsonObject,
   shortJobName,
+  taskTitle,
   type AgentInfo,
   type Job,
   type RunMode,
@@ -296,6 +297,42 @@ export const textChatTasks = (tasks: Task[], agentsByJob: Record<string, AgentIn
     const agent = agentsByJob[task.jobName ?? ""]?.find((a) => a.name === task.agentName);
     return !agent || !freeTextInputHint(agent.inputSchema);
   });
+
+// The chats whose title, job or agent name contains the query, ignoring case; a blank query keeps all.
+export const filterChats = (tasks: Task[], query: string) => {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return tasks;
+  return tasks.filter((task) =>
+    `${taskTitle(task)} ${task.jobName ?? ""} ${task.agentName ?? ""}`
+      .toLowerCase()
+      .includes(needle),
+  );
+};
+
+export type ChatGroup = { label: string; tasks: Task[] };
+
+const DAY_MS = 86_400_000;
+
+// Conversations newest first, in day buckets; ones without a session yet fall into "Earlier".
+export const groupChatsByRecency = (tasks: Task[], now = Date.now()): ChatGroup[] => {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const buckets: [string, number][] = [
+    ["Today", midnight],
+    ["Yesterday", midnight - DAY_MS],
+    ["Previous 7 days", midnight - 7 * DAY_MS],
+    ["Earlier", -Infinity],
+  ];
+  const sorted = tasks.toSorted((a, b) => (b.lastUpdateTime ?? 0) - (a.lastUpdateTime ?? 0));
+  return buckets
+    .map(([label, from], i) => ({
+      label,
+      tasks: sorted.filter((task) => {
+        const time = task.lastUpdateTime ?? -Infinity;
+        return time >= from && time < (buckets[i - 1]?.[1] ?? Infinity);
+      }),
+    }))
+    .filter((group) => group.tasks.length > 0);
+};
 
 export function childTaskCountMap(tasks: Task[]): Map<string, number> {
   const childrenByParent = new Map<string, string[]>();

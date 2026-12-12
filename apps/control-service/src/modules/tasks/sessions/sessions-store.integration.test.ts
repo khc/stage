@@ -80,10 +80,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("sessions store", () => {
       await service.createSession(key),
     ];
     try {
-      const counts = await api.countByTask();
-      expect(counts.get(taskId)).toBe(2);
-      expect(counts.get(otherTaskId)).toBe(1);
-      expect(counts.has("undefined")).toBe(false);
+      const stats = await api.statsByTask();
+      expect(stats.get(taskId)?.sessionCount).toBe(2);
+      expect(stats.get(taskId)?.lastUpdateTime).toBe(
+        Math.max(...created.slice(0, 2).map((session) => session.lastUpdateTime)),
+      );
+      expect(stats.get(otherTaskId)?.sessionCount).toBe(1);
+      expect(stats.has("undefined")).toBe(false);
     } finally {
       for (const session of created) await service.deleteSession({ ...key, sessionId: session.id });
       await firestore.terminate();

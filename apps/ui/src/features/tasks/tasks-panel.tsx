@@ -19,13 +19,15 @@ import {
   features,
   SortHeader,
   TablePagination,
+  tableCard,
   type DataTableFeatures,
 } from "@/components/data-table";
 import { SearchInput } from "@/components/search-input";
 import { Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
+import { LayerFooter } from "@/components/surface";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -280,90 +282,92 @@ export function TasksPanel({ title, limit }: { title: string; limit?: number }) 
   const rows = table.getRowModel().rows;
   const total = tasks?.length ?? 0;
   return (
-    <Card className="[--card-gap:0px]">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
-        <CardTitle className="flex items-center gap-2">
-          <Layers3 className="size-4" />
-          {title}
-          {tasksQuery.data && <Badge variant="secondary">{total}</Badge>}
-        </CardTitle>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchInput label="Search tasks" value={search} onChange={setSearch} />
-          <Button onClick={() => void openCreate()}>
-            <Plus />
-            New task
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="px-0">
-        {tasksQuery.isPending ? (
-          <Loading label="Loading tasks…" />
-        ) : tasksQuery.isError ? (
-          <div className="px-4">
-            <ErrorBox error={tasksQuery.error} retry={() => void tasksQuery.refetch()} />
+    <div>
+      <Card className={tableCard}>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
+          <CardTitle className="flex items-center gap-2">
+            <Layers3 className="size-4" />
+            {title}
+            {tasksQuery.data && <Badge variant="secondary">{total}</Badge>}
+          </CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchInput label="Search tasks" value={search} onChange={setSearch} />
+            <Button onClick={() => void openCreate()}>
+              <Plus />
+              New task
+            </Button>
           </div>
-        ) : !total ? (
-          <Empty
-            icon={<Layers3 />}
-            title="Your next idea starts here"
-            action={
-              <Button size="sm" onClick={() => void openCreate()}>
-                <Plus />
-                Create a task
-              </Button>
-            }
-          >
-            Save a prompt and choose a job to get started.
-          </Empty>
-        ) : !rows.length ? (
-          <Empty icon={<Search />} title="No matching tasks">
-            Try another prompt, job name, or task ID.
-          </Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((group) => (
-                <TableRow key={group.id}>
-                  {group.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      aria-sort={ariaSort(header.column.getIsSorted())}
-                      className={
-                        COLUMN_VISIBILITY[header.column.id] ??
-                        (header.column.id === TITLE ? "pl-4" : "pr-4")
-                      }
-                    >
-                      {header.isPlaceholder ? null : <table.FlexRender header={header} />}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className="cursor-pointer"
-                  onClick={() => void openTask(row.original.taskId)}
-                >
-                  {row.getAllCells().map((cell) => (
-                    <TableCell
-                      key={cell.id}
-                      className={
-                        COLUMN_VISIBILITY[cell.column.id] ??
-                        (cell.column.id === TITLE ? "max-w-xs pl-4" : "pr-4")
-                      }
-                    >
-                      <table.FlexRender cell={cell} />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-      <CardFooter className="flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+        </CardHeader>
+        <CardContent className="px-0">
+          {tasksQuery.isPending ? (
+            <Loading label="Loading tasks…" />
+          ) : tasksQuery.isError ? (
+            <div className="px-4">
+              <ErrorBox error={tasksQuery.error} retry={() => void tasksQuery.refetch()} />
+            </div>
+          ) : !total ? (
+            <Empty
+              icon={<Layers3 />}
+              title="Your next idea starts here"
+              action={
+                <Button size="sm" onClick={() => void openCreate()}>
+                  <Plus />
+                  Create a task
+                </Button>
+              }
+            >
+              Save a prompt and choose a job to get started.
+            </Empty>
+          ) : !rows.length ? (
+            <Empty icon={<Search />} title="No matching tasks">
+              Try another prompt, job name, or task ID.
+            </Empty>
+          ) : (
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((group) => (
+                  <TableRow key={group.id}>
+                    {group.headers.map((header) => (
+                      <TableHead
+                        key={header.id}
+                        aria-sort={ariaSort(header.column.getIsSorted())}
+                        className={
+                          COLUMN_VISIBILITY[header.column.id] ??
+                          (header.column.id === TITLE ? "pl-4" : "pr-4")
+                        }
+                      >
+                        {header.isPlaceholder ? null : <table.FlexRender header={header} />}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    className="cursor-pointer"
+                    onClick={() => void openTask(row.original.taskId)}
+                  >
+                    {row.getAllCells().map((cell) => (
+                      <TableCell
+                        key={cell.id}
+                        className={
+                          COLUMN_VISIBILITY[cell.column.id] ??
+                          (cell.column.id === TITLE ? "max-w-xs pl-4" : "pr-4")
+                        }
+                      >
+                        <table.FlexRender cell={cell} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+      <LayerFooter>
         <span className="flex items-center gap-2">
           {tasksQuery.data
             ? search
@@ -381,7 +385,7 @@ export function TasksPanel({ title, limit }: { title: string; limit?: number }) 
           <RefreshCw className="size-3" />
           {live ? "Live updates" : "Refreshes every 15 seconds"}
         </span>
-      </CardFooter>
-    </Card>
+      </LayerFooter>
+    </div>
   );
 }

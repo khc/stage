@@ -86,7 +86,7 @@ export type TasksService = {
   // A job outside `allowedJobs` is refused. A job with registered agents only accepts those; a job without a
   // registration cannot be verified and keeps accepting any valid name.
   create: (input: NewTask) => Promise<CreateTaskResult>;
-  list: () => Promise<(TaskContract & { sessionCount: number })[]>;
+  list: () => Promise<(TaskContract & { sessionCount: number; lastUpdateTime?: number })[]>;
   get: (taskId: string) => Promise<TaskContract | undefined>;
   // Starts a new session of the task, or resumes one: the message is queued on the
   // session in Firestore and the job gets only the session id. In `workflow` mode (the default)
@@ -136,8 +136,15 @@ export const createTasksService = (
       }),
     list: () =>
       guard("task_error", async () => {
-        const [tasks, counts] = await Promise.all([tasksStore.list(), sessionsStore.countByTask()]);
-        return tasks.map((task) => ({ ...task, sessionCount: counts.get(task.taskId) ?? 0 }));
+        const [tasks, stats] = await Promise.all([tasksStore.list(), sessionsStore.statsByTask()]);
+        return tasks.map((task) => {
+          const taskStats = stats.get(task.taskId);
+          return {
+            ...task,
+            sessionCount: taskStats?.sessionCount ?? 0,
+            ...(taskStats && { lastUpdateTime: taskStats.lastUpdateTime }),
+          };
+        });
       }),
     get: (taskId) => guard("task_error", () => tasksStore.get(taskId)),
     async run(taskId, resume, mode = "workflow", { signal, background = false } = {}) {

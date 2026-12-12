@@ -24,8 +24,8 @@ A component used by two features moves to `src/components/`. Tests sit next to t
 
 ## Layout
 
-- Every page inside the shell has one `<h1>` (the page title). The Assistant uses its conversation title. Do not add a second `<main>`: `SidebarInset` already renders it.
-- A list page is a `Card` with a header (icon, title, count `Badge`, `SearchInput`), a body and a `CardFooter`.
+- Every page inside the shell has one `<h1>` (the page title). The Assistant uses its conversation title, shown as the last breadcrumb in the top bar (`AssistantCrumb`). Its history is a `Sheet` pane like the task and job details (`ConversationsSheet`, opened by the history button of `AssistantHeaderActions` through `?history=true`, listing text-input chats newest first by day), not a permanent side panel, so the chat keeps the full width. Do not add a second `<main>`: `SidebarInset` already renders it.
+- A list page is a `Card` (`tableCard`: the sidebar's fill, edge and shadow) with a header (icon, title, count `Badge`, `SearchInput`) and a body, and a `LayerFooter` (`components/surface.tsx`) tucked under the card, so the card's shadow falls on it.
 - A list page's create action is a filled button in the card header next to the search (Tasks: New task, Jobs: New task, Providers: Add provider); the page header holds only Refresh. Per-row actions stay `outline` or `ghost`.
 - The footer is always the same: a count on the left, how the data stays fresh on the right (see Lists).
 - The Assistant is the one full-height page. It has no page header or footer and owns its scrolling.

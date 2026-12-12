@@ -149,11 +149,14 @@ function Sidebar({
   className,
   children,
   dir,
+  footer,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
+  // A strip tucked under the floating panel, so the panel's shadow falls on it; below the content on a phone.
+  footer?: React.ReactNode;
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
 
@@ -192,7 +195,12 @@ function Sidebar({
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex h-full w-full flex-col">
+            {children}
+            {footer && (
+              <div className="border-t px-4 py-3 text-xs text-muted-foreground">{footer}</div>
+            )}
+          </div>
         </SheetContent>
       </Sheet>
     );
@@ -232,12 +240,22 @@ function Sidebar({
         )}
         {...props}
       >
-        <div
-          data-sidebar="sidebar"
-          data-slot="sidebar-inner"
-          className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 group-data-[variant=floating]:ring-sidebar-border"
-        >
-          {children}
+        <div className="flex size-full min-w-0 flex-col">
+          <div
+            data-sidebar="sidebar"
+            data-slot="sidebar-inner"
+            className="relative z-10 flex min-h-0 flex-1 flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 group-data-[variant=floating]:ring-foreground/8"
+          >
+            {children}
+          </div>
+          {footer && (
+            <div
+              data-slot="sidebar-layer-footer"
+              className="-mt-4 shrink-0 rounded-b-lg bg-black/3 px-4 pt-7 pb-3 text-xs text-muted-foreground ring-1 ring-foreground/8"
+            >
+              {footer}
+            </div>
+          )}
         </div>
       </div>
     </div>

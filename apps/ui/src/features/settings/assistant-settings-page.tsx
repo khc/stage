@@ -2,8 +2,9 @@ import { Bot, Server, Zap } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { LayerFooter, layerCard } from "@/components/surface";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -56,14 +57,14 @@ export function AssistantSettingsPage() {
 
   return (
     <form onSubmit={onSubmit}>
-      <Card>
+      <Card className={layerCard}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Bot className="size-4" />
             Assistant
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-6 *:max-w-xl">
+        <CardContent className="flex flex-col gap-6 pb-(--card-spacing) *:max-w-xl">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="default-agent">Default agent</Label>
             <Select
@@ -129,13 +130,13 @@ export function AssistantSettingsPage() {
             </p>
           </div>
         </CardContent>
-        <CardFooter className="justify-between gap-2 text-xs text-muted-foreground">
-          <span>Saved in this browser.</span>
-          <Button type="submit" disabled={!dirty}>
-            Save
-          </Button>
-        </CardFooter>
       </Card>
+      <LayerFooter>
+        <span>Saved in this browser.</span>
+        <Button type="submit" disabled={!dirty}>
+          Save
+        </Button>
+      </LayerFooter>
     </form>
   );
 }

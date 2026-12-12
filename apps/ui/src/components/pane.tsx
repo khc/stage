@@ -16,8 +16,8 @@ export function PaneHeader({
 }: {
   icon: ReactNode;
   title: ReactNode;
-  id: string;
-  children: ReactNode;
+  id?: string;
+  children?: ReactNode;
 }) {
   return (
     <header>
@@ -27,16 +27,18 @@ export function PaneHeader({
         </span>
         <div className="flex min-w-0 flex-col gap-1">
           <SheetTitle className="line-clamp-2 text-lg font-medium">{title}</SheetTitle>
-          <IdLine value={id} />
+          {id && <IdLine value={id} />}
         </div>
       </div>
       <div className="mx-6 border-t" />
-      <SheetDescription
-        render={<div />}
-        className="flex flex-wrap items-center gap-2 px-6 py-4 text-foreground"
-      >
-        {children}
-      </SheetDescription>
+      {children && (
+        <SheetDescription
+          render={<div />}
+          className="flex flex-wrap items-center gap-2 px-6 py-4 text-foreground"
+        >
+          {children}
+        </SheetDescription>
+      )}
     </header>
   );
 }

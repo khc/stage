@@ -16,7 +16,6 @@ import {
   FileText,
   Layers3,
   Play,
-  Plus,
   RefreshCw,
   Server,
   Terminal,
@@ -27,11 +26,14 @@ import {
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import { surface } from "@/components/surface";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { AssistantCrumb, AssistantHeaderActions } from "@/features/assistant/assistant-header";
 import { AssistantPage } from "@/features/assistant/assistant-page";
+import { ConversationsSheet } from "@/features/assistant/conversations-sheet";
 import { shortJobName } from "@/lib/api";
 import { assistantLayoutId, requestNewChat, useIsAssistant } from "@/lib/nav";
 import { startPlatformEvents } from "@/lib/platform-events";
@@ -123,10 +125,12 @@ function Shell() {
   const search = useSearch({ strict: false }) as {
     new?: boolean;
     for?: string;
+    history?: boolean;
   };
   useEffect(() => startPlatformEvents(client), [client]);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { taskId, sessionId, jobName } = useParams({ strict: false }) as {
+  const { taskId, sessionId, jobName, chatId } = useParams({ strict: false }) as {
+    chatId?: string;
     taskId?: string;
     sessionId?: string;
     jobName?: string;
@@ -147,6 +151,7 @@ function Shell() {
   const showNewTask = useOnceTrue(!!search.new);
   const showJob = useOnceTrue(!!openJob);
   const showTask = useOnceTrue(section === "/tasks" && !!taskId);
+  const showHistory = useOnceTrue(isAssistant && !!search.history);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -169,28 +174,28 @@ function Shell() {
       <SidebarInset
         className={cn("min-w-0 bg-transparent", isAssistant && "h-svh overflow-hidden")}
       >
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-foreground/15 px-4">
           <SidebarTrigger />
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1 text-sm text-muted-foreground"
+            className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"
           >
             {isSettings ? "Settings" : isReference ? "Reference" : "Workspace"}
-            <ChevronRight className="size-3.5" />
-            <strong className="font-medium text-foreground">{crumb}</strong>
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            {isAssistant && (
-              <Button
-                size="sm"
-                nativeButton={false}
-                render={<Link to="/" />}
-                onClick={requestNewChat}
-              >
-                <Plus />
-                New chat
-              </Button>
+            <ChevronRight className="size-3.5 shrink-0" />
+            {isAssistant ? (
+              <>
+                <Link to="/" onClick={requestNewChat} className="hover:text-foreground">
+                  {crumb}
+                </Link>
+                <ChevronRight className="size-3.5 shrink-0" />
+                <AssistantCrumb chatId={chatId} />
+              </>
+            ) : (
+              <strong className="font-medium text-foreground">{crumb}</strong>
             )}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            {isAssistant && <AssistantHeaderActions chatId={chatId} />}
           </div>
         </header>
         {isAssistant ? (
@@ -232,6 +237,9 @@ function Shell() {
       </SidebarInset>
       <Suspense fallback={null}>
         {showNewTask && <NewTaskDialog open={!!search.new} initialJob={search.for ?? ""} />}
+        {showHistory && (
+          <ConversationsSheet open={isAssistant && !!search.history} chatId={chatId} />
+        )}
         {showJob && <JobSheet job={openJob} tasks={tasksQuery.data?.tasks ?? []} />}
         {showTask && (
           <TaskSheet
@@ -261,9 +269,7 @@ function Stat({
   note: string;
 }) {
   const card = (
-    <Card
-      className={`relative ${to ? "transition-colors hover:border-primary/40 hover:bg-accent/30" : ""}`}
-    >
+    <Card className={`relative ${surface} ${to ? "transition-colors hover:bg-accent/30" : ""}`}>
       <CardHeader>
         <span
           className={`absolute top-4 right-4 grid size-9 place-items-center rounded-lg [&_svg]:size-4 ${tone}`}
@@ -444,6 +450,7 @@ const rootRoute = createRootRoute({
   validateSearch: (search: Record<string, unknown>) => ({
     new: search.new === true || search.new === "true" ? true : undefined,
     for: str(search.for),
+    history: search.history === true || search.history === "true" ? true : undefined,
   }),
 });
 

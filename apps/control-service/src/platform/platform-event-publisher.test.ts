@@ -97,7 +97,7 @@ test("the app publishes task create, run and delete events", async () => {
     sessionsStore: {
       create: async () => "s1",
       list: async () => [],
-      countByTask: async () => new Map(),
+      statsByTask: async () => new Map(),
       get: async () => undefined,
       delete: async () => false,
       queueMessage: async () => true,

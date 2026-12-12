@@ -151,8 +151,8 @@ export function AssistantComposer({
             if (list.length) onAttachFiles(list);
           }}
         />
-        {/* The disabled send button makes the group look disabled (grey, half transparent); focused, it is solid card colour. */}
-        <InputGroup className="rounded-3xl bg-card shadow-sm has-disabled:has-[textarea:focus-visible]:bg-card has-disabled:has-[textarea:focus-visible]:opacity-100">
+        {/* The disabled send button makes the group look disabled (grey, half transparent); focused, it is solid sidebar colour. */}
+        <InputGroup className="rounded-3xl border-foreground/8 bg-sidebar bg-clip-padding shadow-sm has-disabled:has-[textarea:focus-visible]:bg-sidebar has-disabled:has-[textarea:focus-visible]:opacity-100 dark:bg-sidebar">
           {hasAttachments && (
             <InputGroupAddon align="block-start" className="flex-wrap">
               {stagedFiles.map((file, i) => (

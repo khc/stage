@@ -5,6 +5,8 @@ import type { AgentInfo, Job, SessionEvent, Task } from "@/lib/api";
 import {
   buildTargetOptions,
   chatTargetChoices,
+  filterChats,
+  groupChatsByRecency,
   childTaskCountMap,
   groupChatTurns,
   isQuickServiceAvailable,
@@ -470,4 +472,52 @@ test("chatTargetChoices drops structured-input agents unless one is selected", (
     "text_agent",
     "form_agent",
   ]);
+});
+
+test("groupChatsByRecency sorts newest first and buckets by day, undated chats last", () => {
+  const now = new Date(2026, 5, 15, 12).getTime();
+  const at = (days: number, hours = 0) => new Date(2026, 5, 15 - days, 12 - hours).getTime();
+  const chat = (taskId: string, lastUpdateTime?: number): Task => ({
+    taskId,
+    prompt: "p",
+    lastUpdateTime,
+  });
+  const groups = groupChatsByRecency(
+    [
+      chat("old", at(30)),
+      chat("undated"),
+      chat("today-early", at(0, 5)),
+      chat("yesterday", at(1)),
+      chat("week", at(4)),
+      chat("today-late", at(0, 1)),
+    ],
+    now,
+  );
+
+  expect(groups.map((g) => [g.label, g.tasks.map((t) => t.taskId)])).toEqual([
+    ["Today", ["today-late", "today-early"]],
+    ["Yesterday", ["yesterday"]],
+    ["Previous 7 days", ["week"]],
+    ["Earlier", ["old", "undated"]],
+  ]);
+  expect(groupChatsByRecency([], now)).toEqual([]);
+});
+
+test("filterChats matches title, job and agent names ignoring case, and keeps all for a blank query", () => {
+  const chats: Task[] = [
+    {
+      taskId: "a",
+      prompt: "p",
+      name: "Invoice totals",
+      jobName: "jobs/extract",
+      agentName: "reader",
+    },
+    { taskId: "b", prompt: "p", name: "Holiday plan", jobName: "jobs/chat", agentName: "planner" },
+  ];
+  const ids = (query: string) => filterChats(chats, query).map((task) => task.taskId);
+  expect(ids("  INVOICE ")).toEqual(["a"]);
+  expect(ids("planner")).toEqual(["b"]);
+  expect(ids("extract")).toEqual(["a"]);
+  expect(ids("nothing")).toEqual([]);
+  expect(ids("  ")).toEqual(["a", "b"]);
 });

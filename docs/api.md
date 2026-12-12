@@ -48,11 +48,11 @@ Errors: `400` for invalid input, `unknown_job`, `unknown_agent` or `unknown_mode
 
 ### Read and delete
 
-| Request                 | Success                                                                                           | Errors                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `GET /tasks`            | `200 { "tasks": [...] }`, unpaginated and unordered; each task has `sessionCount`                 |                                                               |
-| `GET /tasks/:taskId`    | `200` the task                                                                                    | `404 task_not_found`                                          |
-| `DELETE /tasks/:taskId` | `204`. Removes the task, its sessions and events, its sub-tasks, and documents no other task uses | `404 task_not_found`, `409 too_many_subtasks` (more than 500) |
+| Request                 | Success                                                                                                                                                        | Errors                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `GET /tasks`            | `200 { "tasks": [...] }`, unpaginated and unordered; each task has `sessionCount` and, once it has a session, `lastUpdateTime` (ms, the newest session update) |                                                               |
+| `GET /tasks/:taskId`    | `200` the task                                                                                                                                                 | `404 task_not_found`                                          |
+| `DELETE /tasks/:taskId` | `204`. Removes the task, its sessions and events, its sub-tasks, and documents no other task uses                                                              | `404 task_not_found`, `409 too_many_subtasks` (more than 500) |
 
 Deleting does not stop runs in progress, and open event streams stay open until the client disconnects. A sub-task is a task started by the orchestrator (see [A2A](agents.md#a2a-gateway)).
 
