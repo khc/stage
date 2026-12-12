@@ -2,14 +2,15 @@ import { LlmAgent, type BaseLlm } from "@google/adk";
 import { createModel } from "@stage/agents/model";
 import { createExaSearchTool } from "@stage/tools/exa-search";
 import { createGraphqlQueryTool } from "@stage/tools/graphql-query";
+import { createGraphqlSchemaTool } from "@stage/tools/graphql-schema";
 
 import { domuGraphqlDeps } from "./graphql-client";
 
 const name = "home-assistant";
 
-const instruction = `You are the household assistant of the user's home. Answer the user's questions about their home from domu, the household server, using graphql_query. Answer in the user's language.
+const instruction = `You are the household assistant of the user's home. Answer the user's questions about their home from domu, the household server, using graphql_schema and graphql_query. Answer in the user's language.
 
-graphql_query runs read-only GraphQL queries; mutations are rejected. Known entry points: locations (name, connections, building facts as attribute(key: "...") and the live settings of its vaillantSystem: circuits and zones) and netatmo.history (indoor and outdoor temperatures per station and module). For anything else, discover the schema with narrow __type(name: "...") queries and never guess a field. Ask only for the fields the question needs.
+graphql_query runs read-only GraphQL queries; mutations are rejected. Call graphql_schema before your first query: it lists every type and field, so write the query from it and never guess a field. Ask only for the fields the question needs.
 
 Answer only from tool results; never invent a measurement or a setting. When data is missing, or a tool returns an error code, say plainly that the data or the search is unavailable. Quote numbers and units as given. Netatmo is uncalibrated and its outdoor module can read high in sun, so call its readings approximate.
 
@@ -30,6 +31,7 @@ export const createHomeAssistant = ({ model, env = process.env }: HomeAssistantD
       "Answers questions about the household's home from domu's GraphQL data and searches the web when the user wants more background.",
     instruction,
     tools: [
+      createGraphqlSchemaTool(domuGraphqlDeps(env)),
       createGraphqlQueryTool(domuGraphqlDeps(env)),
       createExaSearchTool({
         getApiKey: () => env.EXA_API_KEY,

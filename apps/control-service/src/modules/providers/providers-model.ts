@@ -27,7 +27,7 @@ export const ProvidersModel = {
     models: t.Optional(modelList),
     // Models in `models` that are switched off; absent means every model is enabled.
     disabledModels: t.Optional(modelList),
-    // Sent as `reasoning_effort` by OpenAI providers; absent means the model's own default.
+    // Sent as the reasoning effort (`reasoning.effort` or `reasoning_effort`) by OpenAI providers; absent means the model's own default.
     reasoningEffort: t.Optional(reasoningEffort),
     enabled: t.Optional(t.Boolean()),
   }),

@@ -149,7 +149,7 @@ test("an openai provider's reasoningEffort reaches its requests, and an unknown 
   } as unknown as LlmRequest))
     void _response;
 
-  expect(bodies[0]).toMatchObject({ reasoning_effort: "none" });
+  expect(bodies[0]).toMatchObject({ reasoning: { effort: "none" } });
   await fails(resolve({ ...openaiStored, reasoningEffort: "turbo" }, "gpt-6-luna"));
 });
 
@@ -181,13 +181,13 @@ test("a reasoning effort on the model ref overrides the provider's, which stays 
     models: ["gpt-6-luna"],
   };
   expect(await requestBody({ ...openai, reasoningEffort: "none" }, "high")).toMatchObject({
-    reasoning_effort: "high",
+    reasoning: { effort: "high" },
   });
   expect(await requestBody({ ...openai, reasoningEffort: "none" })).toMatchObject({
-    reasoning_effort: "none",
+    reasoning: { effort: "none" },
   });
-  expect(await requestBody(openai, "low")).toMatchObject({ reasoning_effort: "low" });
-  expect(await requestBody(openai)).not.toHaveProperty("reasoning_effort");
+  expect(await requestBody(openai, "low")).toMatchObject({ reasoning: { effort: "low" } });
+  expect(await requestBody(openai)).not.toHaveProperty("reasoning");
 });
 
 test("a google provider ignores a reasoning effort on the model ref", async () => {

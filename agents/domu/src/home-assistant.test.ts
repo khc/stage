@@ -81,10 +81,36 @@ test("the agent has the GraphQL and web search tools and answers in free text", 
 
   expect(agent.name).toBe("home-assistant");
   expect(agent.tools.map((tool) => (tool as { name: string }).name)).toEqual([
+    "graphql_schema",
     "graphql_query",
     "search_web",
   ]);
   expect(agent.outputSchema).toBeUndefined();
+});
+
+test("the schema tool describes the endpoint's schema from one introspection call", async () => {
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    requests.push(new Request(url, init));
+    return Response.json({
+      data: {
+        __schema: {
+          queryType: { name: "Query" },
+          types: [
+            {
+              kind: "OBJECT",
+              name: "Query",
+              fields: [{ name: "home", args: [], type: { kind: "SCALAR", name: "String" } }],
+            },
+          ],
+        },
+      },
+    });
+  }) as unknown as typeof fetch;
+
+  const { toolResults } = await run([call("graphql_schema"), say("ok")]);
+
+  expect(toolResults).toEqual([{ schema: "type Query {\n  home: String\n}" }]);
+  expect(requests).toHaveLength(1);
 });
 
 test("a home question is a read-only query to domu with the key as a bearer token", async () => {
@@ -136,4 +162,10 @@ test("a web search without a key is not configured and sends nothing", async () 
 
   expect(toolResults).toEqual([{ error: "web_search_not_configured" }]);
   expect(requests).toHaveLength(0);
+});
+
+test("the instruction sends the agent to the schema and names no field of the domu schema", () => {
+  const { instruction } = createHomeAssistant({ model: new ScriptedModel([]), env });
+  expect(instruction).toContain("graphql_schema");
+  expect(instruction).not.toMatch(/vaillantSystem|netatmo\.history|attribute\(key/);
 });

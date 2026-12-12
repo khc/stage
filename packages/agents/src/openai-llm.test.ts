@@ -13,7 +13,10 @@ import { FinishReason, Type } from "@google/genai";
 import { z } from "zod";
 
 import { createRoutedLlm, runWithModel } from "./model";
-import { OpenAiLlm, chatCompletionsUrlFor, toJsonSchema } from "./openai-llm";
+import { OpenAiLlm, chatCompletionsUrlFor, responsesUrlFor, toJsonSchema } from "./openai-llm";
+
+// A provider that is not OpenAI's own platform, so it is called on /chat/completions.
+const compatUrl = "https://compat.example.com/v1";
 
 const sseResponse = (chunks: string[]) =>
   new Response(
@@ -268,6 +271,7 @@ describe("OpenAiLlm", () => {
     const llm = new OpenAiLlm({
       model: "gpt-4o",
       apiKey: "sk-test-secret",
+      baseUrl: compatUrl,
       fetcher: async () =>
         sseResponse([
           JSON.stringify({ choices: [{ delta: { reasoning: "plan " } }] }),
@@ -355,6 +359,7 @@ describe("OpenAiLlm", () => {
     const badJson = new OpenAiLlm({
       model: "gpt-4o",
       apiKey: "sk-never-leak-this",
+      baseUrl: compatUrl,
       fetcher: async () =>
         Response.json({
           choices: [
@@ -430,6 +435,7 @@ describe("OpenAiLlm", () => {
     const earlyAbortStream = new OpenAiLlm({
       model: "gpt-4o",
       apiKey: "sk-early",
+      baseUrl: compatUrl,
       fetcher: async () =>
         new Response(
           new ReadableStream({
@@ -460,6 +466,7 @@ describe("OpenAiLlm", () => {
     const openai = new OpenAiLlm({
       model: "gpt-4o",
       apiKey: "sk-runner-test",
+      baseUrl: compatUrl,
       fetcher: async (_url, init) => {
         const body = JSON.parse(String(init?.body)) as {
           tools?: unknown[];
@@ -569,4 +576,310 @@ test("a failed request names the provider and model when the provider has a name
     "Inception Labs (mercury-3) request failed (400): I can't help with this.",
   );
   expect(await failure()).toBe("OpenAI request failed (400): I can't help with this.");
+});
+
+describe("OpenAiLlm on the Responses API", () => {
+  const request = (config?: Record<string, unknown>) =>
+    ({
+      contents: [{ role: "user", parts: [{ text: "hi" }] }],
+      toolsDict: {},
+      liveConnectConfig: {},
+      ...(config && { config }),
+    }) as unknown as LlmRequest;
+  const collect = async (llm: OpenAiLlm, req: LlmRequest, stream = false) => {
+    const out = [];
+    for await (const response of llm.generateContentAsync(req, stream)) out.push(response);
+    return out;
+  };
+
+  test("only OpenAI's own base URL uses /responses; compatible providers keep /chat/completions", async () => {
+    const urls: string[] = [];
+    const ask = async (baseUrl?: string) => {
+      const llm = new OpenAiLlm({
+        model: "m",
+        ...(baseUrl && { baseUrl }),
+        fetcher: async (url) => {
+          urls.push(url);
+          return Response.json({});
+        },
+      });
+      await collect(llm, request());
+    };
+
+    await ask();
+    await ask("https://api.openai.com/v1");
+    await ask(compatUrl);
+
+    expect(urls).toEqual([
+      "https://api.openai.com/v1/responses",
+      "https://api.openai.com/v1/responses",
+      `${compatUrl}/chat/completions`,
+    ]);
+  });
+
+  test("sends function tools together with reasoning.effort, as the Responses API takes them", async () => {
+    let body: Record<string, unknown> = {};
+    const llm = new OpenAiLlm({
+      model: "gpt-6-luna",
+      reasoningEffort: "low",
+      fetcher: async (_url, init) => {
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return Response.json({ status: "completed", output: [] });
+      },
+    });
+    const req = {
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: "Look" }, { inlineData: { mimeType: "image/png", data: "AAAA" } }],
+        },
+        {
+          role: "model",
+          parts: [
+            { text: "hidden", thought: true },
+            { text: "Checking" },
+            { functionCall: { name: "ping", args: { a: 1 } } },
+          ],
+        },
+        { role: "user", parts: [{ functionResponse: { name: "ping", response: { ok: true } } }] },
+      ],
+      toolsDict: {},
+      liveConnectConfig: {},
+      config: {
+        systemInstruction: "Be terse.",
+        temperature: 0.2,
+        maxOutputTokens: 256,
+        seed: 7,
+        stopSequences: ["x"],
+        responseMimeType: "application/json",
+        responseSchema: { type: Type.OBJECT, properties: { answer: { type: Type.STRING } } },
+        tools: [{ functionDeclarations: [{ name: "ping", description: "Zero-arg tool" }] }],
+      },
+    } as unknown as LlmRequest;
+
+    await collect(llm, req);
+
+    expect(body).toEqual({
+      model: "gpt-6-luna",
+      stream: false,
+      store: false,
+      instructions: "Be terse.",
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: "Look" },
+            { type: "input_image", image_url: "data:image/png;base64,AAAA" },
+          ],
+        },
+        { role: "assistant", content: "Checking" },
+        { type: "function_call", call_id: "call_1", name: "ping", arguments: '{"a":1}' },
+        { type: "function_call_output", call_id: "call_1", output: '{"ok":true}' },
+      ],
+      tools: [
+        {
+          type: "function",
+          name: "ping",
+          description: "Zero-arg tool",
+          parameters: { type: "object", properties: {} },
+          strict: false,
+        },
+      ],
+      text: {
+        format: {
+          type: "json_schema",
+          name: "response",
+          schema: { type: "object", properties: { answer: { type: "string" } } },
+        },
+      },
+      reasoning: { effort: "low" },
+      temperature: 0.2,
+      max_output_tokens: 256,
+    });
+  });
+
+  test("turns a response into text, tool calls, finish reason and usage", async () => {
+    const llm = new OpenAiLlm({
+      model: "gpt-6-luna",
+      fetcher: async () =>
+        Response.json({
+          status: "completed",
+          output: [
+            { type: "reasoning", summary: [{ type: "summary_text", text: "plan" }] },
+            { type: "message", content: [{ type: "output_text", text: "Checking" }] },
+            { type: "function_call", call_id: "c1", name: "ping", arguments: '{"x":1}' },
+          ],
+          usage: {
+            input_tokens: 5,
+            output_tokens: 6,
+            total_tokens: 11,
+            input_tokens_details: { cached_tokens: 2 },
+            output_tokens_details: { reasoning_tokens: 3 },
+          },
+        }),
+    });
+
+    expect(await collect(llm, request())).toEqual([
+      {
+        content: {
+          role: "model",
+          parts: [
+            { text: "plan", thought: true },
+            { text: "Checking" },
+            { functionCall: { id: "c1", name: "ping", args: { x: 1 } } },
+          ],
+        },
+        finishReason: FinishReason.STOP,
+        usageMetadata: {
+          promptTokenCount: 5,
+          candidatesTokenCount: 6,
+          totalTokenCount: 11,
+          cachedContentTokenCount: 2,
+          thoughtsTokenCount: 3,
+        },
+      },
+    ]);
+  });
+
+  test("assembles a stream of Responses events", async () => {
+    const llm = new OpenAiLlm({
+      model: "gpt-6-luna",
+      fetcher: async () =>
+        sseResponse([
+          JSON.stringify({ type: "response.created", response: { status: "in_progress" } }),
+          JSON.stringify({ type: "response.output_text.delta", delta: "Check" }),
+          JSON.stringify({ type: "response.output_text.delta", delta: "ing" }),
+          JSON.stringify({
+            type: "response.output_item.done",
+            output_index: 1,
+            item: { type: "function_call", call_id: "c1", name: "ping", arguments: '{"x":1}' },
+          }),
+          JSON.stringify({
+            type: "response.completed",
+            response: {
+              status: "completed",
+              usage: { input_tokens: 5, output_tokens: 6, total_tokens: 11 },
+            },
+          }),
+        ]),
+    });
+
+    const out = await collect(llm, request(), true);
+
+    expect(out.slice(0, 2)).toEqual([
+      {
+        content: { role: "model", parts: [{ text: "Check" }] },
+        partial: true,
+        turnComplete: false,
+      },
+      { content: { role: "model", parts: [{ text: "ing" }] }, partial: true, turnComplete: false },
+    ]);
+    expect(out.at(-1)).toEqual({
+      content: {
+        role: "model",
+        parts: [{ text: "Checking" }, { functionCall: { id: "c1", name: "ping", args: { x: 1 } } }],
+      },
+      partial: false,
+      turnComplete: true,
+      finishReason: FinishReason.STOP,
+      usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 6, totalTokenCount: 11 },
+    });
+  });
+
+  test("maps an incomplete response to its finish reason and throws on a failed one", async () => {
+    const respond = (body: unknown) =>
+      new OpenAiLlm({
+        model: "gpt-6-luna",
+        apiKey: "sk-secret",
+        providerName: "OpenAI Platform",
+        fetcher: async () => Response.json(body),
+      });
+
+    const [cut] = await collect(
+      respond({
+        status: "incomplete",
+        incomplete_details: { reason: "max_output_tokens" },
+        output: [{ type: "message", content: [{ type: "output_text", text: "par" }] }],
+      }),
+      request(),
+    );
+    expect(cut?.finishReason).toBe(FinishReason.MAX_TOKENS);
+
+    await expect(
+      collect(respond({ status: "failed", error: { message: "boom sk-secret" } }), request()),
+    ).rejects.toThrow("OpenAI Platform (gpt-6-luna) request failed: boom [REDACTED]");
+  });
+
+  describe("streams", () => {
+    const streamOf = (...events: Array<Record<string, unknown>>) =>
+      new OpenAiLlm({
+        model: "gpt-6-luna",
+        apiKey: "sk-secret",
+        providerName: "OpenAI Platform",
+        fetcher: async () => sseResponse(events.map((event) => JSON.stringify(event))),
+      });
+    const delta = (type: string, text: string) => ({ type, delta: text });
+
+    test("a failed response or an error event throws with the key redacted", async () => {
+      const failed = streamOf({
+        type: "response.failed",
+        response: { error: { message: "boom sk-secret" } },
+      });
+      await expect(collect(failed, request(), true)).rejects.toThrow(
+        "OpenAI Platform (gpt-6-luna) request failed: boom [REDACTED]",
+      );
+
+      const errored = streamOf({ type: "error", message: "limit sk-secret" });
+      await expect(collect(errored, request(), true)).rejects.toThrow(
+        "OpenAI Platform (gpt-6-luna) request failed: limit [REDACTED]",
+      );
+    });
+
+    test("an incomplete response ends with its finish reason", async () => {
+      const out = await collect(
+        streamOf(delta("response.output_text.delta", "par"), {
+          type: "response.incomplete",
+          response: { status: "incomplete", incomplete_details: { reason: "max_output_tokens" } },
+        }),
+        request(),
+        true,
+      );
+      expect(out.at(-1)).toMatchObject({
+        content: { parts: [{ text: "par" }] },
+        finishReason: FinishReason.MAX_TOKENS,
+        turnComplete: true,
+      });
+    });
+
+    test("refusal and reasoning summary deltas are shown as text and thought", async () => {
+      const out = await collect(
+        streamOf(
+          delta("response.reasoning_summary_text.delta", "plan"),
+          delta("response.refusal.delta", "No."),
+          { type: "response.completed", response: { status: "completed" } },
+        ),
+        request(),
+        true,
+      );
+      expect(out.at(-1)?.content?.parts).toEqual([
+        { text: "plan", thought: true },
+        { text: "No." },
+      ]);
+    });
+
+    test("a stream that ends before the response completes throws instead of passing as finished", async () => {
+      const cut = streamOf(delta("response.output_text.delta", "par"));
+      await expect(collect(cut, request(), true)).rejects.toThrow(
+        "OpenAI Platform (gpt-6-luna) request failed: the stream ended before the response completed",
+      );
+    });
+  });
+
+  test("responsesUrlFor follows the base URL like chatCompletionsUrlFor", () => {
+    expect(responsesUrlFor()).toBe("https://api.openai.com/v1/responses");
+    expect(responsesUrlFor("https://api.openai.com/v1/")).toBe(
+      "https://api.openai.com/v1/responses",
+    );
+    expect(responsesUrlFor("https://api.openai.com")).toBe("https://api.openai.com/v1/responses");
+  });
 });

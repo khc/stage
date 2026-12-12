@@ -18,12 +18,19 @@ import {
   type OutboundFetcher,
 } from "@stage/http/outbound-url";
 
+import {
+  applyResponsesEvent,
+  fromResponsesPayload,
+  toResponsesBody,
+  type ResponsesFailure,
+  type ResponsesPayload,
+} from "./openai-responses";
 import type { ReasoningEffort } from "./reasoning-effort";
 
 export type OpenAiLlmOptions = {
   model: string;
-  // Sent only when set: models and providers that are not reasoning models reject the parameter, and
-  // some reasoning models reject function tools at their default effort (`none` allows them).
+  // Sent only when set (`reasoning.effort` on /responses, `reasoning_effort` on /chat/completions):
+  // models and providers that are not reasoning models reject it.
   reasoningEffort?: ReasoningEffort;
   /** Provider name shown in failure messages instead of "OpenAI". */
   providerName?: string;
@@ -44,13 +51,13 @@ type ChatToolCall = {
   type: "function";
   function: { name: string; arguments: string };
 };
-type ChatMessage =
+export type ChatMessage =
   | { role: "system"; content: string }
   | { role: "user"; content: string | Array<ChatTextPart | ChatImagePart> }
   | { role: "assistant"; content: string | null; tool_calls?: ChatToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
-type OpenAiUsage = {
+export type OpenAiUsage = {
   prompt_tokens?: number;
   completion_tokens?: number;
   total_tokens?: number;
@@ -86,6 +93,15 @@ type OpenAiChatCompletion = {
   usage?: OpenAiUsage;
 };
 
+// What a streamed or Responses turn has accumulated: finish_reason is the chat-completions value.
+export type StreamAcc = {
+  reasoning: string;
+  content: string;
+  tools: Map<number, { id?: string; name: string; args: string }>;
+  finishReason?: string;
+  usage?: OpenAiUsage;
+};
+
 const OPENAI_DEFAULT_BASE = "https://api.openai.com/v1";
 const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
@@ -113,11 +129,27 @@ const INT64_KEYWORDS = new Set([
   "maxProperties",
 ]);
 
-export const chatCompletionsUrlFor = (baseUrl?: string): string => {
+const endpointUrlFor = (resource: string, baseUrl?: string): string => {
   const parsed = new URL((baseUrl ?? OPENAI_DEFAULT_BASE).replace(/\/+$/, ""));
   const path = parsed.pathname.replace(/\/+$/, "");
-  parsed.pathname = path === "" ? "/v1/chat/completions" : `${path}/chat/completions`;
+  parsed.pathname = path === "" ? `/v1/${resource}` : `${path}/${resource}`;
   return parsed.toString();
+};
+
+export const chatCompletionsUrlFor = (baseUrl?: string): string =>
+  endpointUrlFor("chat/completions", baseUrl);
+
+export const responsesUrlFor = (baseUrl?: string): string => endpointUrlFor("responses", baseUrl);
+
+// Only OpenAI's own platform is called on /v1/responses, which is the API that takes function tools
+// together with a reasoning effort; OpenAI-compatible providers keep /chat/completions.
+export const usesResponsesApi = (baseUrl?: string): boolean => {
+  if (baseUrl === undefined) return true;
+  try {
+    return new URL(baseUrl).hostname === new URL(OPENAI_DEFAULT_BASE).hostname;
+  } catch {
+    return false;
+  }
 };
 
 export const toJsonSchema = (raw: unknown): Record<string, unknown> => {
@@ -332,9 +364,11 @@ const parseToolArgs = (raw: string | undefined, toolName: string): Record<string
   }
 };
 
+const scrubDetail = (detail: string, apiKey?: string): string =>
+  (apiKey ? detail.replaceAll(apiKey, "[REDACTED]") : detail).slice(0, MAX_ERROR_DETAIL_CHARS);
+
 const parseErrorDetail = (text: string, apiKey?: string): string => {
-  const scrub = (detail: string) =>
-    (apiKey ? detail.replaceAll(apiKey, "[REDACTED]") : detail).slice(0, MAX_ERROR_DETAIL_CHARS);
+  const scrub = (detail: string) => scrubDetail(detail, apiKey);
   const trimmed = text.trim();
   if (!trimmed) return "";
   try {
@@ -350,6 +384,103 @@ const parseErrorDetail = (text: string, apiKey?: string): string => {
     // Plain-text upstream error body.
   }
   return `: ${scrub(trimmed)}`;
+};
+
+const dataOf = (rawLine: string) => {
+  const line = rawLine.trimEnd();
+  return line.startsWith("data:") ? line.slice(5).trim() : undefined;
+};
+
+// The `data:` payloads of a server-sent event stream, in order, up to `[DONE]` or the end of the body.
+async function* sseData(response: Response, maxBytes: number): AsyncGenerator<string> {
+  if (!response.body) {
+    throw new Error("OpenAI streaming response had no body");
+  }
+  const reader = response.body.getReader();
+  try {
+    const declaredLength = response.headers.get("content-length");
+    if (declaredLength !== null && Number(declaredLength) > maxBytes) {
+      throw new Error("OpenAI streaming response exceeded size limit");
+    }
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let totalBytes = 0;
+    for (;;) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a stream is read in order
+      const next = await reader.read();
+      if (next.done) break;
+      totalBytes += next.value.byteLength;
+      if (totalBytes > maxBytes) {
+        throw new Error("OpenAI streaming response exceeded size limit");
+      }
+      buffer += decoder.decode(next.value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const data = dataOf(line);
+        if (data === "[DONE]") return;
+        if (data !== undefined) yield data;
+      }
+    }
+    buffer += decoder.decode();
+    const data = dataOf(buffer);
+    if (data !== undefined && data !== "[DONE]") yield data;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+// Applies one /chat/completions stream chunk to `acc` and returns the parts to show at once.
+const applyChatChunk = (data: string, acc: StreamAcc): Part[] => {
+  const chunk = JSON.parse(data) as OpenAiChatCompletion;
+  if (chunk.usage) acc.usage = chunk.usage;
+  const choice = chunk.choices?.[0];
+  if (!choice) return [];
+  if (choice.finish_reason) acc.finishReason = choice.finish_reason;
+
+  const delta = choice.delta;
+  const deltaParts: Part[] = [];
+  const reasoningDelta = delta?.reasoning_content ?? delta?.reasoning;
+  if (reasoningDelta) {
+    acc.reasoning += reasoningDelta;
+    deltaParts.push({ text: reasoningDelta, thought: true });
+  }
+  if (delta?.content) {
+    acc.content += delta.content;
+    deltaParts.push({ text: delta.content });
+  }
+  for (const [fallbackIndex, tc] of (delta?.tool_calls ?? []).entries()) {
+    const index = tc.index ?? fallbackIndex;
+    const entry = acc.tools.get(index) ?? { name: "", args: "" };
+    if (tc.id) entry.id = tc.id;
+    if (tc.function?.name) entry.name += tc.function.name;
+    if (tc.function?.arguments) entry.args += tc.function.arguments;
+    acc.tools.set(index, entry);
+  }
+  return deltaParts;
+};
+
+const finalResponse = (acc: StreamAcc): LlmResponse => {
+  const parts: Part[] = [];
+  if (acc.reasoning) parts.push({ text: acc.reasoning, thought: true });
+  if (acc.content || acc.tools.size === 0) parts.push({ text: acc.content });
+  for (const [index, entry] of [...acc.tools.entries()].toSorted((a, b) => a[0] - b[0])) {
+    if (!entry.name) continue;
+    parts.push({
+      functionCall: {
+        id: entry.id || `call_${index + 1}`,
+        name: entry.name,
+        args: parseToolArgs(entry.args, entry.name),
+      },
+    });
+  }
+  const finishReason = mapFinishReason(acc.finishReason);
+  const usageMetadata = mapUsage(acc.usage);
+  return {
+    content: { role: "model", parts },
+    ...(finishReason !== undefined && { finishReason }),
+    ...(usageMetadata !== undefined && { usageMetadata }),
+  };
 };
 
 export class OpenAiLlm extends BaseLlm {
@@ -418,7 +549,8 @@ export class OpenAiLlm extends BaseLlm {
     abortSignal?: AbortSignal,
   ): AsyncGenerator<LlmResponse, void> {
     this.maybeAppendUserContent(llmRequest);
-    const endpoint = chatCompletionsUrlFor(this.#baseUrl);
+    const useResponses = usesResponsesApi(this.#baseUrl);
+    const endpoint = (useResponses ? responsesUrlFor : chatCompletionsUrlFor)(this.#baseUrl);
     const activeFetcher = await this.#resolveFetcher(endpoint);
 
     const config = llmRequest.config;
@@ -436,19 +568,31 @@ export class OpenAiLlm extends BaseLlm {
           }
         : undefined;
 
-    const requestBody: Record<string, unknown> = {
-      model: llmRequest.model ?? this.model,
-      messages,
-      stream,
-      ...(tools && { tools }),
-      ...(responseFormat && { response_format: responseFormat }),
-      ...(this.#reasoningEffort && { reasoning_effort: this.#reasoningEffort }),
-      ...(config?.temperature !== undefined && { temperature: config.temperature }),
-      ...(config?.maxOutputTokens !== undefined && { max_tokens: config.maxOutputTokens }),
-      ...(config?.topP !== undefined && { top_p: config.topP }),
-      ...(config?.stopSequences !== undefined && { stop: config.stopSequences }),
-      ...(config?.seed !== undefined && { seed: config.seed }),
-    };
+    const model = llmRequest.model ?? this.model;
+    const requestBody: Record<string, unknown> = useResponses
+      ? toResponsesBody({
+          model,
+          messages,
+          instructions: systemInstruction,
+          tools,
+          responseFormat,
+          reasoningEffort: this.#reasoningEffort,
+          stream,
+          config,
+        })
+      : {
+          model,
+          messages,
+          stream,
+          ...(tools && { tools }),
+          ...(responseFormat && { response_format: responseFormat }),
+          ...(this.#reasoningEffort && { reasoning_effort: this.#reasoningEffort }),
+          ...(config?.temperature !== undefined && { temperature: config.temperature }),
+          ...(config?.maxOutputTokens !== undefined && { max_tokens: config.maxOutputTokens }),
+          ...(config?.topP !== undefined && { top_p: config.topP }),
+          ...(config?.stopSequences !== undefined && { stop: config.stopSequences }),
+          ...(config?.seed !== undefined && { seed: config.seed }),
+        };
 
     const timeoutSignal = AbortSignal.timeout(this.#timeoutMs);
     const signal = abortSignal ? AbortSignal.any([abortSignal, timeoutSignal]) : timeoutSignal;
@@ -471,13 +615,19 @@ export class OpenAiLlm extends BaseLlm {
         `${this.#label} request failed (${response.status})${parseErrorDetail(errorText, this.#apiKey)}`,
       );
     }
+    const fail: ResponsesFailure = (detail) =>
+      new Error(
+        `${this.#label} request failed: ${scrubDetail(detail ?? "unknown error", this.#apiKey)}`,
+      );
 
     if (!stream) {
-      const payload = (await readBoundedJson(
-        response,
-        this.#maxResponseBytes,
-      )) as OpenAiChatCompletion;
-      const choice = payload.choices?.[0];
+      const payload = await readBoundedJson(response, this.#maxResponseBytes);
+      if (useResponses) {
+        yield finalResponse(fromResponsesPayload(payload as ResponsesPayload, fail));
+        return;
+      }
+      const { choices, usage } = payload as OpenAiChatCompletion;
+      const choice = choices?.[0];
       const msg = choice?.message;
       const parts: Part[] = [];
       const reasoning = msg?.reasoning_content ?? msg?.reasoning;
@@ -501,7 +651,7 @@ export class OpenAiLlm extends BaseLlm {
         });
       }
       const finishReason = mapFinishReason(choice?.finish_reason);
-      const usageMetadata = mapUsage(payload.usage);
+      const usageMetadata = mapUsage(usage);
       yield {
         content: { role: "model", parts },
         ...(finishReason !== undefined && { finishReason }),
@@ -510,127 +660,21 @@ export class OpenAiLlm extends BaseLlm {
       return;
     }
 
-    if (!response.body) {
-      throw new Error("OpenAI streaming response had no body");
+    const acc: StreamAcc = { reasoning: "", content: "", tools: new Map() };
+    const apply = useResponses
+      ? (data: string) => applyResponsesEvent(data, acc, fail)
+      : (data: string) => applyChatChunk(data, acc);
+    for await (const data of sseData(response, this.#maxResponseBytes)) {
+      const deltaParts = apply(data);
+      if (deltaParts.length > 0) {
+        yield { content: { role: "model", parts: deltaParts }, partial: true, turnComplete: false };
+      }
     }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let reasoningAcc = "";
-    let contentAcc = "";
-    let finishReason: FinishReason | undefined;
-    let usageMetadata: GenerateContentResponseUsageMetadata | undefined;
-    const toolAcc = new Map<number, { id?: string; name: string; args: string }>();
-
-    const processLine = (rawLine: string): { done: boolean; deltaParts: Part[] } => {
-      const line = rawLine.trimEnd();
-      if (!line || line.startsWith(":") || !line.startsWith("data:")) {
-        return { done: false, deltaParts: [] };
-      }
-      const data = line.slice(5).trim();
-      if (data === "[DONE]") return { done: true, deltaParts: [] };
-      const chunk = JSON.parse(data) as OpenAiChatCompletion;
-      const chunkUsage = mapUsage(chunk.usage);
-      if (chunkUsage) usageMetadata = chunkUsage;
-      const choice = chunk.choices?.[0];
-      if (!choice) return { done: false, deltaParts: [] };
-      if (choice.finish_reason) finishReason = mapFinishReason(choice.finish_reason);
-
-      const delta = choice.delta;
-      const deltaParts: Part[] = [];
-      const reasoningDelta = delta?.reasoning_content ?? delta?.reasoning;
-      if (reasoningDelta) {
-        reasoningAcc += reasoningDelta;
-        deltaParts.push({ text: reasoningDelta, thought: true });
-      }
-      if (delta?.content) {
-        contentAcc += delta.content;
-        deltaParts.push({ text: delta.content });
-      }
-      for (const [fallbackIndex, tc] of (delta?.tool_calls ?? []).entries()) {
-        const index = tc.index ?? fallbackIndex;
-        const entry = toolAcc.get(index) ?? { name: "", args: "" };
-        if (tc.id) entry.id = tc.id;
-        if (tc.function?.name) entry.name += tc.function.name;
-        if (tc.function?.arguments) entry.args += tc.function.arguments;
-        toolAcc.set(index, entry);
-      }
-      return { done: false, deltaParts };
-    };
-
-    let done = false;
-    let totalStreamBytes = 0;
-    const declaredLength = response.headers.get("content-length");
-    if (declaredLength !== null && Number(declaredLength) > this.#maxResponseBytes) {
-      await reader.cancel().catch(() => {});
-      throw new Error("OpenAI streaming response exceeded size limit");
+    // A Responses stream always ends with a terminal event; without one the connection was cut.
+    if (useResponses && acc.finishReason === undefined) {
+      throw fail("the stream ended before the response completed");
     }
-    try {
-      while (!done) {
-        // oxlint-disable-next-line eslint/no-await-in-loop -- a stream is read in order
-        const next = await reader.read();
-        if (next.done) break;
-        totalStreamBytes += next.value.byteLength;
-        if (totalStreamBytes > this.#maxResponseBytes) {
-          throw new Error("OpenAI streaming response exceeded size limit");
-        }
-        buffer += decoder.decode(next.value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          const result = processLine(line);
-          if (result.deltaParts.length > 0) {
-            yield {
-              content: { role: "model", parts: result.deltaParts },
-              partial: true,
-              turnComplete: false,
-            };
-          }
-          if (result.done) {
-            done = true;
-            // oxlint-disable-next-line eslint/no-await-in-loop -- the loop ends right after the cancel
-            await reader.cancel().catch(() => {});
-            break;
-          }
-        }
-      }
-      buffer += decoder.decode();
-      if (!done && buffer.trim()) {
-        const result = processLine(buffer);
-        if (result.deltaParts.length > 0) {
-          yield {
-            content: { role: "model", parts: result.deltaParts },
-            partial: true,
-            turnComplete: false,
-          };
-        }
-      }
-    } finally {
-      if (!done) await reader.cancel().catch(() => {});
-    }
-
-    const finalParts: Part[] = [];
-    if (reasoningAcc) finalParts.push({ text: reasoningAcc, thought: true });
-    if (contentAcc || toolAcc.size === 0) finalParts.push({ text: contentAcc });
-    for (const [index, entry] of [...toolAcc.entries()].toSorted((a, b) => a[0] - b[0])) {
-      if (!entry.name) continue;
-      finalParts.push({
-        functionCall: {
-          id: entry.id || `call_${index + 1}`,
-          name: entry.name,
-          args: parseToolArgs(entry.args, entry.name),
-        },
-      });
-    }
-
-    yield {
-      content: { role: "model", parts: finalParts },
-      partial: false,
-      turnComplete: true,
-      ...(finishReason !== undefined && { finishReason }),
-      ...(usageMetadata !== undefined && { usageMetadata }),
-    };
+    yield { ...finalResponse(acc), partial: false, turnComplete: true };
   }
 
   async connect(_llmRequest: LlmRequest): Promise<BaseLlmConnection> {

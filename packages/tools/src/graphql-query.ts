@@ -1,7 +1,7 @@
 import { FunctionTool } from "@google/adk";
 import { z } from "zod";
 
-const maxResponseLength = 100_000;
+const defaultMaxResponseLength = 100_000;
 const argsSchema = z.object({
   query: z.string().trim().min(1).max(10_000).describe("A GraphQL query document."),
   variables: z.record(z.string(), z.unknown()).optional().describe("Variables for the query."),
@@ -32,6 +32,7 @@ export type GraphqlQueryToolDeps = {
   getEndpoint: () => string | undefined;
   getHeaders?: () => Record<string, string> | undefined;
   fetchGraphql?: (url: string, init: RequestInit) => Promise<Response>;
+  maxResponseLength?: number;
 };
 
 export type GraphqlResult = {
@@ -50,6 +51,7 @@ export const createGraphqlClient = ({
   getEndpoint,
   getHeaders = () => undefined,
   fetchGraphql = fetch,
+  maxResponseLength = defaultMaxResponseLength,
 }: GraphqlQueryToolDeps): GraphqlClient => {
   return async (query, variables) => {
     if (!isReadOnly(query)) return { error: "graphql_query_only" };
@@ -96,7 +98,7 @@ export const createGraphqlQueryTool = (deps: GraphqlQueryToolDeps) => {
   return new FunctionTool({
     name: "graphql_query",
     description:
-      "Runs a read-only GraphQL query against the configured endpoint and returns its data or errors. Mutations and subscriptions are rejected.",
+      "Runs a read-only GraphQL query against the configured endpoint and returns its data or errors. Mutations and subscriptions are rejected. Learn the fields from graphql_schema first; never guess one.",
     parameters: argsSchema,
     execute: ({ query, variables }) => client(query, variables),
   });

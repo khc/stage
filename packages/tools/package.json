@@ -6,6 +6,7 @@
   "exports": {
     "./exa-search": "./src/exa-search.ts",
     "./graphql-query": "./src/graphql-query.ts",
+    "./graphql-schema": "./src/graphql-schema.ts",
     "./render-ui": "./src/render-ui.ts"
   },
   "scripts": {
