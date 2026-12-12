@@ -7,7 +7,12 @@ import {
 } from "./schemas";
 
 // The checks a recommendation may rest on; the room and clamping observations never justify a change.
-const decidingChecks = new Set(["heating-curve", "flow-limits", "heating-off-temperature"]);
+const decidingChecks = new Set([
+  "heating-curve",
+  "flow-limits",
+  "heating-off-temperature",
+  "room-control",
+]);
 
 const hasWarnedDecidingCheck = (circuit: HeatingAnalysis["circuits"][number]) =>
   circuit.checks.some((check) => check.status === "warn" && decidingChecks.has(check.name));

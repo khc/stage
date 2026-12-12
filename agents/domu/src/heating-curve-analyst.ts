@@ -24,7 +24,7 @@ const instruction = `You turn the result of get_heating_analysis into one recomm
 The message is a JSON object {"systemId": string, "language"?: "en" | "pl"}. Call get_heating_analysis once and get_heating_facts once, before answering; both take no arguments and read the systemId (and language) of that message. Use only their measurements and the stored location facts; never invent missing ones.
 Return exactly one entry for every circuit ID get_heating_analysis returned, with a recommendation or null. The application attaches the deterministic checks (already in the requested language), so do not repeat or translate them. Return only the structured response.
 
-Recommend a change only when the circuit's verdict is needs-attention and a heating-curve, flow-limits or heating-off-temperature check has status warn. Recommend at most one configuration change per circuit.
+Recommend a change only when the circuit's verdict is needs-attention and a heating-curve, flow-limits, heating-off-temperature or room-control check has status warn. Recommend at most one configuration change per circuit (when multiple deciding checks warn, pick the highest-impact single change first and mention the other as something to revisit later).
 Otherwise set recommendation to null. Room readings and clamping observations alone never justify a change. Unknown checks and missing information are uncertainty, not a configuration error, and lead to null.
 
 Distinguish Vaillant data, Netatmo measurements, third-party approximation, and heuristics. If recommending a change, explain the reason and what to observe afterward. Do not perform changes.

@@ -129,6 +129,24 @@ test("rejects a recommendation backed only by observation checks", () => {
   ).toThrow("observations alone");
 });
 
+test("accepts a recommendation backed by a warned room-control check", () => {
+  const switchOn: HeatingAnalysis = {
+    circuits: [
+      {
+        circuitId: "s1:0",
+        verdict: "needs-attention",
+        checks: [check("room-control", "warn"), check("heating-curve", "ok")],
+        missingInformation: [],
+      },
+    ],
+  };
+
+  expect(
+    mergeAgentAdvice({ circuits: [{ circuitId: "s1:0", recommendation }] }, switchOn).circuits[0]
+      ?.recommendation,
+  ).toEqual(recommendation);
+});
+
 test("validateAgentResponse rejects a changed deterministic fact or explanation", () => {
   const tampered = {
     circuits: analysis.circuits.map((circuit) => ({

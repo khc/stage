@@ -183,6 +183,7 @@ test("the agent has the two read-only tools and states the gate in its instructi
     "heating-curve",
     "flow-limits",
     "heating-off-temperature",
+    "room-control",
     "roomTemperatureControlMode",
     "heating.goal",
   ])
