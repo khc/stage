@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   CornerDownRight,
-  FileText,
   Layers3,
   Play,
   Plus,
@@ -154,7 +153,7 @@ function TaskName({
         ))}
       <Item size="xs" className="min-w-0 flex-1 p-0">
         <ItemMedia variant="icon" className="rounded-lg bg-primary/10 p-2 text-primary">
-          {depth > 0 ? <CornerDownRight /> : <FileText />}
+          {depth > 0 ? <CornerDownRight /> : <Layers3 />}
         </ItemMedia>
         <ItemContent className="min-w-0">
           <ItemTitle>

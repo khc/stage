@@ -2,7 +2,7 @@ import {
   CheckCircle2,
   CircleAlert,
   Database,
-  FileText,
+  Layers3,
   MapPin,
   Plus,
   Server,
@@ -128,7 +128,7 @@ function JobDetails({
             Agents <TabCount>{agents.length}</TabCount>
           </PaneTab>
           <PaneTab value="tasks">
-            <FileText />
+            <Layers3 />
             Tasks <TabCount>{jobTasks.length}</TabCount>
           </PaneTab>
         </PaneTabsList>
@@ -193,7 +193,7 @@ function JobDetails({
         <TabsContent value="tasks" className={paneBody}>
           <PaneSectionHeader title="Tasks" description="Saved tasks assigned to this job." />
           {!jobTasks.length ? (
-            <Empty icon={<FileText />} title="No tasks yet">
+            <Empty icon={<Layers3 />} title="No tasks yet">
               Create a task for this job to see it here.
             </Empty>
           ) : (

@@ -6,6 +6,7 @@ import {
   CornerDownRight,
   Database,
   FileText,
+  Layers3,
   MoreHorizontal,
   Play,
   RefreshCw,
@@ -240,7 +241,7 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
   const isLiveSession = detail.data?.run?.status === "running" || sessionId === startingId;
   return (
     <>
-      <PaneHeader icon={<FileText />} title={taskTitle(data)} id={taskId}>
+      <PaneHeader icon={<Layers3 />} title={taskTitle(data)} id={taskId}>
         <IdBadge
           variant={data.jobName ? "warm" : "outline"}
           icon={<Box />}
