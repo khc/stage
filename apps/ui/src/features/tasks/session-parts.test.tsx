@@ -8,9 +8,13 @@ import type { AgentInfo, SessionEvent } from "@/lib/api";
 import {
   EventCard,
   OutputText,
+  RunBadge,
   RunHostBadge,
   SessionComposer,
+  StructuredInputNotice,
   freeTextInputHint,
+  pairSessionEvents,
+  sessionHeading,
   sessionRefetchInterval,
 } from "./session-parts";
 
@@ -197,4 +201,71 @@ test("RunHostBadge names the service for a quick run and the job for a workflow 
       <RunHostBadge run={{ status: "succeeded", startedAt: 1 }} jobName={job} />,
     ),
   ).toBe("");
+});
+
+test("sessionHeading formats structured JSON prompts into compact summaries and keeps plain titles", () => {
+  expect(
+    sessionHeading('{"systemId":"1b3a7206-dece-45b1-83eb-5f2908e2e6e7","language":"pl"}'),
+  ).toBe("systemId: 1b3a7206… · language: pl");
+  expect(sessionHeading('{"systemId":"s1","note":"  "}')).toBe("systemId: s1");
+  expect(sessionHeading("Check heating curve")).toBe("Check heating curve");
+  expect(sessionHeading(undefined)).toBeUndefined();
+});
+
+test("pairSessionEvents merges adjacent tool calls and tool responses into one paired item", () => {
+  const events: SessionEvent[] = [
+    { id: "u1", author: "user", content: { role: "user", parts: [{ text: "hello" }] } },
+    {
+      id: "c1",
+      author: "analyst",
+      content: {
+        role: "model",
+        parts: [
+          { functionCall: { name: "get_heating_analysis", args: {} } },
+          { functionCall: { name: "get_heating_facts", args: { systemId: "s1" } } },
+        ],
+      },
+    },
+    {
+      id: "r1",
+      author: "analyst",
+      content: {
+        role: "user",
+        parts: [
+          { functionResponse: { name: "get_heating_analysis", response: { ok: true } } },
+          { functionResponse: { name: "get_heating_facts", response: { location: "Bema 1" } } },
+        ],
+      },
+    },
+    { id: "m1", author: "analyst", content: { role: "model", parts: [{ text: "Done" }] } },
+  ];
+
+  const paired = pairSessionEvents(events);
+  expect(paired).toHaveLength(3);
+  expect(paired[1]?.event.id).toBe("c1");
+  expect(paired[1]?.responses).toEqual({ 0: { ok: true }, 1: { location: "Bema 1" } });
+
+  const html = renderToStaticMarkup(
+    <EventCard
+      event={paired[1]!.event}
+      index={1}
+      responses={paired[1]!.responses}
+      rawEvent={paired[1]!.rawEvent}
+    />,
+  );
+  expect(html).toContain("Called get_heating_analysis");
+  expect(html).toContain("Called get_heating_facts");
+  expect(html).not.toContain("Result of get_heating_analysis");
+});
+
+test("RunBadge uses semantic success styling and StructuredInputNotice renders a status bar", () => {
+  const succeeded = renderToStaticMarkup(<RunBadge run={{ status: "succeeded", startedAt: 1 }} />);
+  expect(succeeded).toContain("Succeeded");
+  expect(succeeded).toContain("text-success");
+
+  const notice = renderToStaticMarkup(
+    <StructuredInputNotice message="This agent expects structured input. Use Run task instead." />,
+  );
+  expect(notice).toContain('role="status"');
+  expect(notice).toContain("structured input");
 });

@@ -23,11 +23,16 @@ test("a running delegation reads Delegating to <agent>", () => {
   expect(html).toContain('data-status="running"');
 });
 
-test("a tool call reads Called <name> once it has a result", () => {
+test("a tool call reads Called <name> once it has a result and hides empty {} args", () => {
   const html = renderToStaticMarkup(
     <ToolTrace name="search_docs" args={{ q: "x" }} response={{ ok: true }} />,
   );
   expect(html).toContain("Called search_docs");
+
+  const emptyArgs = renderToStaticMarkup(<ToolTrace name="get_facts" args={{}} />);
+  expect(emptyArgs).toContain("Called get_facts");
+  expect(emptyArgs).toContain("No arguments");
+  expect(emptyArgs).not.toContain("aria-expanded");
 });
 
 const poem = JSON.stringify({ poem: "## Winter\n\nCold wind blows\nSnow blankets the ground" });

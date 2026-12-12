@@ -28,19 +28,22 @@ export function useNav() {
       navigate({
         to: "/tasks/$taskId",
         params: { taskId },
-        search: keepSearch({ job: undefined }),
+        search: keepSearch({ job: undefined, session: undefined }),
       }),
+    openSession: (sessionId: string) => setSearch({ session: sessionId }),
+    closeSession: () => setSearch({ session: undefined }),
     openAssistant: (chatId?: string) =>
       chatId
         ? navigate({
             to: "/assistant/$chatId",
             params: { chatId },
-            search: keepSearch({ job: undefined }),
+            search: keepSearch({ job: undefined, session: undefined }),
           })
-        : navigate({ to: "/", search: keepSearch({ job: undefined }) }),
-    openJob: (job: string) => navigate({ to: "/jobs", search: keepSearch({ job }) }),
+        : navigate({ to: "/", search: keepSearch({ job: undefined, session: undefined }) }),
+    openJob: (job: string) =>
+      navigate({ to: "/jobs", search: keepSearch({ job, session: undefined }) }),
     openCreate: (forJob?: string) => setSearch({ new: true, for: forJob }),
-    closeTask: () => navigate({ to: "/tasks", search: keepSearch() }),
+    closeTask: () => navigate({ to: "/tasks", search: keepSearch({ session: undefined }) }),
     closeJob: () => setSearch({ job: undefined }),
     closeCreate: () => setSearch({ new: undefined, for: undefined }),
   };

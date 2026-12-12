@@ -1,12 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ArrowUp, Box, Clock3, FileText, Terminal, Upload, Zap } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowRight,
+  ArrowUp,
+  Box,
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  FileText,
+  Terminal,
+  Upload,
+  Workflow,
+  Zap,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ReasoningTrace, ToolTrace, Trace } from "@/components/agent-trace";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { JsonView } from "@/components/json-view";
 import { Markdown } from "@/components/markdown";
-import { Empty, ErrorBox, Loading, Overline } from "@/components/states";
+import { CopyButton, Empty, ErrorBox, Loading, Overline } from "@/components/states";
 import {
   Attachment,
   AttachmentActions,
@@ -65,24 +77,66 @@ export function useSessionStream(taskId: string, sessionId: string | null) {
 
 function Preview({ children, wrap = true }: { children: ReactNode; wrap?: boolean }) {
   return (
-    <div className={cn("rounded-lg border bg-muted/40 p-3 text-sm", wrap && "whitespace-pre-wrap")}>
+    <div
+      className={cn(
+        "min-w-0 rounded-lg border bg-muted/40 p-3 text-sm",
+        wrap && "break-words whitespace-pre-wrap",
+      )}
+    >
       {children}
     </div>
   );
 }
 
+const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+
+// Formats a structured JSON session name (e.g. `{"systemId":"...","language":"pl"}`) into a compact
+// human-scannable summary while keeping plain-text names untouched.
+export function sessionHeading(name?: string): string | undefined {
+  if (!name) return undefined;
+  const parsed = parseJsonObject(name);
+  if (!parsed) return name;
+  const entries = Object.entries(parsed).filter(
+    ([, value]) =>
+      value !== undefined && value !== null && !(typeof value === "string" && value.trim() === ""),
+  );
+  if (!entries.length) return name;
+  const parts = entries.slice(0, 3).map(([key, value]) => {
+    const raw =
+      typeof value === "string"
+        ? UUID_LIKE.test(value)
+          ? `${value.slice(0, 8)}…`
+          : value.length > 24
+            ? `${value.slice(0, 24)}…`
+            : value
+        : typeof value === "number" || typeof value === "boolean"
+          ? String(value)
+          : Array.isArray(value)
+            ? `[${value.length}]`
+            : "{…}";
+    return `${key}: ${raw}`;
+  });
+  return entries.length > 3 ? `${parts.join(" · ")} · +${entries.length - 3}` : parts.join(" · ");
+}
+
 const runBadge = {
-  running: { label: "Running", variant: "secondary" },
-  succeeded: { label: "Succeeded", variant: "outline" },
-  failed: { label: "Failed", variant: "destructive" },
+  running: { label: "Running", variant: "secondary", className: undefined },
+  succeeded: {
+    label: "Succeeded",
+    variant: "outline",
+    className: "border-success/30 bg-success/10 text-success",
+  },
+  failed: { label: "Failed", variant: "destructive", className: undefined },
 } as const;
 
 export function RunBadge({ run }: { run?: RunState }) {
   if (!run) return null;
-  const { label, variant } = runBadge[run.status];
+  const { label, variant, className } = runBadge[run.status];
   return (
-    <Badge variant={variant} title={run.error}>
+    <Badge variant={variant} className={className} title={run.error}>
       {run.status === "running" && <Spinner />}
+      {run.status === "succeeded" && <CheckCircle2 aria-hidden />}
+      {run.status === "failed" && <CircleAlert aria-hidden />}
       {label}
     </Badge>
   );
@@ -122,7 +176,7 @@ export function SessionStatsBar({
   if (!stats.data) return null;
   const { tokens, llmCalls } = stats.data;
   const items: [string, number][] = [
-    ["Total", tokens.total],
+    ["Total tokens", tokens.total],
     ["Prompt", tokens.prompt],
     ["Output", tokens.candidates],
     ["Thinking", tokens.thoughts],
@@ -136,7 +190,7 @@ export function SessionStatsBar({
       {items.map(([label, value]) => (
         <div key={label} className="rounded-xl border bg-muted/30 px-3 py-2.5">
           <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-          <dd className="text-xl font-medium">{value.toLocaleString()}</dd>
+          <dd className="text-xl font-medium tabular-nums">{value.toLocaleString()}</dd>
         </div>
       ))}
     </dl>
@@ -147,15 +201,20 @@ export function DeleteSession({
   taskId,
   sessionId,
   onDeleted,
+  variant = "ghost",
+  size = "icon-sm",
 }: {
   taskId: string;
   sessionId: string;
   onDeleted: () => void;
+  variant?: "ghost" | "outline";
+  size?: "icon" | "icon-xs" | "icon-sm";
 }) {
   const client = useQueryClient();
   return (
     <ConfirmDelete
-      variant="outline"
+      variant={variant}
+      size={size}
       label="Delete session"
       question="Delete this session?"
       remove={() => api.deleteSession(taskId, sessionId)}
@@ -182,6 +241,19 @@ export const freeTextInputHint = (schema?: JsonSchema): string | undefined =>
     ? "This agent expects structured input. Use Run task instead."
     : undefined;
 
+// Compact footer banner for agents that reject free-text messages (or tasks without a job).
+export function StructuredInputNotice({ message }: { message: string }) {
+  return (
+    <div
+      role="status"
+      className="-mx-6 flex shrink-0 items-center gap-2 border-t bg-muted/30 px-6 py-3 text-xs text-muted-foreground"
+    >
+      <Workflow className="size-3.5 shrink-0" aria-hidden />
+      <span>{message}</span>
+    </div>
+  );
+}
+
 export function SessionComposer({
   taskId,
   sessionId,
@@ -201,6 +273,7 @@ export function SessionComposer({
   onStarted?: (sessionId: string) => void;
 }) {
   const client = useQueryClient();
+  const textareaId = useId();
   const [message, setMessage] = useState("");
   const [modelPick, setModelPick] = useState<ModelPick | null>(null);
   const models = modelOptions(useProviders().data?.providers ?? []);
@@ -235,12 +308,15 @@ export function SessionComposer({
     >
       <InputGroup className="rounded-3xl bg-card shadow-sm">
         <InputGroupTextarea
+          id={textareaId}
+          name="message"
           className="max-h-40 min-h-0 resize-none p-3"
           aria-label={
             sessionId ? "Message to continue the session" : "Message to start a new session"
           }
           rows={2}
           value={message}
+          disabled={blocked || send.isPending}
           maxLength={10_000}
           placeholder="Message the agent…"
           onChange={(e) => setMessage(e.target.value)}
@@ -259,7 +335,7 @@ export function SessionComposer({
               onChange={(next) => setModelPick({ key: taskId, model: next })}
               // A session that exists already has messages.
               hasHistory={!!sessionId}
-              disabled={send.isPending}
+              disabled={blocked || send.isPending}
             />
           )}
           <InputGroupButton
@@ -296,11 +372,11 @@ export function SessionComposer({
 }
 
 // The saved prompt: a JSON object is shown as a tree, anything else as text.
-export function PromptPreview({ text }: { text: string }) {
+export function PromptPreview({ text, showCopy = true }: { text: string; showCopy?: boolean }) {
   const value = parseJsonObject(text);
   return value ? (
     <Preview wrap={false}>
-      <JsonView value={value} />
+      <JsonView value={value} toolbar showCopy={showCopy} />
     </Preview>
   ) : (
     <Preview>{text}</Preview>
@@ -314,7 +390,15 @@ const isMarkdown = (schema?: JsonSchema) => /markdown/i.test(schema?.description
 // is Markdown: models write it that way.
 const isPlainText = (schema?: JsonSchema) => schema?.type === "string" && !isMarkdown(schema);
 
-export function OutputText({ text, schema }: { text: string; schema?: JsonSchema }) {
+export function OutputText({
+  text,
+  schema,
+  showFieldCopy = true,
+}: {
+  text: string;
+  schema?: JsonSchema;
+  showFieldCopy?: boolean;
+}) {
   const fields = parseJsonObject(text);
   if (!fields)
     return isPlainText(schema) ? (
@@ -324,21 +408,22 @@ export function OutputText({ text, schema }: { text: string; schema?: JsonSchema
         <Markdown>{text}</Markdown>
       </Preview>
     );
+  const entries = Object.entries(fields);
   return (
-    <dl className="flex flex-col gap-3">
-      {Object.entries(fields).map(([key, value]) => (
-        <div key={key} className="flex flex-col gap-1">
+    <dl className="flex min-w-0 flex-col gap-3">
+      {entries.map(([key, value]) => (
+        <div key={key} className="flex min-w-0 flex-col gap-1">
           <dt>
             <Overline>{key}</Overline>
           </dt>
-          <dd>
+          <dd className="min-w-0">
             {typeof value === "string" && isMarkdown(schema?.properties?.[key]) ? (
               <Preview wrap={false}>
                 <Markdown>{value}</Markdown>
               </Preview>
             ) : typeof value === "object" && value !== null ? (
               <Preview wrap={false}>
-                <JsonView value={value} />
+                <JsonView value={value} toolbar showCopy={showFieldCopy || entries.length > 1} />
               </Preview>
             ) : (
               <Preview>{typeof value === "string" ? value : JSON.stringify(value)}</Preview>
@@ -397,23 +482,36 @@ export function LastOutput({
   const agent = agents.data?.agents.find(
     (candidate) => candidate.name === (agentName ?? output?.author),
   );
+  const prettyOutput = output
+    ? (() => {
+        const parsed = parseJsonObject(output.text);
+        return parsed ? JSON.stringify(parsed, null, 2) : output.text;
+      })()
+    : undefined;
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h3 className="font-medium">Last output</h3>
-        <Button variant="link" size="sm" onClick={() => onOpen(latest.id)}>
-          View session
-          <ArrowRight />
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-medium">Last output</h3>
+          {output && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Clock3 className="size-3 shrink-0" />
+              <span>{formatTime(output.timestamp ?? latest.lastUpdateTime)}</span>
+              <span>·</span>
+              <code className="font-mono">{latest.id.slice(0, 8)}</code>
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          {prettyOutput && <CopyButton value={prettyOutput} label="Copy output" />}
+          <Button variant="link" size="sm" onClick={() => onOpen(latest.id)}>
+            View session
+            <ArrowRight />
+          </Button>
+        </div>
       </div>
       {output ? (
-        <>
-          <OutputText text={output.text} schema={agent?.outputSchema} />
-          <p className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Clock3 className="size-3" />
-            {formatTime(output.timestamp ?? latest.lastUpdateTime)}
-          </p>
-        </>
+        <OutputText text={output.text} schema={agent?.outputSchema} showFieldCopy={false} />
       ) : (
         <Empty icon={<Terminal />} title="No answer yet">
           The latest session has not produced a text answer. It may still be running.
@@ -443,6 +541,17 @@ export function TaskDocuments({
     mutationFn: (file: File) => api.uploadDocument(taskId, file),
     onSuccess: refresh,
   });
+  const uploadButton = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={upload.isPending}
+      onClick={() => input.current?.click()}
+    >
+      {upload.isPending ? <Spinner /> : <Upload />}
+      Upload
+    </Button>
+  );
   return (
     <>
       <div className="flex items-start justify-between gap-2">
@@ -463,10 +572,7 @@ export function TaskDocuments({
             if (file) upload.mutate(file);
           }}
         />
-        <Button size="sm" disabled={upload.isPending} onClick={() => input.current?.click()}>
-          {upload.isPending ? <Spinner /> : <Upload />}
-          Upload
-        </Button>
+        {uploadButton}
       </div>
       {upload.isError && <ErrorBox error={upload.error} />}
       {query.isPending ? (
@@ -474,7 +580,7 @@ export function TaskDocuments({
       ) : query.isError ? (
         <ErrorBox error={query.error} retry={() => void query.refetch()} />
       ) : !query.data?.documents.length ? (
-        <Empty icon={<FileText />} title="No documents yet">
+        <Empty icon={<FileText />} title="No documents yet" action={uploadButton}>
           Upload a file to make its extracted content available to this task.
         </Empty>
       ) : (
@@ -504,14 +610,72 @@ export function TaskDocuments({
   );
 }
 
+export type PairedSessionEvent = {
+  event: SessionEvent;
+  index: number;
+  responses?: Record<number, unknown>;
+  rawEvent: unknown;
+};
+
+// Pairs an event of tool calls with the immediately following tool-response event so each call and
+// its result appear as one collapsible trace step instead of two separate message blocks.
+export function pairSessionEvents(events: SessionEvent[]): PairedSessionEvent[] {
+  const paired: PairedSessionEvent[] = [];
+  for (let i = 0; i < events.length; i++) {
+    const current = events[i]!;
+    const currentParts = current.content?.parts ?? [];
+    const hasCalls = currentParts.some((part) => part.functionCall);
+    const hasOnlyCallsOrThoughts =
+      hasCalls &&
+      !current.errorMessage &&
+      currentParts.every((part) => !part.functionResponse && (part.functionCall || part.thought));
+    const next = events[i + 1];
+    const nextParts = next?.content?.parts ?? [];
+    const nextIsResponsesOnly =
+      !!next &&
+      !next.errorMessage &&
+      nextParts.length > 0 &&
+      nextParts.every((part) => !!part.functionResponse && !part.functionCall && part.text == null);
+
+    if (hasOnlyCallsOrThoughts && nextIsResponsesOnly) {
+      const remaining = nextParts.map((part) => part.functionResponse!);
+      const responses: Record<number, unknown> = {};
+      for (let partIndex = 0; partIndex < currentParts.length; partIndex++) {
+        const call = currentParts[partIndex]?.functionCall;
+        if (!call) continue;
+        const matchIndex = remaining.findIndex((resp) => resp.name === call.name);
+        if (matchIndex !== -1) {
+          responses[partIndex] = remaining.splice(matchIndex, 1)[0]!.response ?? {};
+        }
+      }
+      if (remaining.length === 0) {
+        paired.push({
+          event: current,
+          index: i,
+          responses,
+          rawEvent: { call: current, response: next },
+        });
+        i += 1;
+        continue;
+      }
+    }
+    paired.push({ event: current, index: i, rawEvent: current });
+  }
+  return paired;
+}
+
 export function EventCard({
   event,
   index,
   agents,
+  responses,
+  rawEvent,
 }: {
   event: SessionEvent;
   index: number;
   agents?: AgentInfo[];
+  responses?: Record<number, unknown>;
+  rawEvent?: unknown;
 }) {
   const parts = event.content?.parts ?? [];
   const outputSchema = agents?.find((agent) => agent.name === event.author)?.outputSchema;
@@ -556,9 +720,9 @@ export function EventCard({
                 {part.functionCall && (
                   <Trace>
                     <ToolTrace
-                      defaultOpen
                       name={part.functionCall.name ?? "Tool call"}
                       args={part.functionCall.args ?? {}}
+                      response={responses?.[i]}
                     />
                   </Trace>
                 )}
@@ -575,9 +739,14 @@ export function EventCard({
             ))}
           </BubbleContent>
         </Bubble>
-        <MessageFooter className="px-0">
-          <Trace>
-            <ToolTrace name="Raw event" label="Raw event" icon={<Terminal />} response={event} />
+        <MessageFooter className="w-full justify-start px-0">
+          <Trace className="w-full">
+            <ToolTrace
+              name="Raw event"
+              label="Raw event"
+              icon={<Terminal />}
+              response={rawEvent ?? event}
+            />
           </Trace>
         </MessageFooter>
       </MessageContent>

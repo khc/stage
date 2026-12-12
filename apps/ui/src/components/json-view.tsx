@@ -1,10 +1,17 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { CopyButton } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const isContainer = (value: unknown): value is object =>
   typeof value === "object" && value !== null;
+
+const hasNestedContainers = (value: unknown): boolean => {
+  if (!isContainer(value)) return false;
+  return Object.values(value).some((item) => isContainer(item) && Object.keys(item).length > 0);
+};
 
 function Primitive({ value }: { value: unknown }) {
   if (typeof value === "string")
@@ -27,8 +34,18 @@ const Key = ({ name }: { name: string }) => (
   </>
 );
 
-function Node({ name, value, comma }: { name?: string; value: unknown; comma: boolean }) {
-  const [open, setOpen] = useState(true);
+function Node({
+  name,
+  value,
+  comma,
+  defaultOpen,
+}: {
+  name?: string;
+  value: unknown;
+  comma: boolean;
+  defaultOpen: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const trailing = comma ? <span className="text-muted-foreground">,</span> : null;
   if (!isContainer(value))
     return (
@@ -52,6 +69,13 @@ function Node({ name, value, comma }: { name?: string; value: unknown; comma: bo
         {trailing}
       </div>
     );
+  const unit = isArray
+    ? entries.length === 1
+      ? "item"
+      : "items"
+    : entries.length === 1
+      ? "key"
+      : "keys";
   return (
     <div>
       <button
@@ -71,7 +95,7 @@ function Node({ name, value, comma }: { name?: string; value: unknown; comma: bo
         {!open && (
           <span className="text-muted-foreground">
             {" "}
-            {entries.length} {isArray ? "items" : "keys"} {closer}
+            {entries.length} {unit} {closer}
             {comma && ","}
           </span>
         )}
@@ -80,7 +104,13 @@ function Node({ name, value, comma }: { name?: string; value: unknown; comma: bo
         <>
           <div className="ml-1 border-l border-border pl-3">
             {entries.map(([key, item], i) => (
-              <Node key={key ?? i} name={key} value={item} comma={i < entries.length - 1} />
+              <Node
+                key={key ?? i}
+                name={key}
+                value={item}
+                comma={i < entries.length - 1}
+                defaultOpen={defaultOpen}
+              />
             ))}
           </div>
           <div>
@@ -93,11 +123,49 @@ function Node({ name, value, comma }: { name?: string; value: unknown; comma: bo
   );
 }
 
-// Renders parsed JSON as a collapsible, syntax-coloured tree.
-export function JsonView({ value, className }: { value: unknown; className?: string }): ReactNode {
+// Renders parsed JSON as a collapsible, syntax-coloured tree, with optional copy & expand/collapse controls.
+export function JsonView({
+  value,
+  className,
+  toolbar = false,
+  showCopy = true,
+}: {
+  value: unknown;
+  className?: string;
+  toolbar?: boolean;
+  showCopy?: boolean;
+}): ReactNode {
+  const [expanded, setExpanded] = useState(true);
+  const [resetKey, setResetKey] = useState(0);
+  const nested = toolbar && hasNestedContainers(value);
+  const showToolbar = toolbar && (nested || showCopy);
+  const serialized = showToolbar && showCopy ? (JSON.stringify(value, null, 2) ?? "null") : "";
   return (
-    <div className={cn("pl-4 font-mono text-xs leading-relaxed", className)}>
-      <Node value={value} comma={false} />
+    <div className={cn("relative min-w-0", className)}>
+      {showToolbar && (
+        <div className="mb-1 flex items-center justify-end gap-1">
+          {nested && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="max-md:size-9"
+              title={expanded ? "Collapse all" : "Expand all"}
+              aria-label={expanded ? "Collapse all" : "Expand all"}
+              onClick={() => {
+                setExpanded((prev) => !prev);
+                setResetKey((n) => n + 1);
+              }}
+            >
+              {expanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
+            </Button>
+          )}
+          {showCopy && <CopyButton value={serialized} label="Copy JSON" />}
+        </div>
+      )}
+      <div className="min-w-0 pl-4 font-mono text-xs leading-relaxed">
+        <Node key={resetKey} value={value} comma={false} defaultOpen={expanded} />
+      </div>
     </div>
   );
 }

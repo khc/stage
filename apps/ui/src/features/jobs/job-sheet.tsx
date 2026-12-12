@@ -38,7 +38,10 @@ export function JobSheet({ job, tasks }: { job?: Job; tasks: Task[] }) {
   const { closeJob, openCreate, openTask } = useNav();
   return (
     <Sheet open={!!job} onOpenChange={(open) => !open && void closeJob()}>
-      <ResizableSheetContent label="job details" className="gap-0 data-[side=right]:sm:w-[36rem]">
+      <ResizableSheetContent
+        label="job details"
+        className="gap-0 data-[side=right]:md:w-(--sheet-width,36rem)"
+      >
         {job && (
           <JobDetails
             job={job}

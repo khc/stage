@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { useId } from "react";
 
 import { Input } from "@/components/ui/input";
 
@@ -12,10 +13,13 @@ export function SearchInput({
   value: string;
   onChange: (next: string) => void;
 }) {
+  const id = useId();
   return (
     <div className="relative w-64 max-w-full">
       <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
       <Input
+        id={id}
+        name="search"
         data-search
         aria-label={label}
         aria-keyshortcuts="/"

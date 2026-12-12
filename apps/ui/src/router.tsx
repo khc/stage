@@ -125,6 +125,7 @@ function Shell() {
     job?: string;
     new?: boolean;
     for?: string;
+    session?: string;
   };
   useEffect(() => startPlatformEvents(client), [client]);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -163,7 +164,9 @@ function Shell() {
   return (
     <SidebarProvider className="aurora">
       <AppSidebar />
-      <SidebarInset className={cn("bg-transparent", isAssistant && "h-svh overflow-hidden")}>
+      <SidebarInset
+        className={cn("min-w-0 bg-transparent", isAssistant && "h-svh overflow-hidden")}
+      >
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger />
           <nav
@@ -196,7 +199,7 @@ function Shell() {
           </div>
         ) : (
           <>
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="mb-1 flex items-center gap-2 text-xs font-medium text-primary">
@@ -234,7 +237,12 @@ function Shell() {
       <Suspense fallback={null}>
         {showNewTask && <NewTaskDialog open={!!search.new} initialJob={search.for ?? ""} />}
         {showJob && <JobSheet job={openJob} tasks={tasksQuery.data?.tasks ?? []} />}
-        {showTask && <TaskSheet taskId={section === "/tasks" ? taskId : undefined} />}
+        {showTask && (
+          <TaskSheet
+            taskId={section === "/tasks" ? taskId : undefined}
+            sessionId={section === "/tasks" ? search.session : undefined}
+          />
+        )}
       </Suspense>
       <Toaster />
     </SidebarProvider>
@@ -415,6 +423,7 @@ const rootRoute = createRootRoute({
     job: str(search.job),
     new: search.new === true || search.new === "true" ? true : undefined,
     for: str(search.for),
+    session: str(search.session),
   }),
 });
 

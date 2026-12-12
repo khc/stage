@@ -1,4 +1,11 @@
-import { useState, type ComponentProps, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 
 import { SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -32,10 +39,12 @@ const fromPointer = (e: PointerEvent) => clampWidth(window.innerWidth - e.client
 // A right-side sheet whose left edge can be dragged (or moved with the arrow keys).
 export function ResizableSheetContent({
   className,
+  style,
   children,
   label,
   ...props
 }: ComponentProps<typeof SheetContent> & { label: string }) {
+  const popupRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | undefined>(savedWidth);
   const [dragging, setDragging] = useState(false);
   const handle = {
@@ -62,22 +71,28 @@ export function ResizableSheetContent({
       saveWidth(next);
     },
   };
+  const sheetStyle = width ? ({ ...style, "--sheet-width": `${width}px` } as CSSProperties) : style;
   return (
     <SheetContent
-      className={cn("data-[side=right]:sm:max-w-none", className)}
-      style={width ? { width, maxWidth: "none" } : undefined}
+      ref={popupRef}
+      initialFocus={popupRef}
+      className={cn(
+        "outline-none data-[side=right]:w-full data-[side=right]:max-w-full data-[side=right]:sm:max-w-full data-[side=right]:md:w-(--sheet-width,48rem)",
+        className,
+      )}
+      style={sheetStyle}
       {...props}
     >
+      {children}
       <div
         role="separator"
         aria-orientation="vertical"
         aria-label={`Resize ${label}`}
         tabIndex={0}
         data-dragging={dragging}
-        className="absolute inset-y-0 left-0 z-10 w-1.5 -translate-x-1/2 cursor-col-resize touch-none transition-colors hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none data-[dragging=true]:bg-primary/60"
+        className="absolute inset-y-0 left-0 z-10 hidden w-1.5 -translate-x-1/2 cursor-col-resize touch-none transition-colors hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none data-[dragging=true]:bg-primary/60 md:block"
         {...handle}
       />
-      {children}
     </SheetContent>
   );
 }

@@ -3,7 +3,12 @@ import { useState, type ReactNode } from "react";
 
 import { Markdown } from "@/components/markdown";
 import { Overline } from "@/components/states";
-import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+} from "@/components/ui/code-block";
 import {
   Trace,
   TraceCollapsible,
@@ -21,10 +26,14 @@ import { toolError, webSources } from "@/lib/tool-result";
 export { Trace };
 
 export function JsonCode({ value }: { value: unknown }) {
+  const text = typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? "null");
   return (
     <CodeBlock size="sm">
+      <CodeBlockActions>
+        <CodeBlockCopyButton value={text} />
+      </CodeBlockActions>
       <CodeBlockContent wrap className="max-h-64">
-        {typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? "null")}
+        {text}
       </CodeBlockContent>
     </CodeBlock>
   );
@@ -77,6 +86,12 @@ export function ReasoningTrace({
   );
 }
 
+const isEmptyObject = (value: unknown) =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.keys(value).length === 0;
+
 export function ToolTrace({
   name,
   args,
@@ -102,6 +117,9 @@ export function ToolTrace({
   const error = toolError(response);
   const stopped = error !== undefined || interrupted;
   const outcome = error !== undefined ? "failed" : "did not finish";
+  const showArgs = args !== undefined && !isEmptyObject(args);
+  const hasBody = showArgs || response !== undefined;
+  const note = description ?? (!hasBody && isEmptyObject(args) ? "No arguments" : undefined);
   const title = stopped
     ? label
       ? `${label} (${outcome})`
@@ -115,16 +133,16 @@ export function ToolTrace({
         {stopped ? <CircleAlert /> : (icon ?? (response !== undefined ? <Check /> : <Wrench />))}
       </TraceIcon>
       <TraceTitle>{title}</TraceTitle>
-      {description && <TraceDescription>{description}</TraceDescription>}
+      {note && <TraceDescription>{note}</TraceDescription>}
     </TraceLine>
   );
-  if (args === undefined && response === undefined) return line;
+  if (!hasBody) return line;
   return (
     <TraceCollapsible defaultOpen={defaultOpen}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="flex flex-col gap-2">
         {error !== undefined && <ErrorCode text={error} />}
-        {args !== undefined && <JsonCode value={args} />}
+        {showArgs && <JsonCode value={args} />}
         {error === undefined && response !== undefined && <JsonCode value={response} />}
       </TraceCollapsibleContent>
     </TraceCollapsible>

@@ -1,28 +1,45 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CircleArrowLeft,
   Box,
+  ChevronRight,
+  CircleArrowLeft,
   Clock3,
+  CornerDownRight,
   Database,
   FileText,
+  MoreHorizontal,
   Play,
   RefreshCw,
   Sparkles,
   Terminal,
+  Trash2,
   Upload,
   Workflow,
-  ChevronRight,
-  CornerDownRight,
 } from "lucide-react";
 import { useState } from "react";
 
-import { ConfirmDelete } from "@/components/confirm-delete";
+import { JsonView } from "@/components/json-view";
 import { PaneHeader, PaneTab, PaneTabsList, TabCount, paneBody } from "@/components/pane";
 import { ResizableSheetContent } from "@/components/resizable-sheet";
-import { Empty, ErrorBox, IdLine, Loading, Overline } from "@/components/states";
+import { CopyButton, Empty, ErrorBox, IdLine, Loading, Overline } from "@/components/states";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -39,18 +56,21 @@ import { useNav } from "@/lib/nav";
 import { useTasks } from "@/lib/queries";
 
 import {
-  SessionComposer,
-  RunBadge,
-  RunHostBadge,
   DeleteSession,
   EventCard,
   LastOutput,
-  useJobAgents,
   PromptPreview,
+  RunBadge,
+  RunHostBadge,
+  SessionComposer,
   SessionStatsBar,
+  StructuredInputNotice,
   TaskDocuments,
   freeTextInputHint,
+  pairSessionEvents,
+  sessionHeading,
   sessionRefetchInterval,
+  useJobAgents,
   useSessionStream,
 } from "./session-parts";
 import { countDescendants } from "./task-tree";
@@ -59,27 +79,102 @@ import { useRunTask } from "./use-run-task";
 // The open session fills the pane: the thread scrolls and the composer stays below it.
 const sessionBody = "flex min-h-0 flex-col overflow-hidden px-6 pt-2";
 
-export function TaskSheet({ taskId }: { taskId?: string }) {
+export function TaskSheet({ taskId, sessionId }: { taskId?: string; sessionId?: string }) {
   const { closeTask } = useNav();
   return (
     <Sheet open={!!taskId} onOpenChange={(open) => !open && void closeTask()}>
-      <ResizableSheetContent label="task details" className="gap-0 data-[side=right]:sm:w-[42rem]">
-        {taskId && <TaskDetails key={taskId} taskId={taskId} />}
+      <ResizableSheetContent label="task details" className="gap-0">
+        {taskId && <TaskDetails key={taskId} taskId={taskId} sessionId={sessionId ?? null} />}
       </ResizableSheetContent>
     </Sheet>
   );
 }
 
-function TaskDetails({ taskId }: { taskId: string }) {
+// Separates destructive task deletion from the primary Run task CTA and from Delete session.
+function TaskActionsMenu({
+  disabled,
+  question,
+  remove,
+  onDeleted,
+}: {
+  disabled: boolean;
+  question: string;
+  remove: () => Promise<unknown>;
+  onDeleted: () => void;
+}) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const mutation = useMutation({
+    mutationFn: remove,
+    onSuccess: () => {
+      setConfirmOpen(false);
+      onDeleted();
+    },
+  });
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="outline" size="icon" aria-label="Task actions" title="Task actions" />
+          }
+        >
+          <MoreHorizontal />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={disabled}
+            title={disabled ? "Loading task details…" : undefined}
+            onClick={() => setConfirmOpen(true)}
+          >
+            <Trash2 />
+            Delete task
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={(next) => {
+          setConfirmOpen(next);
+          if (!next) mutation.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete task</AlertDialogTitle>
+            <AlertDialogDescription role={mutation.isError ? "alert" : undefined}>
+              {mutation.isError ? mutation.error.message : question}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={mutation.isPending}>Cancel</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? <Spinner /> : <Trash2 />}
+              Delete
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string | null }) {
   const client = useQueryClient();
-  const { closeTask, openTask } = useNav();
+  const { closeTask, openTask, openSession, closeSession: closeSessionNav } = useNav();
   const runTask = useRunTask();
   const [tab, setTab] = useState("sessions");
-  const [sessionId, setSessionId] = useState<string | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
+  const selectSession = (id: string) => {
+    void openSession(id);
+  };
   const closeSession = () => {
-    setSessionId(null);
     setStartingId(null);
+    void closeSessionNav();
   };
   const task = useQuery({ queryKey: ["task", taskId], queryFn: () => api.task(taskId) });
   const sessions = useQuery({
@@ -115,9 +210,11 @@ function TaskDetails({ taskId }: { taskId: string }) {
   if (task.isPending) return <Loading label="Loading task…" />;
   if (task.isError) return <ErrorBox error={task.error} retry={() => void task.refetch()} />;
   const data = task.data;
+  const latest = list[0];
   const parent = allTasks.find((candidate) => candidate.taskId === data.parentTaskId);
   const subTasks = countDescendants(allTasks, taskId);
   const registeredAgents = agents.data?.agents ?? [];
+  const checkingInputSchema = !!data.jobName && agents.isPending && !agents.data;
   const startInputHint = !data.jobName
     ? "Assign a job before messaging the agent."
     : data.agentName
@@ -125,17 +222,33 @@ function TaskDetails({ taskId }: { taskId: string }) {
       : registeredAgents.length && registeredAgents.every((a) => freeTextInputHint(a.inputSchema))
         ? freeTextInputHint(registeredAgents[0]?.inputSchema)
         : undefined;
+  const stateKeys = detail.data ? Object.keys(detail.data.state).length : 0;
+  const pairedEvents = detail.data ? pairSessionEvents(detail.data.events) : [];
+  const isLiveSession = detail.data?.run?.status === "running" || sessionId === startingId;
   return (
     <>
       <PaneHeader eyebrow="TASK DETAILS" icon={<FileText />} title={taskTitle(data)} id={taskId}>
-        <Badge variant="outline" className="font-mono">
+        <Badge variant="outline" className="max-w-full truncate font-mono">
           <Box />
           {data.jobName ?? "Unassigned job"}
         </Badge>
-        <Badge variant={data.agentName ? "secondary" : "outline"} title="Agent that runs this task">
+        <Badge
+          variant={data.agentName ? "secondary" : "outline"}
+          className="max-w-full truncate"
+          title="Agent that runs this task"
+        >
           <Workflow />
           {data.agentName ?? "Default agent"}
         </Badge>
+        {latest?.run && (
+          <span
+            className="inline-flex items-center gap-1.5"
+            title={`Latest run ${formatTime(latest.lastUpdateTime)}`}
+          >
+            <RunBadge run={latest.run} />
+            <span className="text-xs text-muted-foreground">{timeAgo(latest.lastUpdateTime)}</span>
+          </span>
+        )}
         {data.parentTaskId && (
           <Button
             variant="outline"
@@ -152,7 +265,7 @@ function TaskDetails({ taskId }: { taskId: string }) {
             {subTasks} sub-task{subTasks === 1 ? "" : "s"}
           </Badge>
         )}
-        <span className="ml-auto flex items-center gap-4">
+        <span className="ml-auto flex items-center gap-2">
           <Button
             onClick={() => runTask.mutate(taskId)}
             disabled={!data.jobName || runTask.isPending}
@@ -160,9 +273,7 @@ function TaskDetails({ taskId }: { taskId: string }) {
             {runTask.isPending ? <Spinner /> : <Play />}
             Run task
           </Button>
-          <ConfirmDelete
-            variant="outline"
-            label="Delete task"
+          <TaskActionsMenu
             disabled={!tasksQuery.isSuccess}
             question={`Delete this task${list.length ? ` and its ${list.length} session${list.length === 1 ? "" : "s"}` : ""}${subTasks ? `${list.length ? "," : ""} and its ${subTasks} sub-task${subTasks === 1 ? "" : "s"} with their sessions` : ""}?`}
             remove={() => api.deleteTask(taskId)}
@@ -176,7 +287,7 @@ function TaskDetails({ taskId }: { taskId: string }) {
         </span>
       </PaneHeader>
       <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
-        <PaneTabsList>
+        <PaneTabsList className="[scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden">
           <PaneTab value="sessions">
             <Terminal />
             Sessions <TabCount>{list.length}</TabCount>
@@ -201,7 +312,7 @@ function TaskDetails({ taskId }: { taskId: string }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="-ml-1.5 text-primary"
+                  className="-ml-1.5 shrink-0 text-primary"
                   aria-label="All sessions"
                   title="All sessions"
                   onClick={closeSession}
@@ -210,21 +321,25 @@ function TaskDetails({ taskId }: { taskId: string }) {
                 </Button>
                 {detail.data && (
                   <>
-                    <h3 className="min-w-0 truncate text-lg font-medium">
-                      {detail.data.name ?? "Session activity"}
+                    <h3
+                      className="min-w-0 flex-1 truncate text-base font-medium"
+                      title={detail.data.name ?? undefined}
+                    >
+                      {sessionHeading(detail.data.name) ?? "Session activity"}
                     </h3>
-                    <span className="text-sm text-muted-foreground">
-                      {detail.data.events.length} events
+                    <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+                      {detail.data.events.length}{" "}
+                      {detail.data.events.length === 1 ? "event" : "events"}
                     </span>
                     <RunBadge run={detail.data.run} />
-                    <RunHostBadge run={detail.data.run} jobName={data.jobName} />
-                    <span className="ml-auto flex">
-                      <DeleteSession
-                        taskId={taskId}
-                        sessionId={detail.data.id}
-                        onDeleted={closeSession}
-                      />
-                    </span>
+                    {detail.data.run?.mode === "quick" && (
+                      <RunHostBadge run={detail.data.run} jobName={data.jobName} />
+                    )}
+                    <DeleteSession
+                      taskId={taskId}
+                      sessionId={detail.data.id}
+                      onDeleted={closeSession}
+                    />
                   </>
                 )}
               </div>
@@ -238,7 +353,11 @@ function TaskDetails({ taskId }: { taskId: string }) {
                 </div>
               ) : (
                 <>
-                  <MessageScrollerProvider autoScroll>
+                  <MessageScrollerProvider
+                    key={detail.data.id}
+                    autoScroll={isLiveSession}
+                    defaultScrollPosition={isLiveSession ? "end" : "start"}
+                  >
                     <MessageScroller className="-mx-6 w-auto flex-1">
                       <MessageScrollerViewport className="[scrollbar-width:none]! [scrollbar-gutter:auto]! [&::-webkit-scrollbar]:hidden">
                         <MessageScrollerContent className="px-6 py-4">
@@ -256,29 +375,35 @@ function TaskDetails({ taskId }: { taskId: string }) {
                               <Clock3 className="size-3" />
                               Updated {formatTime(detail.data.lastUpdateTime)}
                             </p>
-                            <Collapsible className="rounded-lg border p-2">
+                            <Collapsible className="rounded-lg border p-2.5">
                               <CollapsibleTrigger className="flex w-full items-center gap-2 text-sm font-medium">
                                 <Database className="size-4" />
                                 Session state
                                 <span className="ml-auto text-xs font-normal text-muted-foreground">
-                                  {Object.keys(detail.data.state).length} keys
+                                  {stateKeys} {stateKeys === 1 ? "key" : "keys"}
                                 </span>
                               </CollapsibleTrigger>
                               <CollapsibleContent>
-                                <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-2 text-xs">
-                                  {JSON.stringify(detail.data.state, null, 2)}
-                                </pre>
+                                <div className="mt-2 min-w-0 rounded-md bg-muted/50 p-2.5">
+                                  <JsonView value={detail.data.state} toolbar />
+                                </div>
                               </CollapsibleContent>
                             </Collapsible>
                           </MessageScrollerItem>
-                          {detail.data.events.length ? (
-                            detail.data.events.map((event, i) => (
+                          {pairedEvents.length ? (
+                            pairedEvents.map(({ event, index, responses, rawEvent }) => (
                               <MessageScrollerItem
-                                key={event.id ?? i}
-                                messageId={event.id ?? String(i)}
-                                scrollAnchor={event.author === "user"}
+                                key={event.id ?? index}
+                                messageId={event.id ?? String(index)}
+                                scrollAnchor={isLiveSession && event.author === "user"}
                               >
-                                <EventCard event={event} index={i} agents={agents.data?.agents} />
+                                <EventCard
+                                  event={event}
+                                  index={index}
+                                  agents={agents.data?.agents}
+                                  responses={responses}
+                                  rawEvent={rawEvent}
+                                />
                               </MessageScrollerItem>
                             ))
                           ) : (
@@ -291,12 +416,16 @@ function TaskDetails({ taskId }: { taskId: string }) {
                       <MessageScrollerButton />
                     </MessageScroller>
                   </MessageScrollerProvider>
-                  <SessionComposer
-                    taskId={taskId}
-                    defaultModel={data.defaultModel}
-                    sessionId={detail.data.id}
-                    running={detail.data.run?.status === "running"}
-                  />
+                  {checkingInputSchema ? null : startInputHint ? (
+                    <StructuredInputNotice message={startInputHint} />
+                  ) : (
+                    <SessionComposer
+                      taskId={taskId}
+                      defaultModel={data.defaultModel}
+                      sessionId={detail.data.id}
+                      running={detail.data.run?.status === "running"}
+                    />
+                  )}
                 </>
               )}
             </>
@@ -330,41 +459,48 @@ function TaskDetails({ taskId }: { taskId: string }) {
                     automatically when the agent starts.
                   </Empty>
                 ) : (
-                  list.map((session, i) => (
-                    <button
-                      key={session.id}
-                      className="flex items-center gap-3 rounded-lg border p-3 text-left hover:bg-muted"
-                      onClick={() => setSessionId(session.id)}
-                    >
-                      <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-                        <Terminal className="size-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <strong className="block truncate text-sm">
-                          {session.name ?? timeAgo(session.lastUpdateTime)}
-                        </strong>
-                        <small className="text-muted-foreground">
-                          {session.name ? `${timeAgo(session.lastUpdateTime)} · ` : ""}
-                          {formatTime(session.lastUpdateTime)} · {session.id.slice(0, 8)}
-                        </small>
-                      </span>
-                      <RunBadge run={session.run} />
-                      {i === 0 && <Badge variant="secondary">Latest</Badge>}
-                      <ChevronRight className="size-4 text-muted-foreground" />
-                    </button>
-                  ))
+                  list.map((session, i) => {
+                    const attempt = list.length - i;
+                    const heading = sessionHeading(session.name);
+                    return (
+                      <button
+                        key={session.id}
+                        type="button"
+                        className="flex items-center gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted"
+                        onClick={() => selectSession(session.id)}
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-xs font-semibold text-primary tabular-nums">
+                          #{attempt}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <strong className="block truncate text-sm">
+                            {heading ?? timeAgo(session.lastUpdateTime)}
+                          </strong>
+                          <small className="block truncate text-muted-foreground">
+                            {heading ? `${timeAgo(session.lastUpdateTime)} · ` : ""}
+                            {formatTime(session.lastUpdateTime)} · {session.id.slice(0, 8)}
+                          </small>
+                        </span>
+                        <RunBadge run={session.run} />
+                        {i === 0 && <Badge variant="secondary">Latest</Badge>}
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                      </button>
+                    );
+                  })
                 )}
               </div>
-              <SessionComposer
-                taskId={taskId}
-                defaultModel={data.defaultModel}
-                disabled={!!startInputHint}
-                disabledReason={startInputHint}
-                onStarted={(newId) => {
-                  setStartingId(newId);
-                  setSessionId(newId);
-                }}
-              />
+              {checkingInputSchema ? null : startInputHint ? (
+                <StructuredInputNotice message={startInputHint} />
+              ) : (
+                <SessionComposer
+                  taskId={taskId}
+                  defaultModel={data.defaultModel}
+                  onStarted={(newId) => {
+                    setStartingId(newId);
+                    selectSession(newId);
+                  }}
+                />
+              )}
             </>
           )}
         </TabsContent>
@@ -373,17 +509,20 @@ function TaskDetails({ taskId }: { taskId: string }) {
             taskId={taskId}
             jobName={data.jobName}
             agentName={data.agentName}
-            latest={list[0]}
+            latest={latest}
             loading={sessions.isPending}
             onOpen={(id) => {
-              setSessionId(id);
+              selectSession(id);
               setTab("sessions");
             }}
           />
         </TabsContent>
         <TabsContent value="prompt" className={paneBody}>
-          <Overline>Saved prompt</Overline>
-          <PromptPreview text={data.prompt} />
+          <div className="flex items-center justify-between gap-2">
+            <Overline>Saved prompt</Overline>
+            <CopyButton value={data.prompt} label="Copy prompt" />
+          </div>
+          <PromptPreview text={data.prompt} showCopy={false} />
         </TabsContent>
         <TabsContent value="documents" className={paneBody}>
           <TaskDocuments taskId={taskId} query={documents} />

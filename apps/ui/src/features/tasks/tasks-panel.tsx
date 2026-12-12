@@ -47,7 +47,10 @@ import { useRunTask } from "./use-run-task";
 const columnHelper = createColumnHelper<DataTableFeatures, TaskNode>();
 
 const TITLE = "title";
-const MOBILE_HIDDEN = new Set(["job", "agent"]);
+const COLUMN_VISIBILITY: Record<string, string> = {
+  job: "hidden md:table-cell",
+  agent: "hidden lg:table-cell",
+};
 // A sub-task is indented a step per level, up to this many levels.
 const MAX_INDENT = 8;
 
@@ -118,9 +121,20 @@ const columns = columnHelper.columns([
                   {task.prompt}
                 </small>
               )}
-              <small className="block truncate text-muted-foreground md:hidden">
-                {task.jobName ?? "Needs job"}
-                {task.agentName ? ` · ${task.agentName}` : ""}
+              <small
+                className={
+                  task.agentName
+                    ? "block truncate text-muted-foreground lg:hidden"
+                    : "block truncate text-muted-foreground md:hidden"
+                }
+              >
+                <span className="md:hidden">{task.jobName ?? "Needs job"}</span>
+                {task.agentName ? (
+                  <>
+                    <span className="md:hidden"> · </span>
+                    {task.agentName}
+                  </>
+                ) : null}
               </small>
             </span>
           </button>
@@ -240,11 +254,8 @@ export function TasksPanel({ title, limit }: { title: string; limit?: number }) 
                       key={header.id}
                       aria-sort={ariaSort(header.column.getIsSorted())}
                       className={
-                        MOBILE_HIDDEN.has(header.column.id)
-                          ? "hidden md:table-cell"
-                          : header.column.id === TITLE
-                            ? "pl-4"
-                            : "pr-4"
+                        COLUMN_VISIBILITY[header.column.id] ??
+                        (header.column.id === TITLE ? "pl-4" : "pr-4")
                       }
                     >
                       {header.isPlaceholder ? null : <table.FlexRender header={header} />}
@@ -264,11 +275,8 @@ export function TasksPanel({ title, limit }: { title: string; limit?: number }) 
                     <TableCell
                       key={cell.id}
                       className={
-                        MOBILE_HIDDEN.has(cell.column.id)
-                          ? "hidden md:table-cell"
-                          : cell.column.id === TITLE
-                            ? "max-w-xs pl-4"
-                            : "pr-4"
+                        COLUMN_VISIBILITY[cell.column.id] ??
+                        (cell.column.id === TITLE ? "max-w-xs pl-4" : "pr-4")
                       }
                     >
                       <table.FlexRender cell={cell} />
