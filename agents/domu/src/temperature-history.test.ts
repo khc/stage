@@ -63,3 +63,35 @@ test("summarises each module with a reading: indoors, except the outdoor module"
 test("has nothing to summarise without stations", () => {
   expect(summariseTemperatureHistory({ stations: [] })).toEqual([]);
 });
+
+test("sorts points chronologically before computing from, to and latestC", () => {
+  expect(
+    summariseTemperatureHistory({
+      stations: [
+        {
+          name: "Bema 1",
+          modules: [
+            {
+              name: "Living",
+              type: "NAMain",
+              points: [
+                { at: "2026-10-29T12:00:00.000Z", temperatureC: 21 },
+                { at: "2026-10-29T10:00:00.000Z", temperatureC: 19 },
+                { at: "2026-10-29T11:00:00.000Z", temperatureC: 20 },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  ).toEqual([
+    expect.objectContaining({
+      from: "2026-10-29T10:00:00.000Z",
+      to: "2026-10-29T12:00:00.000Z",
+      latestC: 21,
+      minC: 19,
+      maxC: 21,
+      meanC: 20,
+    }),
+  ]);
+});

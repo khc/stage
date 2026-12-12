@@ -6,6 +6,7 @@ const outdoorType = "NAModule1";
 export const netatmoHistorySchema = z.object({
   stations: z.array(
     z.object({
+      id: z.string().optional(),
       name: z.string(),
       modules: z.array(
         z.object({
@@ -25,9 +26,11 @@ const round = (value: number) => Math.round(value * 10) / 10;
 export const summariseTemperatureHistory = (history: z.infer<typeof netatmoHistorySchema>) =>
   history.stations.flatMap((station) =>
     station.modules.flatMap((module) => {
-      const readings = module.points.flatMap((point) =>
-        point.temperatureC === null ? [] : [{ at: point.at, value: point.temperatureC }],
-      );
+      const readings = module.points
+        .flatMap((point) =>
+          point.temperatureC === null ? [] : [{ at: point.at, value: point.temperatureC }],
+        )
+        .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.at.localeCompare(b.at));
       const first = readings.at(0);
       const last = readings.at(-1);
       if (!first || !last) return [];

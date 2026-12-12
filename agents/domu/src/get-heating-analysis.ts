@@ -29,11 +29,11 @@ export const outcomeOf = (state: unknown, invocationId: string) => {
     : undefined;
 };
 
-const query = `{
+const query = `query HeatingAnalysis($systemId: ID!, $language: AnalystLanguage) {
   vaillant {
-    systems {
+    system(id: $systemId) {
       id
-      heatingAnalysis {
+      heatingAnalysis(language: $language) {
         circuits {
           circuitId
           verdict
@@ -48,8 +48,8 @@ const query = `{
 const answerSchema = z.object({
   vaillant: z
     .object({
-      systems: z.array(
-        z.object({
+      system: z
+        .object({
           id: z.string(),
           heatingAnalysis: z
             .object({
@@ -71,8 +71,8 @@ const answerSchema = z.object({
               ),
             })
             .nullable(),
-        }),
-      ),
+        })
+        .nullable(),
     })
     .nullable(),
 });
@@ -84,12 +84,16 @@ export type GetHeatingAnalysisResult =
   | { analysis: HeatingAnalysis }
   | { error: string; errors?: { message: string; code?: string }[]; retryAfter?: string };
 
-// The deterministic analysis of one system, computed by domu and read here; nothing is recomputed.
+// The deterministic analysis of one system, computed and translated by domu; nothing is recomputed.
 export const getHeatingAnalysis = async (
   client: GraphqlClient,
-  { systemId }: HeatingAnalysisRequest,
+  { systemId, language }: HeatingAnalysisRequest,
 ): Promise<GetHeatingAnalysisResult> => {
-  const result = await client(query);
+  const variables: Record<string, unknown> = {
+    systemId,
+    ...(language && { language: language.toUpperCase() }),
+  };
+  const result = await client(query, variables);
   if (result.error)
     return { error: result.error, ...(result.retryAfter && { retryAfter: result.retryAfter }) };
 
@@ -100,7 +104,7 @@ export const getHeatingAnalysis = async (
       ...(result.errors && { errors: result.errors }),
     };
 
-  const system = answer.data.vaillant.systems.find(({ id }) => id === systemId);
+  const { system } = answer.data.vaillant;
   if (!system) return { error: "heating_system_not_found" };
   if (!system.heatingAnalysis)
     return {
@@ -130,7 +134,7 @@ export const createGetHeatingAnalysisTool = (client: GraphqlClient) =>
   new FunctionTool({
     name: "get_heating_analysis",
     description:
-      "Reads the deterministic heating-curve analysis of the Vaillant system named in the message from the household server: per circuit a verdict, the checks and the missing information. Takes no arguments: it uses the system ID and building facts of the message. Read-only; it never changes a setting.",
+      "Reads the deterministic heating-curve analysis of the Vaillant system named in the message from the household server: per circuit a verdict, the checks (already in the requested language) and the missing information. Takes no arguments: it uses the system ID and language of the message. Read-only; it never changes a setting.",
     execute: async (_args, context) => {
       const request = requestOf(context);
       const result: GetHeatingAnalysisResult = request

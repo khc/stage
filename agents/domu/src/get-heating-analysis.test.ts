@@ -21,21 +21,22 @@ const circuit = {
   ],
   missingInformation: ["The heat source"],
 };
-const answer = (systems: unknown) => ({ data: { vaillant: { systems } } });
+const answer = (system: unknown) => ({ data: { vaillant: { system } } });
 const system = (id: string) => ({ id, heatingAnalysis: { circuits: [circuit] } });
 const request = { systemId: "s1" };
 
-test("asks for the analysis without building facts and maps it back to the contract", async () => {
+test("queries one system with language and maps the analysis back to the contract", async () => {
   const calls: { query: string; variables?: Record<string, unknown> }[] = [];
   const client: GraphqlClient = async (query, variables) => {
     calls.push({ query, variables });
-    return answer([system("other"), system("s1")]);
+    return answer(system("s1"));
   };
 
-  const result = await getHeatingAnalysis(client, request);
+  const result = await getHeatingAnalysis(client, { systemId: "s1", language: "pl" });
 
-  expect(calls[0]?.variables).toBeUndefined();
-  expect(calls[0]?.query).toContain("heatingAnalysis {");
+  expect(calls[0]?.variables).toEqual({ systemId: "s1", language: "PL" });
+  expect(calls[0]?.query).toContain("system(id: $systemId)");
+  expect(calls[0]?.query).toContain("heatingAnalysis(language: $language)");
   expect(result).toEqual({
     analysis: {
       circuits: [
@@ -63,7 +64,7 @@ test("asks for the analysis without building facts and maps it back to the contr
 });
 
 test("reports a system the account does not have", async () => {
-  const client: GraphqlClient = async () => answer([system("other")]);
+  const client: GraphqlClient = async () => answer(null);
 
   expect(await getHeatingAnalysis(client, request)).toEqual({
     error: "heating_system_not_found",
@@ -98,7 +99,7 @@ test("the tool reads the request from the message and keeps the outcome for the 
     userContent: { role: "user", parts: [{ text: JSON.stringify(request) }] },
     state: { set: (key: string, value: unknown) => stored.set(key, value) },
   };
-  const tool = createGetHeatingAnalysisTool(async () => answer([system("s1")]));
+  const tool = createGetHeatingAnalysisTool(async () => answer(system("s1")));
 
   const result = await tool.runAsync({ args: {}, toolContext: context as unknown as Context });
 

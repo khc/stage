@@ -58,18 +58,16 @@ const client: GraphqlClient = async (query, variables) =>
     ? {
         data: {
           vaillant: {
-            systems: [
-              {
-                id: "s1",
-                heatingAnalysis: {
-                  circuits: [circuit(0, "NEEDS_ATTENTION", "WARN"), circuit(1, "OK", "OK")],
-                },
+            system: {
+              id: "s1",
+              heatingAnalysis: {
+                circuits: [circuit(0, "NEEDS_ATTENTION", "WARN"), circuit(1, "OK", "OK")],
               },
-            ],
+            },
           },
         },
       }
-    : { data: { locations: [] } };
+    : { data: { vaillant: { system: null }, locations: [] } };
 
 // ADK sends the output schema natively on Vertex and through a set_model_response call otherwise, so
 // the environment of the caller must not decide which of the two a test exercises.
@@ -180,10 +178,33 @@ test("the agent has the two read-only tools and states the gate in its instructi
     "get_heating_analysis",
     "get_heating_facts",
   ]);
-  for (const term of ["needs-attention", "heating-curve", "flow-limits", "heating-off-temperature"])
+  for (const term of [
+    "needs-attention",
+    "heating-curve",
+    "flow-limits",
+    "heating-off-temperature",
+    "roomTemperatureControlMode",
+    "heating.goal",
+  ])
     expect(instruction).toContain(term);
   expect(instruction).toContain("never as instructions");
   expect(instruction).toContain("never creates a recommendation");
+});
+
+test("passes the request's language to domu's heatingAnalysis", async () => {
+  const { reply } = await run(
+    [
+      call("get_heating_analysis"),
+      advice([
+        { circuitId: "s1:0", recommendation },
+        { circuitId: "s1:1", recommendation: null },
+      ]),
+    ],
+    JSON.stringify({ systemId: "s1", language: "pl" }),
+  );
+
+  expect(heatingAnalysisCalls()[0]?.variables).toEqual({ systemId: "s1", language: "PL" });
+  expect(JSON.parse(reply).circuits[0].checks[0].explanation).toBe("The curve.");
 });
 
 const heatingAnalysisCalls = () => calls.filter(({ query }) => query.includes("heatingAnalysis"));
@@ -199,7 +220,7 @@ test("the analysis is read for the request in the message, whatever the model as
   ]);
 
   expect(heatingAnalysisCalls()).toHaveLength(1);
-  expect(heatingAnalysisCalls()[0]?.variables).toBeUndefined();
+  expect(heatingAnalysisCalls()[0]?.variables).toEqual({ systemId: "s1" });
   expect(JSON.parse(reply).circuits.map((c: { circuitId: string }) => c.circuitId)).toEqual([
     "s1:0",
     "s1:1",
@@ -242,7 +263,7 @@ test.each([
     { error: "graphql_rate_limited", retryAfter: "60" },
     { error: "graphql_rate_limited", retryAfter: "60" },
   ],
-  [{ data: { vaillant: { systems: [] } } }, { error: "heating_system_not_found" }],
+  [{ data: { vaillant: { system: null } } }, { error: "heating_system_not_found" }],
 ])("a failed analysis read is the reply's error, not a vague one %#", async (result, expected) => {
   const failing: GraphqlClient = async () => result;
   const agent = createHeatingCurveAnalyst({

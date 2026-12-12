@@ -47,14 +47,13 @@ const recommendationSchema = z.object({
   observe: z.string().min(1),
 });
 
-// The model supplies only judgment: one recommendation, or null, per circuit. For Polish it also
-// translates the explanation of every check, in order.
+// The model supplies only judgment: one recommendation, or null, per circuit. Deterministic check
+// explanations are already translated by domu via `heatingAnalysis(language:)`.
 export const heatingCurveAnalystAdviceSchema = z.object({
   circuits: z.array(
     z.object({
       circuitId: z.string(),
       recommendation: recommendationSchema.nullable(),
-      explanations: z.array(z.string().min(1)).optional(),
     }),
   ),
 });
