@@ -61,36 +61,103 @@ const calls: { query: string; variables?: Record<string, unknown> }[] = [];
 beforeEach(() => {
   calls.length = 0;
 });
-const client: GraphqlClient = async (query, variables) =>
-  (calls.push({ query, variables }), query.includes("heatingAnalysis"))
-    ? {
-        data: {
-          vaillant: {
-            system: {
-              id: "s1",
-              heatingAnalysis: {
-                circuits: [circuit(0, "NEEDS_ATTENTION", "WARN"), circuit(1, "OK", "OK")],
-              },
+const client: GraphqlClient = async (query, variables) => {
+  calls.push({ query, variables });
+  if (query.includes("heatingAnalysis"))
+    return {
+      data: {
+        vaillant: {
+          system: {
+            id: "s1",
+            heatingAnalysis: {
+              circuits: [circuit(0, "NEEDS_ATTENTION", "WARN"), circuit(1, "OK", "OK")],
             },
           },
         },
-      }
-    : {
-        data: {
-          vaillant: { system: { id: "s1", outdoorTemperatureC: 2.5 } },
-          locations: [
-            {
-              name: "Bema 1",
-              connections: [{ provider: "vaillant", externalId: "s1" }],
-              attributes: [
-                { key: "heating.goal", value: "minimize_gas_at_setpoint" },
-                { key: "heating.note", value: "{unexpanded_template_literal}" },
+      },
+    };
+  if (query.includes("heatingPerformance"))
+    return {
+      data: {
+        vaillant: {
+          system: {
+            id: "s1",
+            heatingPerformance: {
+              algorithmVersion: "1.0.0",
+              windowFrom: "2026-12-01T00:00:00.000Z",
+              windowTo: "2026-12-08T00:00:00.000Z",
+              circuits: [
+                {
+                  circuitId: "s1:0",
+                  status: "INSUFFICIENT_DATA",
+                  metrics: {
+                    sampleCount: 10,
+                    windowHours: 24,
+                    outdoorMinC: 1,
+                    outdoorMaxC: 3,
+                    outdoorSpreadC: 2,
+                    heatingActiveFraction: 1,
+                    settingsStable: true,
+                    roomErrorMeanC: 0.2,
+                    roomErrorMedianC: 0.2,
+                    withinComfortBandFraction: 1,
+                    flowTrackingErrorMeanC: 0,
+                    clampingFraction: 0,
+                    weatherSensitivityCPerC: null,
+                    rooms: [],
+                    gasConsumption: null,
+                  },
+                  observations: [],
+                  missingData: ["Need 7 days"],
+                  eligibleCandidate: null,
+                },
+                {
+                  circuitId: "s1:1",
+                  status: "OK",
+                  metrics: {
+                    sampleCount: 30,
+                    windowHours: 168,
+                    outdoorMinC: -4,
+                    outdoorMaxC: 6,
+                    outdoorSpreadC: 10,
+                    heatingActiveFraction: 1,
+                    settingsStable: true,
+                    roomErrorMeanC: 0.1,
+                    roomErrorMedianC: 0.1,
+                    withinComfortBandFraction: 1,
+                    flowTrackingErrorMeanC: 0,
+                    clampingFraction: 0,
+                    weatherSensitivityCPerC: 0,
+                    rooms: [],
+                    gasConsumption: null,
+                  },
+                  observations: [],
+                  missingData: [],
+                  eligibleCandidate: null,
+                },
               ],
             },
-          ],
-          netatmo: { history: { stations: [] } },
+          },
         },
-      };
+      },
+    };
+  return {
+    data: {
+      vaillant: { system: { id: "s1", outdoorTemperatureC: 2.5 } },
+      locations: [
+        {
+          name: "Bema 1",
+          connections: [{ provider: "vaillant", externalId: "s1" }],
+          attributes: [
+            { key: "heating.goal", value: "minimize_gas_at_setpoint" },
+            { key: "heating.note", value: "{unexpanded_template_literal}" },
+          ],
+        },
+      ],
+      netatmo: { history: { stations: [] } },
+    },
+  };
+};
 
 const prompt = JSON.stringify({ systemId: "s1" });
 
@@ -118,8 +185,10 @@ const runWith = async (
 
 const heatingAnalysisCalls = () => calls.filter(({ query }) => query.includes("heatingAnalysis"));
 const heatingFactsCalls = () => calls.filter(({ query }) => query.includes("HeatingFacts"));
+const heatingPerformanceCalls = () =>
+  calls.filter(({ query }) => query.includes("heatingPerformance"));
 
-test("prefetches analysis and facts in parallel and merges the single-step model advice", async () => {
+test("prefetches analysis, performance and facts in parallel and merges the single-step model advice", async () => {
   const { reply, model } = await runWith([
     advice([
       { circuitId: "s1:0", recommendation },
@@ -129,6 +198,7 @@ test("prefetches analysis and facts in parallel and merges the single-step model
 
   expect(heatingAnalysisCalls()).toHaveLength(1);
   expect(heatingFactsCalls()).toHaveLength(1);
+  expect(heatingPerformanceCalls()).toHaveLength(1);
   expect(model.requests).toHaveLength(1);
   expect(model.requests[0]?.config?.responseMimeType).toBe("application/json");
   expect(model.requests[0]?.config?.responseSchema).toBeDefined();
@@ -137,11 +207,19 @@ test("prefetches analysis and facts in parallel and merges the single-step model
   expect(systemInstruction).toContain("minimize_gas_at_setpoint");
   expect(systemInstruction).toContain("{unexpanded_template_literal}");
   expect(systemInstruction).toContain('"circuitId":"s1:0"');
+  expect(systemInstruction).toContain('"algorithmVersion":"1.0.0"');
 
   const response = heatingCurveAnalystResponseSchema.parse(JSON.parse(reply));
-  expect(response.circuits.map((c) => [c.circuitId, c.verdict, c.configurationStatus])).toEqual([
-    ["s1:0", "needs-attention", "needs-attention"],
-    ["s1:1", "ok", "ok"],
+  expect(
+    response.circuits.map((c) => [
+      c.circuitId,
+      c.verdict,
+      c.configurationStatus,
+      c.performanceStatus,
+    ]),
+  ).toEqual([
+    ["s1:0", "needs-attention", "needs-attention", "insufficient-data"],
+    ["s1:1", "ok", "ok", "ok"],
   ]);
   expect(response.circuits[0]?.recommendation).toEqual(recommendation);
   expect(response.circuits[1]?.recommendation).toBeNull();
@@ -182,7 +260,7 @@ test("uses temp state, no tools, and includes the gate and context rules in its 
   expect(rendered).toContain("never creates a recommendation");
 });
 
-test("passes the request's language to domu's heatingAnalysis", async () => {
+test("passes the request's language to domu's heatingAnalysis and heatingPerformance", async () => {
   const { reply } = await runWith(
     [
       advice([
@@ -194,7 +272,129 @@ test("passes the request's language to domu's heatingAnalysis", async () => {
   );
 
   expect(heatingAnalysisCalls()[0]?.variables).toEqual({ systemId: "s1", language: "PL" });
+  expect(heatingPerformanceCalls()[0]?.variables).toEqual({ systemId: "s1", language: "PL" });
   expect(JSON.parse(reply).circuits[0].checks[0].explanation).toBe("The curve.");
+});
+
+test("falls back to performanceStatus not-evaluated when heatingPerformance fails or throws", async () => {
+  const failingPerfClient: GraphqlClient = async (query, variables) =>
+    query.includes("heatingPerformance")
+      ? { error: "graphql_unavailable" }
+      : client(query, variables);
+
+  const { reply, model } = await runWith(
+    [
+      advice([
+        { circuitId: "s1:0", recommendation },
+        { circuitId: "s1:1", recommendation: null },
+      ]),
+    ],
+    { graphql: failingPerfClient },
+  );
+
+  expect(String(model.requests[0]?.config?.systemInstruction ?? "")).toContain(
+    '{"status":"not-evaluated"}',
+  );
+  const parsed = heatingCurveAnalystResponseSchema.parse(JSON.parse(reply));
+  expect(parsed.circuits.map((c) => c.performanceStatus)).toEqual([
+    "not-evaluated",
+    "not-evaluated",
+  ]);
+
+  const throwingPerfClient: GraphqlClient = async (query, variables) => {
+    if (query.includes("heatingPerformance")) throw new Error("boom");
+    return client(query, variables);
+  };
+  const thrown = await runWith(
+    [
+      advice([
+        { circuitId: "s1:0", recommendation },
+        { circuitId: "s1:1", recommendation: null },
+      ]),
+    ],
+    { graphql: throwingPerfClient },
+  );
+  expect(
+    heatingCurveAnalystResponseSchema
+      .parse(JSON.parse(thrown.reply))
+      .circuits.map((c) => c.performanceStatus),
+  ).toEqual(["not-evaluated", "not-evaluated"]);
+});
+
+test("accepts a recommendation backed by a performance eligibleCandidate even when static checks are ok", async () => {
+  const perfCandidateClient: GraphqlClient = async (query, variables) => {
+    if (query.includes("heatingAnalysis"))
+      return {
+        data: {
+          vaillant: {
+            system: {
+              id: "s1",
+              heatingAnalysis: { circuits: [circuit(0, "OK", "OK")] },
+            },
+          },
+        },
+      };
+    if (query.includes("heatingPerformance"))
+      return {
+        data: {
+          vaillant: {
+            system: {
+              id: "s1",
+              heatingPerformance: {
+                algorithmVersion: "1.0.0",
+                windowFrom: "2026-12-01T00:00:00.000Z",
+                windowTo: "2026-12-08T00:00:00.000Z",
+                circuits: [
+                  {
+                    circuitId: "s1:0",
+                    status: "NEEDS_ATTENTION",
+                    metrics: {
+                      sampleCount: 30,
+                      windowHours: 168,
+                      outdoorMinC: -5,
+                      outdoorMaxC: 6,
+                      outdoorSpreadC: 11,
+                      heatingActiveFraction: 1,
+                      settingsStable: true,
+                      roomErrorMeanC: 1.4,
+                      roomErrorMedianC: 1.4,
+                      withinComfortBandFraction: 0.1,
+                      flowTrackingErrorMeanC: -0.2,
+                      clampingFraction: 0,
+                      weatherSensitivityCPerC: -0.2,
+                      rooms: [],
+                      gasConsumption: null,
+                    },
+                    observations: ["Rooms averaged +1.4 °C above setpoint."],
+                    missingData: [],
+                    eligibleCandidate: {
+                      parameter: "HEATING_CURVE",
+                      direction: "LOWER",
+                      rationale: "Steep curve.",
+                      observationPlan: "Observe 7 days.",
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      };
+    return client(query, variables);
+  };
+
+  const { reply } = await runWith([advice([{ circuitId: "s1:0", recommendation }])], {
+    graphql: perfCandidateClient,
+  });
+
+  const parsed = heatingCurveAnalystResponseSchema.parse(JSON.parse(reply));
+  expect(parsed.circuits[0]).toMatchObject({
+    circuitId: "s1:0",
+    verdict: "ok",
+    configurationStatus: "ok",
+    performanceStatus: "needs-attention",
+    recommendation,
+  });
 });
 
 test("continues with error context in facts when getHeatingFacts fails or throws while analysis succeeds", async () => {

@@ -147,6 +147,79 @@ test("accepts a recommendation backed by a warned room-control check", () => {
   ).toEqual(recommendation);
 });
 
+test("uses performanceStatus from heatingPerformance and allows a recommendation backed by an eligibleCandidate", () => {
+  const okConfig: HeatingAnalysis = {
+    circuits: [
+      {
+        circuitId: "s1:0",
+        verdict: "ok",
+        checks: [check("heating-curve", "ok")],
+        missingInformation: [],
+      },
+    ],
+  };
+  const perfNeedsAttention = {
+    algorithmVersion: "1.0.0",
+    windowFrom: "2026-12-01T00:00:00.000Z",
+    windowTo: "2026-12-08T00:00:00.000Z",
+    circuits: [
+      {
+        circuitId: "s1:0",
+        status: "needs-attention" as const,
+        metrics: {
+          sampleCount: 30,
+          windowHours: 168,
+          outdoorMinC: -5,
+          outdoorMaxC: 6,
+          outdoorSpreadC: 11,
+          heatingActiveFraction: 1,
+          settingsStable: true,
+          roomErrorMeanC: 1.4,
+          roomErrorMedianC: 1.4,
+          withinComfortBandFraction: 0.1,
+          flowTrackingErrorMeanC: -0.2,
+          clampingFraction: 0,
+          weatherSensitivityCPerC: -0.18,
+          rooms: [],
+          gasConsumption: null,
+        },
+        observations: ["Overheating in cold weather."],
+        missingData: [],
+        eligibleCandidate: {
+          parameter: "heating-curve" as const,
+          direction: "lower" as const,
+          rationale: "Steep curve.",
+          observationPlan: "Observe 7 days.",
+        },
+      },
+    ],
+  };
+
+  const merged = mergeAgentAdvice(
+    { circuits: [{ circuitId: "s1:0", recommendation }] },
+    okConfig,
+    perfNeedsAttention,
+  );
+  expect(merged.circuits[0]).toMatchObject({
+    configurationStatus: "ok",
+    performanceStatus: "needs-attention",
+    recommendation,
+  });
+
+  // Without eligibleCandidate, a needs-attention performance (e.g. local outlier) still rejects global change.
+  const withoutCandidate = {
+    ...perfNeedsAttention,
+    circuits: [{ ...perfNeedsAttention.circuits[0]!, eligibleCandidate: null }],
+  };
+  expect(() =>
+    mergeAgentAdvice(
+      { circuits: [{ circuitId: "s1:0", recommendation }] },
+      okConfig,
+      withoutCandidate,
+    ),
+  ).toThrow("without a warning verdict");
+});
+
 test("validateAgentResponse rejects a changed deterministic fact or explanation", () => {
   const tampered = {
     circuits: analysis.circuits.map((circuit) => ({

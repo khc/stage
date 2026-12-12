@@ -41,6 +41,67 @@ export const assessmentStatusSchema = z.enum([
 ]);
 export type AssessmentStatus = z.infer<typeof assessmentStatusSchema>;
 
+export const performanceCandidateSchema = z.object({
+  parameter: z.enum(["heating-curve", "room-setpoint-offset"]),
+  direction: z.enum(["lower", "raise"]),
+  rationale: z.string(),
+  observationPlan: z.string(),
+});
+export type PerformanceCandidate = z.infer<typeof performanceCandidateSchema>;
+
+export const heatingCircuitPerformanceSchema = z.object({
+  circuitId: z.string(),
+  status: assessmentStatusSchema,
+  metrics: z.object({
+    sampleCount: z.number().int(),
+    windowHours: z.number(),
+    outdoorMinC: z.number().nullable(),
+    outdoorMaxC: z.number().nullable(),
+    outdoorSpreadC: z.number().nullable(),
+    heatingActiveFraction: z.number().nullable(),
+    settingsStable: z.boolean(),
+    roomErrorMeanC: z.number().nullable(),
+    roomErrorMedianC: z.number().nullable(),
+    withinComfortBandFraction: z.number().nullable(),
+    flowTrackingErrorMeanC: z.number().nullable(),
+    clampingFraction: z.number().nullable(),
+    weatherSensitivityCPerC: z.number().nullable(),
+    rooms: z.array(
+      z.object({
+        room: z.string(),
+        source: z.enum(["vaillant", "netatmo"]),
+        sampleCount: z.number().int(),
+        meanErrorC: z.number(),
+        medianErrorC: z.number(),
+        minErrorC: z.number(),
+        maxErrorC: z.number(),
+        withinComfortBandFraction: z.number(),
+      }),
+    ),
+    gasConsumption: z
+      .object({
+        readingCount: z.number().int(),
+        spanDays: z.number(),
+        totalM3: z.number(),
+        m3PerDay: z.number(),
+        m3PerHeatingDegreeDay: z.number().nullable(),
+      })
+      .nullable(),
+  }),
+  observations: z.array(z.string()),
+  missingData: z.array(z.string()),
+  eligibleCandidate: performanceCandidateSchema.nullable(),
+});
+export type HeatingCircuitPerformance = z.infer<typeof heatingCircuitPerformanceSchema>;
+
+export const heatingPerformanceAnalysisSchema = z.object({
+  algorithmVersion: z.string(),
+  windowFrom: z.string().nullable(),
+  windowTo: z.string().nullable(),
+  circuits: z.array(heatingCircuitPerformanceSchema),
+});
+export type HeatingPerformanceAnalysis = z.infer<typeof heatingPerformanceAnalysisSchema>;
+
 const recommendationSchema = z.object({
   change: z.string().min(1),
   reason: z.string().min(1),

@@ -1,4 +1,4 @@
-import type { AssessmentStatus, HeatingAnalysis } from "./schemas";
+import type { AssessmentStatus, HeatingAnalysis, HeatingCircuitPerformance } from "./schemas";
 
 type Verdict = HeatingAnalysis["circuits"][number]["verdict"];
 
@@ -8,7 +8,13 @@ const configuration: Record<Verdict, AssessmentStatus> = {
   "not-enough-data": "insufficient-data",
 };
 
-// The configuration follows the static checks. No history is analysed, so performance is never
-// judged: an OK configuration says nothing about comfort or an optimal curve.
-export const assessmentOf = ({ verdict }: { verdict: Verdict }) =>
-  ({ configurationStatus: configuration[verdict], performanceStatus: "not-evaluated" }) as const;
+// Configuration follows the static checks; performance follows domu's multi-day heatingPerformance
+// analysis when available, falling back to `not-evaluated` when no history has been evaluated.
+export const assessmentOf = (
+  { verdict }: { verdict: Verdict },
+  performance?: Pick<HeatingCircuitPerformance, "status">,
+) =>
+  ({
+    configurationStatus: configuration[verdict],
+    performanceStatus: performance?.status ?? "not-evaluated",
+  }) as const;
