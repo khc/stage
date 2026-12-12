@@ -1,33 +1,7 @@
-import { FunctionTool } from "@google/adk";
 import type { GraphqlClient } from "@stage/tools/graphql-query";
 import { z } from "zod";
 
-import { requestOf } from "./heating-request";
-import {
-  heatingAnalysisSchema,
-  type HeatingAnalysis,
-  type HeatingAnalysisRequest,
-} from "./schemas";
-
-// The session-state key under which the tool leaves its outcome for the merge after the run. The
-// outcome carries the invocation, so a later turn of the same session never merges an earlier one.
-export const heatingAnalysisStateKey = "heatingAnalysis";
-
-const outcomeSchema = z.object({
-  invocationId: z.string(),
-  result: z.union([
-    z.object({ analysis: heatingAnalysisSchema }),
-    z.object({ error: z.string() }).passthrough(),
-  ]),
-});
-
-// What the tool read in this invocation: the analysis, or why there is none; undefined if it did not run.
-export const outcomeOf = (state: unknown, invocationId: string) => {
-  const outcome = outcomeSchema.safeParse(state);
-  return outcome.success && outcome.data.invocationId === invocationId
-    ? outcome.data.result
-    : undefined;
-};
+import type { HeatingAnalysis, HeatingAnalysisRequest } from "./schemas";
 
 const query = `query HeatingAnalysis($systemId: ID!, $language: AnalystLanguage) {
   vaillant {
@@ -129,19 +103,3 @@ export const getHeatingAnalysis = async (
     },
   };
 };
-
-export const createGetHeatingAnalysisTool = (client: GraphqlClient) =>
-  new FunctionTool({
-    name: "get_heating_analysis",
-    description:
-      "Reads the deterministic heating-curve analysis of the Vaillant system named in the message from the household server: per circuit a verdict, the checks (already in the requested language) and the missing information. Takes no arguments: it uses the system ID and language of the message. Read-only; it never changes a setting.",
-    execute: async (_args, context) => {
-      const request = requestOf(context);
-      const result: GetHeatingAnalysisResult = request
-        ? await getHeatingAnalysis(client, request)
-        : { error: "heating_request_invalid" };
-      if (context)
-        context.state.set(heatingAnalysisStateKey, { invocationId: context.invocationId, result });
-      return "analysis" in result ? result.analysis : result;
-    },
-  });

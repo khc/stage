@@ -8,7 +8,9 @@ test("the shared deps read the URL and send the trimmed key as a bearer token, o
 
   expect(deps.getEndpoint()).toBe("http://domu.test/g");
   expect(deps.getHeaders?.()).toEqual({ authorization: "Bearer k" });
-  expect(domuGraphqlDeps({ DOMU_GRAPHQL_URL: env.DOMU_GRAPHQL_URL }).getHeaders?.()).toBeUndefined();
+  expect(
+    domuGraphqlDeps({ DOMU_GRAPHQL_URL: env.DOMU_GRAPHQL_URL }).getHeaders?.(),
+  ).toBeUndefined();
 });
 
 test("is not configured without a URL", async () => {

@@ -72,8 +72,9 @@ The extract service returns page and region data to its caller. The control serv
 | `knowledge-assistant`, `imdb-assistant`, `teryt-assistant`, `discovery-assistant` | Plain text                                            | `{ answer: string, sources: string[] }`, with the answer in Markdown                           |
 | `orchestrator`                                                                    | Plain text                                            | Plain text                                                                                     |
 | `heating-curve-analyst`                                                           | `{ systemId, language? }` (see the schema)            | `{ circuits }`: the deterministic analysis of domu plus one recommendation or null per circuit |
+| `home-assistant`                                                                  | Plain text                                            | Plain text                                                                                     |
 
-Send object-shaped prompts as JSON text in the task's `prompt` string. Follow-up messages use free text. [Generic agent specs](../agents/generic/src/agents.ts) · [Document analyser schema](../agents/generic/src/document-analyser.ts) · [Poet specs](../agents/poet/src/agents.ts) · [Knowledge agent specs](../agents/knowledge/src/agents.ts) · [Knowledge output schema](../agents/knowledge/src/output.ts) · [Orchestrator spec](../agents/orchestrator/src/agents.ts) · [Domu analyst schemas](../agents/domu/src/schemas.ts)
+Send object-shaped prompts as JSON text in the task's `prompt` string. Follow-up messages use free text. [Generic agent specs](../agents/generic/src/agents.ts) · [Document analyser schema](../agents/generic/src/document-analyser.ts) · [Poet specs](../agents/poet/src/agents.ts) · [Knowledge agent specs](../agents/knowledge/src/agents.ts) · [Knowledge output schema](../agents/knowledge/src/output.ts) · [Orchestrator spec](../agents/orchestrator/src/agents.ts) · [Domu agent specs](../agents/domu/src/agents.ts) · [Domu analyst schemas](../agents/domu/src/schemas.ts)
 
 ## Providers
 

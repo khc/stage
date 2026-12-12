@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import type { GraphqlClient } from "@stage/tools/graphql-query";
 
-import { createGetHeatingFactsTool, getHeatingFacts } from "./get-heating-facts";
+import { getHeatingFacts } from "./get-heating-facts";
 
 // The facts of a read that succeeded; an error result fails the test.
 const factsOf = async (graphql: GraphqlClient) => {
@@ -244,8 +244,4 @@ test("passes on the provider errors and the client error", async () => {
       "sys-1",
     ),
   ).toEqual({ error: "graphql_rate_limited", retryAfter: "60" });
-});
-
-test("is a read-only tool over the client", () => {
-  expect(createGetHeatingFactsTool(client({ locations: [] })).name).toBe("get_heating_facts");
 });

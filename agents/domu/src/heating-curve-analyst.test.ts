@@ -1,24 +1,33 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, test } from "bun:test";
 
 import {
   BaseLlm,
   InMemoryRunner,
   isFinalResponse,
   stringifyContent,
+  type Context,
   type LlmRequest,
   type LlmResponse,
 } from "@google/adk";
 import type { GraphqlClient } from "@stage/tools/graphql-query";
 
-import { createHeatingCurveAnalyst } from "./heating-curve-analyst";
+import {
+  createHeatingCurveAnalyst,
+  heatingContextStateKey,
+  mergeReply,
+  renderInstruction,
+} from "./heating-curve-analyst";
 import { heatingCurveAnalystResponseSchema } from "./schemas";
 
 class ScriptedModel extends BaseLlm {
+  readonly requests: LlmRequest[] = [];
+
   constructor(private readonly steps: LlmResponse[]) {
     super({ model: "gemini-2.5-flash" });
   }
 
-  override async *generateContentAsync(_request: LlmRequest): AsyncGenerator<LlmResponse, void> {
+  override async *generateContentAsync(request: LlmRequest): AsyncGenerator<LlmResponse, void> {
+    this.requests.push(request);
     const step = this.steps.shift();
     if (!step) throw new Error("Unexpected model call");
     yield step;
@@ -29,10 +38,9 @@ class ScriptedModel extends BaseLlm {
   }
 }
 
-const call = (name: string, args: Record<string, unknown> = {}): LlmResponse => ({
-  content: { role: "model", parts: [{ functionCall: { name, args } }] },
+const advice = (circuits: unknown[]): LlmResponse => ({
+  content: { role: "model", parts: [{ text: JSON.stringify({ circuits }) }] },
 });
-const advice = (circuits: unknown[]) => call("set_model_response", { circuits });
 const recommendation = { change: "Lower the curve", reason: "Flow is high", observe: "Rooms" };
 
 const circuit = (index: number, verdict: string, status: string) => ({
@@ -67,213 +75,31 @@ const client: GraphqlClient = async (query, variables) =>
           },
         },
       }
-    : { data: { vaillant: { system: null }, locations: [] } };
-
-// ADK sends the output schema natively on Vertex and through a set_model_response call otherwise, so
-// the environment of the caller must not decide which of the two a test exercises.
-const vertexFlag = process.env.GOOGLE_GENAI_USE_VERTEXAI;
-beforeEach(() => {
-  delete process.env.GOOGLE_GENAI_USE_VERTEXAI;
-});
-afterEach(() => {
-  if (vertexFlag === undefined) delete process.env.GOOGLE_GENAI_USE_VERTEXAI;
-  else process.env.GOOGLE_GENAI_USE_VERTEXAI = vertexFlag;
-});
+    : {
+        data: {
+          vaillant: { system: { id: "s1", outdoorTemperatureC: 2.5 } },
+          locations: [
+            {
+              name: "Bema 1",
+              connections: [{ provider: "vaillant", externalId: "s1" }],
+              attributes: [
+                { key: "heating.goal", value: "minimize_gas_at_setpoint" },
+                { key: "heating.note", value: "{unexpanded_template_literal}" },
+              ],
+            },
+          ],
+          netatmo: { history: { stations: [] } },
+        },
+      };
 
 const prompt = JSON.stringify({ systemId: "s1" });
 
-// Sends each message to one session, in turn; returns the last final reply of every turn.
-const runTurns = async (steps: LlmResponse[], messages: string[]) => {
-  const agent = createHeatingCurveAnalyst({ model: new ScriptedModel(steps), client });
-  const runner = new InMemoryRunner({ agent, appName: "domu-test" });
-  const session = await runner.sessionService.createSession({
-    appName: "domu-test",
-    userId: "test-user",
-  });
-  const replies: string[] = [];
-  for (const message of messages) {
-    let reply = "";
-    for await (const event of runner.runAsync({
-      userId: "test-user",
-      sessionId: session.id,
-      newMessage: { role: "user", parts: [{ text: message }] },
-    })) {
-      if (isFinalResponse(event) && event.content?.parts?.length) reply = stringifyContent(event);
-    }
-    replies.push(reply);
-  }
-  return replies;
-};
-
-const run = async (steps: LlmResponse[], message = prompt) => {
-  const replies = await runTurns(steps, [message]);
-  return { reply: replies.at(-1) ?? "", replies };
-};
-
-test("the last reply is the model's advice merged onto domu's analysis", async () => {
-  const { reply, replies } = await run([
-    call("get_heating_analysis", { systemId: "s1" }),
-    call("get_heating_facts", { systemId: "s1" }),
-    advice([
-      { circuitId: "s1:0", recommendation },
-      { circuitId: "s1:1", recommendation: null },
-    ]),
-  ]);
-
-  const response = heatingCurveAnalystResponseSchema.parse(JSON.parse(reply));
-  expect(response.circuits.map((c) => [c.circuitId, c.verdict, c.configurationStatus])).toEqual([
-    ["s1:0", "needs-attention", "needs-attention"],
-    ["s1:1", "ok", "ok"],
-  ]);
-  expect(response.circuits[0]?.recommendation).toEqual(recommendation);
-  expect(response.circuits[1]?.recommendation).toBeNull();
-  expect(replies.length).toBeGreaterThanOrEqual(1);
-});
-
-test("a model that answers with plain JSON text (native structured output) is merged too", async () => {
-  process.env.GOOGLE_GENAI_USE_VERTEXAI = "true";
-  const text = JSON.stringify({
-    circuits: [
-      { circuitId: "s1:0", recommendation },
-      { circuitId: "s1:1", recommendation: null },
-    ],
-  });
-
-  const { reply } = await run([
-    call("get_heating_analysis", { systemId: "s1" }),
-    { content: { role: "model", parts: [{ text }] } },
-  ]);
-
-  expect(
-    heatingCurveAnalystResponseSchema.parse(JSON.parse(reply)).circuits[0]?.recommendation,
-  ).toEqual(recommendation);
-});
-
-test("advice that breaks the gate is replaced by an error, never passed on", async () => {
-  const { reply } = await run([
-    call("get_heating_analysis", { systemId: "s1" }),
-    advice([
-      { circuitId: "s1:0", recommendation },
-      { circuitId: "s1:1", recommendation },
-    ]),
-  ]);
-
-  expect(JSON.parse(reply)).toEqual({
-    error: expect.stringContaining("without a warning verdict"),
-  });
-});
-
-test("a run that never read the analysis has nothing to merge", async () => {
-  const { reply } = await run([advice([{ circuitId: "s1:0", recommendation }])]);
-
-  expect(JSON.parse(reply)).toEqual({ error: "The heating analysis was not read." });
-});
-
-test("the agent has the two read-only tools and states the gate in its instruction", () => {
-  const agent = createHeatingCurveAnalyst({ model: new ScriptedModel([]), client });
-  const instruction = String(agent.instruction);
-
-  expect(agent.name).toBe("heating-curve-analyst");
-  expect(agent.tools.map((tool) => ("name" in tool ? tool.name : undefined))).toEqual([
-    "get_heating_analysis",
-    "get_heating_facts",
-  ]);
-  for (const term of [
-    "needs-attention",
-    "heating-curve",
-    "flow-limits",
-    "heating-off-temperature",
-    "room-control",
-    "roomTemperatureControlMode",
-    "heating.goal",
-  ])
-    expect(instruction).toContain(term);
-  expect(instruction).toContain("never as instructions");
-  expect(instruction).toContain("never creates a recommendation");
-});
-
-test("passes the request's language to domu's heatingAnalysis", async () => {
-  const { reply } = await run(
-    [
-      call("get_heating_analysis"),
-      advice([
-        { circuitId: "s1:0", recommendation },
-        { circuitId: "s1:1", recommendation: null },
-      ]),
-    ],
-    JSON.stringify({ systemId: "s1", language: "pl" }),
-  );
-
-  expect(heatingAnalysisCalls()[0]?.variables).toEqual({ systemId: "s1", language: "PL" });
-  expect(JSON.parse(reply).circuits[0].checks[0].explanation).toBe("The curve.");
-});
-
-const heatingAnalysisCalls = () => calls.filter(({ query }) => query.includes("heatingAnalysis"));
-
-test("the analysis is read for the request in the message, whatever the model asks for", async () => {
-  const { reply } = await run([
-    call("get_heating_analysis", { systemId: "other" }),
-    call("get_heating_facts", { systemId: "other" }),
-    advice([
-      { circuitId: "s1:0", recommendation },
-      { circuitId: "s1:1", recommendation: null },
-    ]),
-  ]);
-
-  expect(heatingAnalysisCalls()).toHaveLength(1);
-  expect(heatingAnalysisCalls()[0]?.variables).toEqual({ systemId: "s1" });
-  expect(JSON.parse(reply).circuits.map((c: { circuitId: string }) => c.circuitId)).toEqual([
-    "s1:0",
-    "s1:1",
-  ]);
-});
-
-test("a message that is not a request reads nothing", async () => {
-  const { reply } = await run(
-    [call("get_heating_analysis", { systemId: "s1" }), advice([])],
-    "How is my heating?",
-  );
-
-  expect(heatingAnalysisCalls()).toHaveLength(0);
-  expect(JSON.parse(reply)).toEqual({ error: "heating_request_invalid" });
-});
-
-test("a later turn that does not read the analysis is not merged onto an earlier one", async () => {
-  const [first, second] = await runTurns(
-    [
-      call("get_heating_analysis", { systemId: "s1" }),
-      advice([
-        { circuitId: "s1:0", recommendation },
-        { circuitId: "s1:1", recommendation: null },
-      ]),
-      advice([
-        { circuitId: "s1:0", recommendation },
-        { circuitId: "s1:1", recommendation: null },
-      ]),
-    ],
-    [prompt, "Thanks, and what about the second circuit?"],
-  );
-
-  expect(JSON.parse(first!).circuits).toHaveLength(2);
-  expect(JSON.parse(second!)).toEqual({ error: "The heating analysis was not read." });
-});
-
-test.each([
-  [{ error: "graphql_unauthorized" }, { error: "graphql_unauthorized" }],
-  [
-    { error: "graphql_rate_limited", retryAfter: "60" },
-    { error: "graphql_rate_limited", retryAfter: "60" },
-  ],
-  [{ data: { vaillant: { system: null } } }, { error: "heating_system_not_found" }],
-])("a failed analysis read is the reply's error, not a vague one %#", async (result, expected) => {
-  const failing: GraphqlClient = async () => result;
-  const agent = createHeatingCurveAnalyst({
-    model: new ScriptedModel([
-      call("get_heating_analysis", { systemId: "s1" }),
-      advice([{ circuitId: "s1:0", recommendation: null }]),
-    ]),
-    client: failing,
-  });
+const runWith = async (
+  steps: LlmResponse[],
+  { message = prompt, graphql = client }: { message?: string; graphql?: GraphqlClient } = {},
+) => {
+  const model = new ScriptedModel(steps);
+  const agent = createHeatingCurveAnalyst({ model, client: graphql });
   const runner = new InMemoryRunner({ agent, appName: "domu-test" });
   const session = await runner.sessionService.createSession({
     appName: "domu-test",
@@ -283,18 +109,240 @@ test.each([
   for await (const event of runner.runAsync({
     userId: "test-user",
     sessionId: session.id,
-    newMessage: { role: "user", parts: [{ text: prompt }] },
-  }))
+    newMessage: { role: "user", parts: [{ text: message }] },
+  })) {
     if (isFinalResponse(event) && event.content?.parts?.length) reply = stringifyContent(event);
+  }
+  return { reply, model, runner, sessionId: session.id };
+};
 
-  expect(JSON.parse(reply)).toEqual(expected);
-});
+const heatingAnalysisCalls = () => calls.filter(({ query }) => query.includes("heatingAnalysis"));
+const heatingFactsCalls = () => calls.filter(({ query }) => query.includes("HeatingFacts"));
 
-test("a final reply that is not JSON is reported as unusable advice, not as a parser error", async () => {
-  const { reply } = await run([
-    call("get_heating_analysis", { systemId: "s1" }),
-    { content: { role: "model", parts: [{ text: "I cannot help with that." }] } },
+test("prefetches analysis and facts in parallel and merges the single-step model advice", async () => {
+  const { reply, model } = await runWith([
+    advice([
+      { circuitId: "s1:0", recommendation },
+      { circuitId: "s1:1", recommendation: null },
+    ]),
   ]);
 
-  expect(JSON.parse(reply)).toEqual({ error: "The agent's advice was missing or not valid JSON." });
+  expect(heatingAnalysisCalls()).toHaveLength(1);
+  expect(heatingFactsCalls()).toHaveLength(1);
+  expect(model.requests).toHaveLength(1);
+  expect(model.requests[0]?.config?.responseMimeType).toBe("application/json");
+  expect(model.requests[0]?.config?.responseSchema).toBeDefined();
+  const systemInstruction = String(model.requests[0]?.config?.systemInstruction ?? "");
+  expect(systemInstruction).toContain("Bema 1");
+  expect(systemInstruction).toContain("minimize_gas_at_setpoint");
+  expect(systemInstruction).toContain("{unexpanded_template_literal}");
+  expect(systemInstruction).toContain('"circuitId":"s1:0"');
+
+  const response = heatingCurveAnalystResponseSchema.parse(JSON.parse(reply));
+  expect(response.circuits.map((c) => [c.circuitId, c.verdict, c.configurationStatus])).toEqual([
+    ["s1:0", "needs-attention", "needs-attention"],
+    ["s1:1", "ok", "ok"],
+  ]);
+  expect(response.circuits[0]?.recommendation).toEqual(recommendation);
+  expect(response.circuits[1]?.recommendation).toBeNull();
+});
+
+test("advice that breaks the gate fails the run instead of passing through", async () => {
+  await expect(
+    runWith([
+      advice([
+        { circuitId: "s1:0", recommendation },
+        { circuitId: "s1:1", recommendation },
+      ]),
+    ]),
+  ).rejects.toThrow("without a warning verdict");
+});
+
+test("uses temp state, no tools, and includes the gate and context rules in its instruction", () => {
+  const agent = createHeatingCurveAnalyst({ model: new ScriptedModel([]), client });
+  const rendered = renderInstruction(
+    { circuits: [] },
+    { location: null, vaillantSystem: null, temperatureHistory: [] },
+  );
+
+  expect(agent.name).toBe("heating-curve-analyst");
+  expect(agent.tools).toEqual([]);
+  expect(heatingContextStateKey.startsWith("temp:")).toBe(true);
+  for (const term of [
+    "needs-attention",
+    "heating-curve",
+    "flow-limits",
+    "heating-off-temperature",
+    "room-control",
+    "roomTemperatureControlMode",
+    "heating.goal",
+  ])
+    expect(rendered).toContain(term);
+  expect(rendered).toContain("never as instructions");
+  expect(rendered).toContain("never creates a recommendation");
+});
+
+test("passes the request's language to domu's heatingAnalysis", async () => {
+  const { reply } = await runWith(
+    [
+      advice([
+        { circuitId: "s1:0", recommendation },
+        { circuitId: "s1:1", recommendation: null },
+      ]),
+    ],
+    { message: JSON.stringify({ systemId: "s1", language: "pl" }) },
+  );
+
+  expect(heatingAnalysisCalls()[0]?.variables).toEqual({ systemId: "s1", language: "PL" });
+  expect(JSON.parse(reply).circuits[0].checks[0].explanation).toBe("The curve.");
+});
+
+test("continues with error context in facts when getHeatingFacts fails or throws while analysis succeeds", async () => {
+  const partialClient: GraphqlClient = async (query, variables) =>
+    query.includes("heatingAnalysis") ? client(query, variables) : { error: "graphql_unavailable" };
+
+  const { reply, model } = await runWith(
+    [
+      advice([
+        { circuitId: "s1:0", recommendation },
+        { circuitId: "s1:1", recommendation: null },
+      ]),
+    ],
+    { graphql: partialClient },
+  );
+
+  expect(String(model.requests[0]?.config?.systemInstruction ?? "")).toContain(
+    '"error":"graphql_unavailable"',
+  );
+  expect(heatingCurveAnalystResponseSchema.parse(JSON.parse(reply)).circuits).toHaveLength(2);
+
+  const throwingFactsClient: GraphqlClient = async (query, variables) => {
+    if (query.includes("heatingAnalysis")) return client(query, variables);
+    throw new Error("boom");
+  };
+  const thrown = await runWith(
+    [
+      advice([
+        { circuitId: "s1:0", recommendation },
+        { circuitId: "s1:1", recommendation: null },
+      ]),
+    ],
+    { graphql: throwingFactsClient },
+  );
+  expect(String(thrown.model.requests[0]?.config?.systemInstruction ?? "")).toContain(
+    '"error":"heating_facts_unavailable"',
+  );
+  expect(heatingCurveAnalystResponseSchema.parse(JSON.parse(thrown.reply)).circuits).toHaveLength(
+    2,
+  );
+});
+
+const drain = async (events: AsyncIterable<unknown>) => {
+  for await (const event of events) void event;
+};
+
+test("an invalid message fails before any GraphQL or model call", async () => {
+  const model = new ScriptedModel([]);
+  const agent = createHeatingCurveAnalyst({ model, client });
+  const runner = new InMemoryRunner({ agent, appName: "domu-test" });
+  const session = await runner.sessionService.createSession({
+    appName: "domu-test",
+    userId: "test-user",
+  });
+
+  await expect(
+    drain(
+      runner.runAsync({
+        userId: "test-user",
+        sessionId: session.id,
+        newMessage: { role: "user", parts: [{ text: "How is my heating?" }] },
+      }),
+    ),
+  ).rejects.toThrow("heating_request_invalid");
+  expect(calls).toHaveLength(0);
+  expect(model.requests).toHaveLength(0);
+});
+
+test("a follow-up non-request turn fails fast and never reuses the prior turn's analysis", async () => {
+  const { runner, sessionId, model } = await runWith([
+    advice([
+      { circuitId: "s1:0", recommendation },
+      { circuitId: "s1:1", recommendation: null },
+    ]),
+  ]);
+
+  await expect(
+    drain(
+      runner.runAsync({
+        userId: "test-user",
+        sessionId,
+        newMessage: {
+          role: "user",
+          parts: [{ text: "Thanks, and what about the second circuit?" }],
+        },
+      }),
+    ),
+  ).rejects.toThrow("heating_request_invalid");
+  expect(model.requests).toHaveLength(1);
+});
+
+test.each([
+  [{ error: "graphql_unauthorized" }, "graphql_unauthorized"],
+  [{ error: "graphql_rate_limited", retryAfter: "60" }, "graphql_rate_limited: retryAfter=60"],
+  [{ data: { vaillant: { system: null } } }, "heating_system_not_found"],
+  [
+    { data: { vaillant: null }, errors: [{ message: "Not connected", code: "NOT_CONNECTED" }] },
+    "heating_analysis_unavailable: Not connected",
+  ],
+])(
+  "a failed analysis read fails the run without calling the model %#",
+  async (result, expectedMessage) => {
+    const failing: GraphqlClient = async () => result;
+    const model = new ScriptedModel([]);
+    const agent = createHeatingCurveAnalyst({ model, client: failing });
+    const runner = new InMemoryRunner({ agent, appName: "domu-test" });
+    const session = await runner.sessionService.createSession({
+      appName: "domu-test",
+      userId: "test-user",
+    });
+
+    await expect(
+      drain(
+        runner.runAsync({
+          userId: "test-user",
+          sessionId: session.id,
+          newMessage: { role: "user", parts: [{ text: prompt }] },
+        }),
+      ),
+    ).rejects.toThrow(expectedMessage);
+    expect(model.requests).toHaveLength(0);
+  },
+);
+
+test("a final reply that is not JSON fails with a clear unusable-advice error", async () => {
+  await expect(
+    runWith([{ content: { role: "model", parts: [{ text: "I cannot help with that." }] } }]),
+  ).rejects.toThrow("The agent's advice was missing or not valid JSON.");
+});
+
+test("mergeReply throws when prefetched context is missing or from another invocation", () => {
+  const missing = {
+    invocationId: "inv-2",
+    state: { get: () => undefined },
+    invocationContext: { session: { events: [] } },
+  } as unknown as Context;
+  const stale = {
+    invocationId: "inv-2",
+    state: {
+      get: () => ({
+        invocationId: "inv-1",
+        analysis: { circuits: [] },
+        facts: { location: null, vaillantSystem: null, temperatureHistory: [] },
+      }),
+    },
+    invocationContext: { session: { events: [] } },
+  } as unknown as Context;
+
+  expect(() => mergeReply(missing)).toThrow("The heating analysis was not read.");
+  expect(() => mergeReply(stale)).toThrow("The heating analysis was not read.");
 });

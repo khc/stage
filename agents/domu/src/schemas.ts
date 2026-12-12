@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // The contracts of domu's heating-curve analyst, re-declared here (domu is a separate repository).
-// Keep them in step with domu's `heatingCurveAnalystResponseSchema` and its GraphQL `heatingAnalysis`.
+// Keep them in step with domu's `@domu/contracts` heating analysis schema and GraphQL `heatingAnalysis`.
 export const analystLanguages = ["en", "pl"] as const;
 export type AnalystLanguage = (typeof analystLanguages)[number];
 

@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 
-import type { Context } from "@google/adk";
 import { createGraphqlClient, type GraphqlClient } from "@stage/tools/graphql-query";
 
-import { createGetHeatingAnalysisTool, getHeatingAnalysis } from "./get-heating-analysis";
+import { getHeatingAnalysis } from "./get-heating-analysis";
 import { heatingAnalysisSchema } from "./schemas";
 
 const circuit = {
@@ -92,25 +91,7 @@ test("passes on a client error and the provider errors of a failed read", async 
   });
 });
 
-test("the tool reads the request from the message and keeps the outcome for the merge", async () => {
-  const stored = new Map<string, unknown>();
-  const context = {
-    invocationId: "inv-1",
-    userContent: { role: "user", parts: [{ text: JSON.stringify(request) }] },
-    state: { set: (key: string, value: unknown) => stored.set(key, value) },
-  };
-  const tool = createGetHeatingAnalysisTool(async () => answer(system("s1")));
-
-  const result = await tool.runAsync({ args: {}, toolContext: context as unknown as Context });
-
-  expect(heatingAnalysisSchema.safeParse(result).success).toBe(true);
-  expect(stored.get("heatingAnalysis")).toEqual({
-    invocationId: "inv-1",
-    result: { analysis: result },
-  });
-});
-
-test("the bearer key never reaches the tool result, whatever fails", async () => {
+test("the bearer key never reaches the result, whatever fails", async () => {
   const key = "k".repeat(40);
   const failures = [
     async () => {

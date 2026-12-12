@@ -1,8 +1,6 @@
-import { FunctionTool } from "@google/adk";
 import type { GraphqlClient } from "@stage/tools/graphql-query";
 import { z } from "zod";
 
-import { requestOf } from "./heating-request";
 import { netatmoHistorySchema, summariseTemperatureHistory } from "./temperature-history";
 
 const ATTRIBUTE_PREFIXES = [
@@ -178,16 +176,3 @@ export const getHeatingFacts = async (
     ...(result.errors && { errors: result.errors }),
   };
 };
-
-export const createGetHeatingFactsTool = (client: GraphqlClient) =>
-  new FunctionTool({
-    name: "get_heating_facts",
-    description:
-      "Reads all heating-relevant building, apartment, climate, sensor and gas-meter attributes stored for the location of the message's Vaillant system, its live typed Vaillant settings and control modes (roomTemperatureControlMode, heatingMode, adaptiveHeatingCurve, controllerType, 24h outdoor average), and a 24-hour temperature summary of the location's Netatmo modules. Takes no arguments: it uses the system ID of the message. Read-only; a null location means nothing is stored, a null vaillantSystem means live settings were unavailable, and an empty temperatureHistory means Netatmo has no data.",
-    execute: async (_args, context) => {
-      const request = requestOf(context);
-      return request
-        ? getHeatingFacts(client, request.systemId)
-        : { error: "heating_request_invalid" };
-    },
-  });
