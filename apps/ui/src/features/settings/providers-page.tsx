@@ -93,7 +93,7 @@ function ProviderIdentity({
           <span className="truncate md:hidden">{summary}</span>
           <code className="hidden truncate md:inline">{provider.providerId}</code>
           <span className="hidden md:inline-flex">
-            <CopyButton value={provider.providerId} label="Copy provider ID" />
+            <CopyButton value={provider.providerId} label="Copy provider ID" className="-my-1" />
           </span>
         </ItemDescription>
       </ItemContent>

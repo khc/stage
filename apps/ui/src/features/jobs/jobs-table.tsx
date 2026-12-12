@@ -65,7 +65,9 @@ function JobName({ row }: { row: JobRow }) {
         </ItemTitle>
         <ItemDescription className="flex min-w-0 items-center gap-1 text-xs">
           <code className="truncate">{row.job.name ?? "Resource name unavailable"}</code>
-          {row.job.name && <CopyButton value={row.job.name} label="Copy resource name" />}
+          {row.job.name && (
+            <CopyButton value={row.job.name} label="Copy resource name" className="-my-1" />
+          )}
         </ItemDescription>
       </ItemContent>
     </Item>

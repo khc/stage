@@ -48,6 +48,8 @@ export const TasksModel = {
     parentTaskId: t.Optional(t.String({ format: "uuid" })),
     parentSessionId: t.Optional(t.String()),
     documents: t.Optional(t.Array(t.Object({ documentId: t.String() }))),
+    // Only in the list: how many sessions the task has.
+    sessionCount: t.Optional(t.Integer({ minimum: 0 })),
   }),
   operation: t.Object({ operation: t.String(), sessionId: t.Optional(t.String()) }),
 } as const;

@@ -835,3 +835,28 @@ describe("tasks service run with a model", () => {
     expect(queueMessage).toHaveBeenCalledWith(taskId, "s1", "hi", undefined);
   });
 });
+
+describe("tasks service list", () => {
+  const listWith = (counts: () => Promise<Map<string, number>>) =>
+    createTasksService({
+      tasksStore: {
+        list: async () => [
+          { taskId, prompt: "p" },
+          { taskId: "other", prompt: "q" },
+        ],
+      },
+      sessionsStore: { countByTask: counts },
+    } as unknown as TasksServiceDeps);
+
+  test("adds each task's session count, 0 when it has none", async () => {
+    const service = listWith(async () => new Map([[taskId, 3]]));
+    expect((await service.list()).map((task) => task.sessionCount)).toEqual([3, 0]);
+  });
+
+  test("a failing count is a dependency error", async () => {
+    const service = listWith(async () => {
+      throw new Error("firestore down");
+    });
+    expect(await service.list().catch((error) => error)).toBeInstanceOf(DependencyError);
+  });
+});

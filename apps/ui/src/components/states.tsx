@@ -64,7 +64,15 @@ export function Empty({
   );
 }
 
-export function CopyButton({ value, label = "Copy ID" }: { value: string; label?: string }) {
+export function CopyButton({
+  value,
+  label = "Copy ID",
+  className,
+}: {
+  value: string;
+  label?: string;
+  className?: string;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   useEffect(() => {
     if (state === "idle") return;
@@ -76,7 +84,7 @@ export function CopyButton({ value, label = "Copy ID" }: { value: string; label?
     <Button
       variant="ghost"
       size="icon-xs"
-      className="max-md:size-9"
+      className={cn("max-md:size-9", className)}
       title={text}
       aria-label={text}
       onClick={async (e) => {

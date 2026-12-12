@@ -22,7 +22,7 @@ const task = {
 };
 const tasksService = (overrides: Partial<TasksService> = {}): TasksService => ({
   create: async (input) => ({ status: "created", task: { ...task, ...input } }),
-  list: async () => [task],
+  list: async () => [{ ...task, sessionCount: 0 }],
   get: async (id) => (id === task.taskId ? task : undefined),
   delete: async (id) => (id === task.taskId ? "deleted" : "not_found"),
   run: async (id) =>
@@ -261,7 +261,12 @@ describe("tasks", () => {
   });
 
   test("GET /tasks returns the parent of a delegated task", async () => {
-    const delegated = { ...task, parentTaskId: task.taskId, parentSessionId: "s-1" };
+    const delegated = {
+      ...task,
+      parentTaskId: task.taskId,
+      parentSessionId: "s-1",
+      sessionCount: 2,
+    };
     const res = await call(appWith({ list: async () => [delegated] }), "/tasks");
     expect(res.body).toEqual({ tasks: [delegated] });
   });
@@ -371,7 +376,10 @@ describe("tasks", () => {
   });
 
   test("GET /tasks lists tasks", async () => {
-    expect(await call(appWith(), "/tasks")).toEqual({ status: 200, body: { tasks: [task] } });
+    expect(await call(appWith(), "/tasks")).toEqual({
+      status: 200,
+      body: { tasks: [{ ...task, sessionCount: 0 }] },
+    });
   });
 
   test("GET /tasks/:taskId returns the task, and matches the id case-insensitively", async () => {

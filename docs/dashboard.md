@@ -32,6 +32,7 @@ The API reference stays at <http://localhost:3000/docs>.
 - **Run** from the task pane. The notice says the run was submitted; it does not claim the agent finished.
 - **Sessions:** open one to see its summary, state and ordered events. The totals of tokens and model calls are at the top. An open session streams new events live (when the service has `PUBSUB_TOPIC`), its form continues the session with a new message, and the trash button deletes it after an inline confirmation.
 - **Sub-tasks** started by the orchestrator appear indented under their parent.
+- **Sessions** column: the number of sessions of each task, sortable. The task list returns it as `sessionCount`. The column is hidden on narrow screens.
 - **Delete** a task from the `⋯` actions menu next to **Run task**. The confirmation names the number of sessions and sub-tasks that go with it.
 - **Output tab:** a JSON reply is shown field by field.
 

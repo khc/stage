@@ -44,3 +44,12 @@ test("a task with sub-tasks starts collapsed and has an expand toggle", async ()
   expect(html).toContain('aria-label="Show sub-tasks"');
   expect(html).not.toContain("Kid");
 });
+
+test("the Sessions column is sortable and shows each task's count, or a dash while unknown", async () => {
+  const html = await renderWithApp(<TasksPanel title="Tasks" />, [
+    [["tasks"], { tasks: [{ ...tasks(2)[0]!, sessionCount: 2 }, tasks(2)[1]!] }],
+  ]);
+  expect(html).toMatch(/Sessions<svg[^>]*lucide-arrow-up-down/);
+  expect(html).toMatch(/tabular-nums[^>]*>2</);
+  expect(html).toMatch(/tabular-nums[^>]*>–</);
+});

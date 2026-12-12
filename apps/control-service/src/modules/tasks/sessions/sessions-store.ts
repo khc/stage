@@ -23,6 +23,8 @@ export type SessionSummary = Pick<Session, "id" | "appName" | "userId" | "lastUp
 export type SessionsStore = {
   create: (taskId: string, name?: string) => Promise<string>;
   list: (taskId: string) => Promise<SessionSummary[]>;
+  // The number of sessions of every task that has one, from a single query.
+  countByTask: () => Promise<Map<string, number>>;
   get: (
     taskId: string,
     sessionId: string,
@@ -93,6 +95,15 @@ export const createSessionsStore = (firestore: Firestore): SessionsStore => {
         .where("taskId", "==", taskId)
         .get();
       return snapshot.docs.map((doc) => toSessionSummary(taskId, doc));
+    },
+    async countByTask() {
+      const snapshot = await firestore.collection(collections.sessions).select("taskId").get();
+      const counts = new Map<string, number>();
+      for (const doc of snapshot.docs) {
+        const taskId = doc.get("taskId") as string | undefined;
+        if (taskId) counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
+      }
+      return counts;
     },
     async get(taskId, sessionId) {
       const doc = await find(taskId, sessionId);

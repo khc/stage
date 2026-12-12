@@ -50,7 +50,7 @@ Errors: `400` for invalid input, `unknown_job`, `unknown_agent` or `unknown_mode
 
 | Request                 | Success                                                                                           | Errors                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `GET /tasks`            | `200 { "tasks": [...] }`, unpaginated and unordered                                               |                                                               |
+| `GET /tasks`            | `200 { "tasks": [...] }`, unpaginated and unordered; each task has `sessionCount`                 |                                                               |
 | `GET /tasks/:taskId`    | `200` the task                                                                                    | `404 task_not_found`                                          |
 | `DELETE /tasks/:taskId` | `204`. Removes the task, its sessions and events, its sub-tasks, and documents no other task uses | `404 task_not_found`, `409 too_many_subtasks` (more than 500) |
 

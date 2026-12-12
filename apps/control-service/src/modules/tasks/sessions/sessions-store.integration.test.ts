@@ -66,6 +66,30 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("sessions store", () => {
     }
   });
 
+  test("counts the sessions of each task in one query and ignores chats without a task", async () => {
+    const firestore = new Firestore();
+    const service = new FirestoreSessionService(firestore);
+    const api = createSessionsStore(firestore);
+    const key = { appName: `test-${crypto.randomUUID()}`, userId: "user" };
+    const taskId = crypto.randomUUID();
+    const otherTaskId = crypto.randomUUID();
+    const created = [
+      await service.createSession({ ...key, taskId }),
+      await service.createSession({ ...key, taskId }),
+      await service.createSession({ ...key, taskId: otherTaskId }),
+      await service.createSession(key),
+    ];
+    try {
+      const counts = await api.countByTask();
+      expect(counts.get(taskId)).toBe(2);
+      expect(counts.get(otherTaskId)).toBe(1);
+      expect(counts.has("undefined")).toBe(false);
+    } finally {
+      for (const session of created) await service.deleteSession({ ...key, sessionId: session.id });
+      await firestore.terminate();
+    }
+  });
+
   test("exposes the run of a session in the list and the detail", async () => {
     const firestore = new Firestore();
     const service = new FirestoreSessionService(firestore);

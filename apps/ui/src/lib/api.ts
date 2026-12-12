@@ -203,7 +203,8 @@ export const api = createApi(
 );
 
 // What the service returns, for the types the UI shares with it.
-export type Task = Awaited<ReturnType<Api["task"]>>;
+// `sessionCount` comes only with the list.
+export type Task = Awaited<ReturnType<Api["task"]>> & { sessionCount?: number };
 export type DocumentSummary = Awaited<ReturnType<Api["documents"]>>["documents"][number];
 export type SessionSummary = Awaited<ReturnType<Api["sessions"]>>["sessions"][number];
 export type RunState = NonNullable<SessionSummary["run"]>;

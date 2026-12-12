@@ -52,6 +52,7 @@ const TITLE = "title";
 const COLUMN_VISIBILITY: Record<string, string> = {
   job: "hidden md:table-cell",
   agent: "hidden lg:table-cell",
+  sessions: "hidden md:table-cell",
 };
 // A sub-task is indented a step per level, up to this many levels.
 const MAX_INDENT = 8;
@@ -214,6 +215,16 @@ const columns = columnHelper.columns([
         />
       );
     },
+  }),
+  columnHelper.accessor((task) => task.sessionCount ?? 0, {
+    id: "sessions",
+    header: ({ column }) => <SortHeader column={column} title="Sessions" />,
+    sortFn: "alphanumeric",
+    cell: ({ row }) => (
+      <span className="text-sm text-muted-foreground tabular-nums">
+        {row.original.sessionCount ?? "–"}
+      </span>
+    ),
   }),
   columnHelper.accessor((task) => task.jobName ?? "", {
     id: "job",

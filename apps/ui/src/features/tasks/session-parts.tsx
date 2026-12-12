@@ -227,6 +227,8 @@ export function DeleteSession({
         onDeleted();
         client.removeQueries({ queryKey: ["session", taskId, sessionId] });
         void client.invalidateQueries({ queryKey: ["sessions", taskId] });
+        // The task list carries each task's session count.
+        void client.invalidateQueries({ queryKey: ["tasks"] });
       }}
     />
   );
