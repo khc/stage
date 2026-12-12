@@ -32,6 +32,7 @@ import {
   isQuickServiceAvailable,
   resolveEffectiveRunMode,
   rootChatTasks,
+  textChatTasks,
   targetKey,
   targetLabel,
 } from "./assistant-model";
@@ -183,7 +184,11 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
     chatId ? chat.taskQuery.data?.defaultModel?.reasoningEffort : lastEffort,
   );
   const allTasks = tasksQuery.data?.tasks;
-  const rootTasks = useMemo(() => rootChatTasks(allTasks ?? []), [allTasks]);
+  const agentsByJob = chat.targets.agentsByJob;
+  const rootTasks = useMemo(
+    () => textChatTasks(rootChatTasks(allTasks ?? []), agentsByJob),
+    [allTasks, agentsByJob],
+  );
   const childCounts = useMemo(() => childTaskCountMap(allTasks ?? []), [allTasks]);
   const agents = chat.activeTarget
     ? chat.targets.agentsByJob[chat.activeTarget.jobName]

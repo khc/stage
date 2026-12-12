@@ -202,6 +202,13 @@ export function buildTargetOptions(
   });
 }
 
+// Only chat agents are choosable, so structured-input ones are left out unless already selected.
+export const chatTargetChoices = (
+  options: AssistantTargetOption[],
+  selectedId: string | null,
+): AssistantTargetOption[] =>
+  options.filter((option) => !option.unsupportedHint || option.id === selectedId);
+
 // The orchestrator calls a registered agent as a tool named "<job>__<agent>"; that call is a subagent run.
 export const parseDelegation = (toolName: string): { job: string; agent: string } | undefined => {
   const at = toolName.indexOf("__");
@@ -282,6 +289,13 @@ export const subagentView = (run: SubagentRun, live: Set<string>): "stream" | "l
   run.running && !live.has(run.taskId) ? "link" : "stream";
 
 export const rootChatTasks = (tasks: Task[]): Task[] => tasks.filter((task) => !task.parentTaskId);
+
+// Conversations are tasks whose agent takes free text; a task of a structured-input agent is not one.
+export const textChatTasks = (tasks: Task[], agentsByJob: Record<string, AgentInfo[]>): Task[] =>
+  tasks.filter((task) => {
+    const agent = agentsByJob[task.jobName ?? ""]?.find((a) => a.name === task.agentName);
+    return !agent || !freeTextInputHint(agent.inputSchema);
+  });
 
 export function childTaskCountMap(tasks: Task[]): Map<string, number> {
   const childrenByParent = new Map<string, string[]>();

@@ -4,6 +4,7 @@ import type { AgentInfo, Job, SessionEvent, Task } from "@/lib/api";
 
 import {
   buildTargetOptions,
+  chatTargetChoices,
   childTaskCountMap,
   groupChatTurns,
   isQuickServiceAvailable,
@@ -15,6 +16,7 @@ import {
   resolveEffectiveRunMode,
   resolveSavedTarget,
   rootChatTasks,
+  textChatTasks,
   stepState,
   subagentView,
   type SubagentRun,
@@ -423,4 +425,49 @@ test("buildTargetOptions labels an agent by its display name and keeps its ident
     agentName: "haiku-poet",
     label: "Haiku poet",
   });
+});
+
+test("textChatTasks hides tasks of agents with structured input", () => {
+  const agentsByJob = {
+    knowledge: [
+      { name: "text_agent", inputSchema: { type: "string" } },
+      { name: "form_agent", inputSchema: { type: "object" } },
+    ],
+  };
+  const task = (taskId: string, agentName?: string, jobName = "knowledge"): Task => ({
+    taskId,
+    prompt: "hi",
+    jobName,
+    agentName,
+  });
+  const tasks = [
+    task("text", "text_agent"),
+    task("form", "form_agent"),
+    task("no-agent"),
+    task("unknown-agent", "other"),
+    task("unloaded-job", "form_agent", "elsewhere"),
+  ];
+
+  expect(textChatTasks(tasks, agentsByJob).map((t) => t.taskId)).toEqual([
+    "text",
+    "no-agent",
+    "unknown-agent",
+    "unloaded-job",
+  ]);
+});
+
+test("chatTargetChoices drops structured-input agents unless one is selected", () => {
+  const options = buildTargetOptions([job("worker")], {
+    worker: [
+      { name: "text_agent", inputSchema: { type: "string" } },
+      { name: "form_agent", inputSchema: { type: "object" } },
+    ],
+  });
+
+  expect(chatTargetChoices(options, null).map((o) => o.agentName)).toEqual(["text_agent"]);
+  const formId = options.find((o) => o.agentName === "form_agent")!.id;
+  expect(chatTargetChoices(options, formId).map((o) => o.agentName)).toEqual([
+    "text_agent",
+    "form_agent",
+  ]);
 });

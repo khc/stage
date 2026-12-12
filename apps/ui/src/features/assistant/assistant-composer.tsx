@@ -36,6 +36,7 @@ import type { Effort } from "@/lib/reasoning-effort";
 import { groupOptions } from "@/lib/select-groups";
 
 import {
+  chatTargetChoices,
   parseTargetKey,
   targetKey,
   targetLabel,
@@ -113,7 +114,7 @@ export function AssistantComposer({
 
   // The saved target of a job or agent that is no longer listed stays choosable under its job.
   const choices = [
-    ...targetOptions,
+    ...chatTargetChoices(targetOptions, selectedId),
     ...(target && !selectedOption
       ? [
           {
