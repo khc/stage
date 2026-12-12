@@ -5,7 +5,8 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
 // SPA routes that share a path with an API route: browser navigations get the app.
-const isSpaRoute = (path: string) => /^\/(tasks|jobs)(\/[^/]+)?$/.test(path);
+const isSpaRoute = (path: string) =>
+  /^\/(tasks(\/[^/]+(\/sessions\/[^/]+)?)?|jobs(\/[^/]+)?)$/.test(path);
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {

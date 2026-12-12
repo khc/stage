@@ -26,10 +26,10 @@ A component used by two features moves to `src/components/`. Tests sit next to t
 
 - Every page inside the shell has one `<h1>` (the page title). The Assistant uses its conversation title. Do not add a second `<main>`: `SidebarInset` already renders it.
 - A list page is a `Card` with a header (icon, title, count `Badge`, `SearchInput`), a body and a `CardFooter`.
-- A list page's create action is a filled button in the card header next to the search (Tasks: New task, Providers: Add provider); the page header holds only Refresh. Jobs keeps the page-level New task because its rows create tasks per job.
+- A list page's create action is a filled button in the card header next to the search (Tasks: New task, Jobs: New task, Providers: Add provider); the page header holds only Refresh. Per-row actions stay `outline` or `ghost`.
 - The footer is always the same: a count on the left, how the data stays fresh on the right (see Lists).
 - The Assistant is the one full-height page. It has no page header or footer and owns its scrolling.
-- Details open in a `Sheet` (task, job) and creation in a `Dialog`. State that decides what is open lives in the URL (`/tasks/$taskId`, `?job=`, `?new=`), through `useNav`.
+- Details open in a `Sheet` (task, job) and creation in a `Dialog`. State that decides what is open lives in the URL (`/tasks/$taskId`, `/tasks/$taskId/sessions/$sessionId`, `/jobs/$jobName`, `?new=`), through `useNav`.
 - Pane headers use `PaneHeader`, `PaneTabsList` and `PaneTab` so task and job panes match.
 
 ## Lists and tables
@@ -41,7 +41,7 @@ A component used by two features moves to `src/components/`. Tests sit next to t
 - Children (sub-tasks) are table sub-rows, collapsed by default and opened by a search.
 - A row can be clicked as a mouse shortcut, but it must contain one real button or link for the keyboard. Buttons inside the row call `stopPropagation`.
 - Hide secondary columns below `md` and fold their content into the first cell's subtitle.
-- The first cell of a record shows an icon, its name and one line of detail: an `Item` for jobs, a title with the prompt underneath for tasks.
+- The first cell of a record shows an `Item` with a tinted icon tile, its name and one line of detail (resource name for jobs, formatted prompt summary for tasks).
 - Footer left text: `N of M <things> shown`, or `N matching` while a search is active. Right text: `Live updates` only if the list is fed by the event stream, otherwise `Refreshes every 15 seconds`. Never claim live updates the query does not have.
 - Every list has the same four states, built from `states.tsx`: `Loading`, `ErrorBox` with retry, `Empty` for no data (with the create action if there is one) and `Empty` for no search match.
 

@@ -67,6 +67,8 @@ describe("ProvidersPage", () => {
       },
     ]);
     expect(html).toContain("OpenAI Work");
+    expect(html).toContain("Copy provider ID");
+    expect(html).toContain("text-success");
     expect(html).toContain("••••9876");
     expect(html).toContain("gpt-4o");
     expect(html).toContain("1 of 2 models enabled");

@@ -33,7 +33,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Toaster } from "@/components/ui/sonner";
 import { AssistantPage } from "@/features/assistant/assistant-page";
 import { shortJobName } from "@/lib/api";
-import { assistantLayoutId, requestNewChat, useIsAssistant, useNav } from "@/lib/nav";
+import { assistantLayoutId, requestNewChat, useIsAssistant } from "@/lib/nav";
 import { startPlatformEvents } from "@/lib/platform-events";
 import { useHealth, useJobs, useTasks } from "@/lib/queries";
 
@@ -120,16 +120,17 @@ const captions: Record<string, Caption> = {
 
 function Shell() {
   const client = useQueryClient();
-  const { openCreate } = useNav();
   const search = useSearch({ strict: false }) as {
-    job?: string;
     new?: boolean;
     for?: string;
-    session?: string;
   };
   useEffect(() => startPlatformEvents(client), [client]);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { taskId } = useParams({ strict: false }) as { taskId?: string };
+  const { taskId, sessionId, jobName } = useParams({ strict: false }) as {
+    taskId?: string;
+    sessionId?: string;
+    jobName?: string;
+  };
   const section = `/${pathname.split("/")[1]}`;
   const isAssistant = useIsAssistant();
   const isSettings = section === "/settings";
@@ -140,7 +141,8 @@ function Shell() {
     captions[isAssistant ? "/" : isSettings || isReference ? pathname : section] ??
     captions["/overview"]!;
   const jobs = jobsQuery.data?.jobs ?? [];
-  const openJob = search.job ? jobs.find((job) => shortJobName(job) === search.job) : undefined;
+  const openJob =
+    section === "/jobs" && jobName ? jobs.find((job) => shortJobName(job) === jobName) : undefined;
   const refreshing = tasksQuery.isFetching || jobsQuery.isFetching;
   const showNewTask = useOnceTrue(!!search.new);
   const showJob = useOnceTrue(!!openJob);
@@ -219,12 +221,6 @@ function Shell() {
                   >
                     <RefreshCw className={refreshing ? "animate-spin" : ""} />
                   </Button>
-                  {section === "/jobs" && (
-                    <Button onClick={() => void openCreate()}>
-                      <Plus />
-                      New task
-                    </Button>
-                  )}
                 </div>
               </div>
               <Suspense fallback={null}>
@@ -240,7 +236,7 @@ function Shell() {
         {showTask && (
           <TaskSheet
             taskId={section === "/tasks" ? taskId : undefined}
-            sessionId={section === "/tasks" ? search.session : undefined}
+            sessionId={section === "/tasks" ? sessionId : undefined}
           />
         )}
       </Suspense>
@@ -420,10 +416,8 @@ function Overview() {
 const rootRoute = createRootRoute({
   component: Shell,
   validateSearch: (search: Record<string, unknown>) => ({
-    job: str(search.job),
     new: search.new === true || search.new === "true" ? true : undefined,
     for: str(search.for),
-    session: str(search.session),
   }),
 });
 
@@ -466,7 +460,13 @@ const routeTree = rootRoute.addChildren([
     path: "/tasks/$taskId",
     component: () => <TasksPanel title="Tasks" />,
   }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/tasks/$taskId/sessions/$sessionId",
+    component: () => <TasksPanel title="Tasks" />,
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/jobs", component: JobsTable }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/jobs/$jobName", component: JobsTable }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings/providers",

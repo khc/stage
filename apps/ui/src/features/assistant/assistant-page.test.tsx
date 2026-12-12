@@ -124,6 +124,7 @@ test("AssistantComposer renders target selector, attachment button, and disables
       jobName: "orchestrator",
       agentName: "orchestrator",
       label: "orchestrator · orchestrator",
+      jobLabel: "orchestrator",
       isOrchestrator: true,
     },
   ];

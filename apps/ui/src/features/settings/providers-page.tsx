@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createColumnHelper, useTable } from "@tanstack/react-table";
-import { KeyRound, Pencil, Plus, RefreshCw, Search } from "lucide-react";
+import { CheckCircle2, CircleOff, KeyRound, Pencil, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,7 +13,7 @@ import {
   type DataTableFeatures,
 } from "@/components/data-table";
 import { SearchInput } from "@/components/search-input";
-import { Empty, ErrorBox, Loading } from "@/components/states";
+import { CopyButton, Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -56,7 +56,13 @@ export const providerMatches = (provider: Provider, query: string) => {
   ].some((value) => value?.toLowerCase().includes(q));
 };
 
-function ProviderIdentity({ provider }: { provider: Provider }) {
+function ProviderIdentity({
+  provider,
+  onEdit,
+}: {
+  provider: Provider;
+  onEdit: (provider: Provider) => void;
+}) {
   const summary = [
     kindLabel(provider.kind),
     provider.enabled ? "Enabled" : "Disabled",
@@ -71,10 +77,24 @@ function ProviderIdentity({ provider }: { provider: Provider }) {
         <KeyRound />
       </ItemMedia>
       <ItemContent className="min-w-0">
-        <ItemTitle className="truncate">{provider.name}</ItemTitle>
-        <ItemDescription className="truncate text-xs">
-          <span className="md:hidden">{summary}</span>
-          <span className="hidden font-mono md:inline">{provider.providerId}</span>
+        <ItemTitle>
+          <button
+            type="button"
+            className="truncate hover:underline"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(provider);
+            }}
+          >
+            {provider.name}
+          </button>
+        </ItemTitle>
+        <ItemDescription className="flex min-w-0 items-center gap-1 text-xs">
+          <span className="truncate md:hidden">{summary}</span>
+          <code className="hidden truncate md:inline">{provider.providerId}</code>
+          <span className="hidden md:inline-flex">
+            <CopyButton value={provider.providerId} label="Copy provider ID" />
+          </span>
         </ItemDescription>
       </ItemContent>
     </Item>
@@ -92,23 +112,36 @@ const providerColumns = ({ onEdit, onDeleted }: ProviderActions) =>
       id: NAME,
       header: ({ column }) => <SortHeader column={column} title="Provider" />,
       sortFn: "text",
-      cell: ({ row }) => <ProviderIdentity provider={row.original} />,
+      cell: ({ row }) => <ProviderIdentity provider={row.original} onEdit={onEdit} />,
     }),
     columnHelper.accessor((p) => kindLabel(p.kind), {
       id: "kind",
       header: ({ column }) => <SortHeader column={column} title="Type" />,
       sortFn: "text",
-      cell: ({ getValue }) => <Badge variant="secondary">{getValue()}</Badge>,
+      cell: ({ row }) => (
+        <IdBadge
+          variant="secondary"
+          label={kindLabel(row.original.kind)}
+          systemId={row.original.kind}
+        />
+      ),
     }),
     columnHelper.accessor((p) => (p.enabled ? "Enabled" : "Disabled"), {
       id: "status",
       header: ({ column }) => <SortHeader column={column} title="Status" />,
       sortFn: "text",
-      cell: ({ row }) => (
-        <Badge variant={row.original.enabled ? "default" : "outline"}>
-          {row.original.enabled ? "Enabled" : "Disabled"}
-        </Badge>
-      ),
+      cell: ({ row }) =>
+        row.original.enabled ? (
+          <Badge variant="success">
+            <CheckCircle2 aria-hidden />
+            Enabled
+          </Badge>
+        ) : (
+          <Badge variant="outline">
+            <CircleOff aria-hidden />
+            Disabled
+          </Badge>
+        ),
     }),
     columnHelper.accessor((p) => p.defaultModel ?? "", {
       id: "models",
@@ -138,6 +171,7 @@ const providerColumns = ({ onEdit, onDeleted }: ProviderActions) =>
       cell: ({ row }) =>
         row.original.hasApiKey ? (
           <Badge variant="outline" className="font-mono">
+            <KeyRound />
             {row.original.apiKeyHint ?? "Configured"}
           </Badge>
         ) : (
@@ -149,7 +183,7 @@ const providerColumns = ({ onEdit, onDeleted }: ProviderActions) =>
       header: "Base URL",
       cell: ({ getValue }) =>
         getValue() ? (
-          <code className="block max-w-48 truncate text-xs text-muted-foreground">
+          <code className="block max-w-40 truncate text-xs text-muted-foreground">
             {getValue()}
           </code>
         ) : (
@@ -167,12 +201,16 @@ const providerColumns = ({ onEdit, onDeleted }: ProviderActions) =>
               variant="outline"
               size="sm"
               aria-label={`Edit ${item.name}`}
-              onClick={() => onEdit(item)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(item);
+              }}
             >
               <Pencil />
               <span className="max-md:hidden">Edit</span>
             </Button>
             <ConfirmDelete
+              size="icon-sm"
               label={`Delete ${item.name}`}
               question={`Delete provider "${item.name}"? Its saved configuration and API key will be removed.`}
               remove={() => api.deleteProvider(item.providerId)}
@@ -231,7 +269,7 @@ export function ProvidersPage() {
         <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
           <CardTitle className="flex items-center gap-2">
             <KeyRound className="size-4" />
-            Configured providers
+            Providers
             {providersQuery.data && <Badge variant="secondary">{data.length}</Badge>}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
@@ -291,7 +329,14 @@ export function ProvidersPage() {
               </TableHeader>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.id}>
+                  <TableRow
+                    key={row.id}
+                    className="cursor-pointer"
+                    // Portaled dialogs (delete confirmation) bubble through React, not the DOM.
+                    onClick={(e) => {
+                      if (e.currentTarget.contains(e.target as Node)) openEdit(row.original);
+                    }}
+                  >
                     {row.getAllCells().map((cell) => (
                       <TableCell
                         key={cell.id}
@@ -299,7 +344,7 @@ export function ProvidersPage() {
                           MOBILE_HIDDEN.has(cell.column.id)
                             ? "hidden md:table-cell"
                             : cell.column.id === NAME
-                              ? "max-w-xs pl-4"
+                              ? "max-w-64 pl-4"
                               : "pr-4"
                         }
                       >

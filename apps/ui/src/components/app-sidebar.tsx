@@ -19,7 +19,7 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
 import { useIsAssistant } from "@/lib/nav";
-import { useHealth, useTasks } from "@/lib/queries";
+import { useHealth, useJobs, useProviders, useTasks } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 // Larger hit area on touch screens.
@@ -66,6 +66,8 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isAssistant = useIsAssistant();
   const tasks = useTasks();
+  const jobs = useJobs();
+  const providers = useProviders();
   const { label } = useHealthLabel();
   return (
     <Sidebar variant="floating" {...props}>
@@ -118,8 +120,13 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                       <item.icon />
                       <span>{item.label}</span>
                       {item.to === "/tasks" && tasks.data && (
-                        <span className="ml-auto text-xs text-muted-foreground">
+                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                           {tasks.data.tasks.length}
+                        </span>
+                      )}
+                      {item.to === "/jobs" && jobs.data && (
+                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                          {jobs.data.jobs.length}
                         </span>
                       )}
                     </SidebarMenuSubButton>
@@ -139,6 +146,11 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                     >
                       <item.icon />
                       <span>{item.label}</span>
+                      {item.to === "/settings/providers" && providers.data && (
+                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                          {providers.data.providers.length}
+                        </span>
+                      )}
                     </SidebarMenuSubButton>
                   </SidebarMenuSubItem>
                 ))}

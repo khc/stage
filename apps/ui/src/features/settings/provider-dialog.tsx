@@ -517,7 +517,13 @@ export function ProviderForm({ provider, onClose }: { provider?: Provider; onClo
               </span>
             </>
           )}
-          <Button type="button" aria-label="Add model" disabled={!pick.trim()} onClick={add}>
+          <Button
+            type="button"
+            variant="outline"
+            aria-label="Add model"
+            disabled={!pick.trim()}
+            onClick={add}
+          >
             <Plus />
             Add
           </Button>

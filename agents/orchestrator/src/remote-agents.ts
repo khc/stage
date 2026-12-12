@@ -90,7 +90,7 @@ export class RemoteAgentsToolset extends BaseToolset {
   }
 
   // The tools hold no connections: each call opens its own request to the gateway.
-  async close(): Promise<void> {}
+  override async close(): Promise<void> {}
 
   private async load(sessionId: string | undefined): Promise<BaseTool[]> {
     const { registry, env, remoteAgent = (config) => new RemoteA2AAgent(config) } = this.deps;

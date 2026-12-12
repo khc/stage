@@ -50,7 +50,18 @@ test("the Register agents action is as small as Create task, and the row has no 
   const size = (label: string) => classOf(label)?.match(/\bh-\d+\b/)?.[0];
   expect(size("Create task")).toBe("h-7");
   expect(size("Register agents")).toBe(size("Create task"));
+  expect(html).toContain("New task");
   expect(html).not.toContain("Details");
+});
+
+test("the jobs table pages by ten and shows the page controls", async () => {
+  const many = Array.from({ length: 11 }, (_, i) => job(`job-${i}`));
+  const html = await renderWithApp(<JobsTable />, [
+    [["jobs"], { jobs: many }],
+    [["tasks"], { tasks: [] }],
+  ]);
+  expect(html).toContain("10 of 11 jobs shown");
+  expect(html).toContain("Page 1 of 2");
 });
 
 test("jobMatches finds a job by its display name or its technical name", () => {

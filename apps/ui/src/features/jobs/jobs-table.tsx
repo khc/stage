@@ -1,10 +1,16 @@
 import { createColumnHelper, useTable } from "@tanstack/react-table";
-import { Box, Plus, RefreshCw, Search, Server, Workflow } from "lucide-react";
+import { MapPin, Plus, RefreshCw, Search, Server, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { ariaSort, features, SortHeader, type DataTableFeatures } from "@/components/data-table";
+import {
+  ariaSort,
+  features,
+  SortHeader,
+  TablePagination,
+  type DataTableFeatures,
+} from "@/components/data-table";
 import { SearchInput } from "@/components/search-input";
-import { CopyButton, Empty, ErrorBox, Loading } from "@/components/states";
+import { CopyButton, Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,10 +77,14 @@ function JobAgents({ row }: { row: JobRow }) {
   return agents.length ? (
     <div className="flex flex-wrap gap-1" aria-label="Registered agents">
       {agents.map((agent) => (
-        <Badge key={agent.name} variant="secondary" className="font-mono" title={agent.description}>
-          <Workflow />
-          {agentLabel(agent)}
-        </Badge>
+        <IdBadge
+          key={agent.name}
+          variant="secondary"
+          icon={<Workflow />}
+          label={agentLabel(agent)}
+          systemId={agent.name}
+          title={agent.description}
+        />
       ))}
     </div>
   ) : (
@@ -95,6 +105,7 @@ function JobActions({ row }: { row: JobRow }) {
           size="sm"
         />
         <Button
+          variant="outline"
           size="sm"
           onClick={(e) => {
             e.stopPropagation();
@@ -123,7 +134,7 @@ const columns = columnHelper.columns([
     sortFn: "text",
     cell: ({ getValue }) => (
       <Badge variant="outline" className="font-mono">
-        <Box />
+        <MapPin />
         {getValue()}
       </Badge>
     ),
@@ -149,7 +160,7 @@ const columns = columnHelper.columns([
 export function JobsTable() {
   const jobsQuery = useJobs();
   const tasksQuery = useTasks();
-  const { openJob } = useNav();
+  const { openJob, openCreate } = useNav();
   const [search, setSearch] = useState("");
   const jobs = jobsQuery.data?.jobs;
   const tasks = tasksQuery.data?.tasks;
@@ -176,6 +187,7 @@ export function JobsTable() {
     globalFilterFn: (row, _columnId, query: string) => jobMatches(row.original, query),
     getColumnCanGlobalFilter: (column) => column.id === NAME,
     state: { globalFilter: search },
+    initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
   });
   const rows = table.getRowModel().rows;
   return (
@@ -183,10 +195,16 @@ export function JobsTable() {
       <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-4">
         <CardTitle className="flex items-center gap-2">
           <Server className="size-4" />
-          Cloud Run jobs
-          <Badge variant="secondary">{data.length}</Badge>
+          Jobs
+          {jobsQuery.data && <Badge variant="secondary">{data.length}</Badge>}
         </CardTitle>
-        <SearchInput label="Search jobs" value={search} onChange={setSearch} />
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput label="Search jobs" value={search} onChange={setSearch} />
+          <Button onClick={() => void openCreate()}>
+            <Plus />
+            New task
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="px-0">
         {jobsQuery.isPending ? (
@@ -254,7 +272,7 @@ export function JobsTable() {
           </Table>
         )}
       </CardContent>
-      <CardFooter className="justify-between text-xs text-muted-foreground">
+      <CardFooter className="flex-wrap justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {jobsQuery.data
             ? search
@@ -262,6 +280,7 @@ export function JobsTable() {
               : `${rows.length} of ${data.length} jobs shown`
             : "Job workspace"}
         </span>
+        <TablePagination table={table} />
         <span className="flex items-center gap-1">
           <RefreshCw className="size-3" />
           Refreshes every 15 seconds

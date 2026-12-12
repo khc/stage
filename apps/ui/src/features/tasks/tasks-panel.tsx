@@ -23,10 +23,11 @@ import {
   type DataTableFeatures,
 } from "@/components/data-table";
 import { SearchInput } from "@/components/search-input";
-import { Empty, ErrorBox, Loading } from "@/components/states";
+import { Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
@@ -36,11 +37,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { taskTitle } from "@/lib/api";
+import { agentLabel, jobLabel, shortJobName, taskTitle } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { usePlatformLive } from "@/lib/platform-events";
-import { useTasks } from "@/lib/queries";
+import { useJobs, useTasks } from "@/lib/queries";
 
+import { sessionHeading, useJobAgents } from "./session-parts";
 import { buildTaskForest, rowMatches, type TaskNode } from "./task-tree";
 import { useRunTask } from "./use-run-task";
 
@@ -75,70 +77,141 @@ function RunButton({ task }: { task: TaskNode }) {
   );
 }
 
+function TaskJobBadge({ jobName }: { jobName?: string }) {
+  const jobsQuery = useJobs();
+  const job = jobName
+    ? jobsQuery.data?.jobs.find((candidate) => shortJobName(candidate) === jobName)
+    : undefined;
+  return (
+    <IdBadge
+      variant={jobName ? "warm" : "destructive"}
+      icon={<Box />}
+      label={job ? jobLabel(job) : (jobName ?? "Needs job")}
+      systemId={jobName}
+    />
+  );
+}
+
+function TaskAgentBadge({ jobName, agentName }: { jobName?: string; agentName?: string }) {
+  const agents = useJobAgents(agentName ? jobName : undefined);
+  const agent = agentName
+    ? agents.data?.agents.find((candidate) => candidate.name === agentName)
+    : undefined;
+  return (
+    <IdBadge
+      variant={agentName ? "secondary" : "outline"}
+      icon={<Workflow />}
+      label={agent ? agentLabel(agent) : (agentName ?? "Default")}
+      systemId={agentName}
+      title={agent?.description}
+    />
+  );
+}
+
+function TaskName({
+  task,
+  depth,
+  canExpand,
+  open,
+  hasTree,
+  onToggle,
+}: {
+  task: TaskNode;
+  depth: number;
+  canExpand: boolean;
+  open: boolean;
+  hasTree: boolean;
+  onToggle: () => void;
+}) {
+  const { openTask } = useNav();
+  const promptPreview =
+    task.name?.trim() && task.prompt.trim() !== "{}"
+      ? (sessionHeading(task.prompt) ?? task.prompt)
+      : undefined;
+  return (
+    <div
+      className="flex min-w-0 items-center gap-1"
+      style={{ paddingLeft: Math.min(depth, MAX_INDENT) * 20 }}
+    >
+      {hasTree &&
+        (canExpand ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6 shrink-0 max-md:size-8"
+            aria-expanded={open}
+            aria-label={open ? "Hide sub-tasks" : "Show sub-tasks"}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+          >
+            {open ? <ChevronDown /> : <ChevronRight />}
+          </Button>
+        ) : (
+          <span className="size-6 shrink-0 max-md:size-8" />
+        ))}
+      <Item size="xs" className="min-w-0 flex-1 p-0">
+        <ItemMedia variant="icon" className="rounded-lg bg-primary/10 p-2 text-primary">
+          {depth > 0 ? <CornerDownRight /> : <FileText />}
+        </ItemMedia>
+        <ItemContent className="min-w-0">
+          <ItemTitle>
+            {/* The row click is a mouse shortcut; this button is the keyboard stop. */}
+            <button
+              type="button"
+              className="truncate hover:underline"
+              onClick={(e) => {
+                e.stopPropagation();
+                void openTask(task.taskId);
+              }}
+            >
+              {taskTitle(task)}
+            </button>
+          </ItemTitle>
+          {promptPreview && (
+            <ItemDescription className="hidden truncate text-xs md:block">
+              {promptPreview}
+            </ItemDescription>
+          )}
+          <ItemDescription
+            className={
+              task.agentName
+                ? "block truncate text-xs lg:hidden"
+                : "block truncate text-xs md:hidden"
+            }
+          >
+            <span className="md:hidden">{task.jobName ?? "Needs job"}</span>
+            {task.agentName ? (
+              <>
+                <span className="md:hidden"> · </span>
+                {task.agentName}
+              </>
+            ) : null}
+          </ItemDescription>
+        </ItemContent>
+      </Item>
+    </div>
+  );
+}
+
 const columns = columnHelper.columns([
   columnHelper.accessor((task) => taskTitle(task), {
     id: TITLE,
     header: ({ column }) => <SortHeader column={column} title="Task" />,
     sortFn: "text",
     cell: ({ row, table }) => {
-      const task = row.original;
-      const open = row.getIsExpanded();
       // A search opens every sub-task it found, so the toggle does nothing while it is active.
       const searching = !!table.options.state?.globalFilter;
       return (
-        <div
-          className="flex min-w-0 items-center gap-1"
-          style={{ paddingLeft: Math.min(row.depth, MAX_INDENT) * 20 }}
-        >
-          {row.getCanExpand() && !searching ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-6 shrink-0 max-md:size-8"
-              aria-expanded={open}
-              aria-label={open ? "Hide sub-tasks" : "Show sub-tasks"}
-              onClick={(e) => {
-                e.stopPropagation();
-                row.getToggleExpandedHandler()();
-              }}
-            >
-              {open ? <ChevronDown /> : <ChevronRight />}
-            </Button>
-          ) : (
-            <span className="size-6 shrink-0 max-md:size-8" />
-          )}
-          {/* The row click is a mouse shortcut; this button is the keyboard stop. */}
-          <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left">
-            {row.depth > 0 ? (
-              <CornerDownRight className="size-4 shrink-0 text-muted-foreground" />
-            ) : (
-              <FileText className="size-4 shrink-0 text-muted-foreground" />
-            )}
-            <span className="min-w-0 flex-1">
-              <strong className="block truncate font-medium">{taskTitle(task)}</strong>
-              {task.name?.trim() && task.prompt.trim() !== "{}" && (
-                <small className="hidden truncate text-muted-foreground md:block">
-                  {task.prompt}
-                </small>
-              )}
-              <small
-                className={
-                  task.agentName
-                    ? "block truncate text-muted-foreground lg:hidden"
-                    : "block truncate text-muted-foreground md:hidden"
-                }
-              >
-                <span className="md:hidden">{task.jobName ?? "Needs job"}</span>
-                {task.agentName ? (
-                  <>
-                    <span className="md:hidden"> · </span>
-                    {task.agentName}
-                  </>
-                ) : null}
-              </small>
-            </span>
-          </button>
-        </div>
+        <TaskName
+          task={row.original}
+          depth={row.depth}
+          canExpand={row.getCanExpand() && !searching}
+          open={row.getIsExpanded()}
+          hasTree={table.getCanSomeRowsExpand()}
+          onToggle={row.getToggleExpandedHandler()}
+        />
       );
     },
   }),
@@ -146,22 +219,14 @@ const columns = columnHelper.columns([
     id: "job",
     header: ({ column }) => <SortHeader column={column} title="Job" />,
     sortFn: "text",
-    cell: ({ row }) => (
-      <Badge variant={row.original.jobName ? "outline" : "destructive"} className="font-mono">
-        <Box />
-        {row.original.jobName ?? "Needs job"}
-      </Badge>
-    ),
+    cell: ({ row }) => <TaskJobBadge jobName={row.original.jobName} />,
   }),
   columnHelper.accessor((task) => task.agentName ?? "", {
     id: "agent",
     header: ({ column }) => <SortHeader column={column} title="Agent" />,
     sortFn: "text",
     cell: ({ row }) => (
-      <Badge variant={row.original.agentName ? "secondary" : "outline"} className="font-mono">
-        <Workflow />
-        {row.original.agentName ?? "Default"}
-      </Badge>
+      <TaskAgentBadge jobName={row.original.jobName} agentName={row.original.agentName} />
     ),
   }),
   columnHelper.display({

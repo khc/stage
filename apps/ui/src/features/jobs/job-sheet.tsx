@@ -1,8 +1,24 @@
-import { Box, Database, FileText, Plus, Server, Workflow } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Database,
+  FileText,
+  MapPin,
+  Plus,
+  Server,
+  Workflow,
+} from "lucide-react";
 
-import { PaneHeader, PaneTab, PaneTabsList, TabCount, paneBody } from "@/components/pane";
+import {
+  PaneHeader,
+  PaneSectionHeader,
+  PaneTab,
+  PaneTabsList,
+  TabCount,
+  paneBody,
+} from "@/components/pane";
 import { ResizableSheetContent } from "@/components/resizable-sheet";
-import { Empty, ErrorBox, Loading, Overline } from "@/components/states";
+import { Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -21,11 +37,13 @@ import {
   jobEnvNames,
   jobLabel,
   shortJobName,
+  taskTitle,
   type Job,
   type Task,
 } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 
+import { sessionHeading } from "../tasks/session-parts";
 import {
   AgentContract,
   RegisterAgentsButton,
@@ -74,17 +92,19 @@ function JobDetails({
   return (
     <>
       <PaneHeader
-        eyebrow="JOB DETAILS"
         icon={<Server />}
         title={jobLabel(job)}
         id={job.name ?? "Resource name unavailable"}
       >
-        <Badge variant="outline">
-          <Box />
+        <Badge variant="outline" className="font-mono">
+          <MapPin />
           {jobLocation(job) ?? "Cloud Run"}
         </Badge>
         {status && (
-          <Badge variant={status === "Ready" ? "secondary" : "destructive"}>{status}</Badge>
+          <Badge variant={status === "Ready" ? "success" : "destructive"}>
+            {status === "Ready" ? <CheckCircle2 aria-hidden /> : <CircleAlert aria-hidden />}
+            {status}
+          </Badge>
         )}
         <span className="ml-auto flex items-center gap-2">
           <RegisterAgentsButton register={register} disabled={!job.name} />
@@ -113,6 +133,10 @@ function JobDetails({
           </PaneTab>
         </PaneTabsList>
         <TabsContent value="overview" className={paneBody}>
+          <PaneSectionHeader
+            title="Job details"
+            description="Cloud Run configuration for this worker."
+          />
           <div className="shrink-0 overflow-hidden rounded-lg border">
             <Table className="table-fixed">
               <TableBody>
@@ -125,7 +149,10 @@ function JobDetails({
               </TableBody>
             </Table>
           </div>
-          <Overline>Environment variables</Overline>
+          <PaneSectionHeader
+            title="Environment variables"
+            description="Variable names configured on this container; values are never exposed."
+          />
           {envNames.length ? (
             <EnvTable names={envNames} />
           ) : (
@@ -133,9 +160,10 @@ function JobDetails({
           )}
         </TabsContent>
         <TabsContent value="agents" className={paneBody}>
-          <p className="text-sm text-muted-foreground">
-            The agents inside this job&apos;s container.
-          </p>
+          <PaneSectionHeader
+            title="Registered agents"
+            description="The agents inside this job's container."
+          />
           {query.isError ? (
             <ErrorBox error={query.error} retry={() => void query.refetch()} />
           ) : query.isPending ? (
@@ -163,23 +191,48 @@ function JobDetails({
           )}
         </TabsContent>
         <TabsContent value="tasks" className={paneBody}>
+          <PaneSectionHeader title="Tasks" description="Saved tasks assigned to this job." />
           {!jobTasks.length ? (
             <Empty icon={<FileText />} title="No tasks yet">
               Create a task for this job to see it here.
             </Empty>
           ) : (
-            jobTasks.map((task) => (
-              <button
-                key={task.taskId}
-                className="flex flex-col rounded-lg border p-3 text-left hover:bg-muted"
-                onClick={() => onOpenTask(task.taskId)}
-              >
-                <strong className="line-clamp-2 text-sm">{task.prompt}</strong>
-                <small className="text-muted-foreground">
-                  {task.agentName ?? "Default agent"} · …{task.taskId.slice(-6)}
-                </small>
-              </button>
-            ))
+            jobTasks.map((task) => {
+              const agent = task.agentName
+                ? agents.find((candidate) => candidate.name === task.agentName)
+                : undefined;
+              const promptPreview =
+                task.name?.trim() && task.prompt.trim() !== "{}"
+                  ? (sessionHeading(task.prompt) ?? task.prompt)
+                  : undefined;
+              return (
+                <article
+                  key={task.taskId}
+                  className="relative flex flex-col gap-1.5 rounded-lg border p-3 text-left transition-colors hover:bg-muted/40"
+                >
+                  <button
+                    type="button"
+                    className="truncate text-left text-sm font-medium after:absolute after:inset-0 hover:underline"
+                    onClick={() => onOpenTask(task.taskId)}
+                  >
+                    {taskTitle(task)}
+                  </button>
+                  {promptPreview && (
+                    <span className="truncate text-xs text-muted-foreground">{promptPreview}</span>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <IdBadge
+                      variant={task.agentName ? "secondary" : "outline"}
+                      className="relative z-10"
+                      icon={<Workflow />}
+                      label={agent ? agentLabel(agent) : (task.agentName ?? "Default agent")}
+                      systemId={task.agentName ?? undefined}
+                    />
+                    <code className="font-mono">…{task.taskId.slice(-6)}</code>
+                  </div>
+                </article>
+              );
+            })
           )}
         </TabsContent>
       </Tabs>

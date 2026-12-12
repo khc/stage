@@ -1,3 +1,4 @@
+import { XIcon } from "lucide-react";
 import {
   useRef,
   useState,
@@ -7,7 +8,8 @@ import {
   type PointerEvent,
 } from "react";
 
-import { SheetContent } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { SheetClose, SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const MIN_WIDTH = 420;
@@ -76,6 +78,7 @@ export function ResizableSheetContent({
     <SheetContent
       ref={popupRef}
       initialFocus={popupRef}
+      showCloseButton={false}
       className={cn(
         "outline-none data-[side=right]:w-full data-[side=right]:max-w-full data-[side=right]:sm:max-w-full data-[side=right]:md:w-(--sheet-width,48rem)",
         className,
@@ -84,6 +87,19 @@ export function ResizableSheetContent({
       {...props}
     >
       {children}
+      <SheetClose
+        data-slot="sheet-close"
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-5 right-6 text-muted-foreground hover:text-foreground max-md:size-10"
+          />
+        }
+      >
+        <XIcon />
+        <span className="sr-only">Close</span>
+      </SheetClose>
       <div
         role="separator"
         aria-orientation="vertical"

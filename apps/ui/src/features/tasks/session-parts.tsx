@@ -18,7 +18,8 @@ import { ReasoningTrace, ToolTrace, Trace } from "@/components/agent-trace";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { JsonView } from "@/components/json-view";
 import { Markdown } from "@/components/markdown";
-import { CopyButton, Empty, ErrorBox, Loading, Overline } from "@/components/states";
+import { PaneSectionHeader } from "@/components/pane";
+import { CopyButton, Empty, ErrorBox, IdBadge, Loading, Overline } from "@/components/states";
 import {
   Attachment,
   AttachmentActions,
@@ -120,20 +121,16 @@ export function sessionHeading(name?: string): string | undefined {
 }
 
 const runBadge = {
-  running: { label: "Running", variant: "secondary", className: undefined },
-  succeeded: {
-    label: "Succeeded",
-    variant: "outline",
-    className: "border-success/30 bg-success/10 text-success",
-  },
-  failed: { label: "Failed", variant: "destructive", className: undefined },
+  running: { label: "Running", variant: "secondary" },
+  succeeded: { label: "Succeeded", variant: "success" },
+  failed: { label: "Failed", variant: "destructive" },
 } as const;
 
 export function RunBadge({ run }: { run?: RunState }) {
   if (!run) return null;
-  const { label, variant, className } = runBadge[run.status];
+  const { label, variant } = runBadge[run.status];
   return (
-    <Badge variant={variant} className={className} title={run.error}>
+    <Badge variant={variant} title={run.error}>
       {run.status === "running" && <Spinner />}
       {run.status === "succeeded" && <CheckCircle2 aria-hidden />}
       {run.status === "failed" && <CircleAlert aria-hidden />}
@@ -143,18 +140,26 @@ export function RunBadge({ run }: { run?: RunState }) {
 }
 
 // Where a run was hosted: a quick run on the job's service, a workflow run as the job itself.
-export function RunHostBadge({ run, jobName }: { run?: RunState; jobName?: string }) {
+export function RunHostBadge({
+  run,
+  jobName,
+  label,
+}: {
+  run?: RunState;
+  jobName?: string;
+  label?: string;
+}) {
   if (!run?.mode || !jobName) return null;
   const quick = run.mode === "quick";
+  const host = quick ? quickServiceName(jobName) : jobName;
   return (
-    <Badge
-      variant="outline"
-      className="font-mono"
+    <IdBadge
+      variant="warm"
+      icon={quick ? <Zap /> : <Box />}
+      label={label ?? host}
+      systemId={host}
       title={quick ? "Quick run on the agent service" : "Workflow run as a Cloud Run job"}
-    >
-      {quick ? <Zap /> : <Box />}
-      {quick ? quickServiceName(jobName) : jobName}
-    </Badge>
+    />
   );
 }
 
@@ -490,26 +495,30 @@ export function LastOutput({
     : undefined;
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="font-medium">Last output</h3>
-          {output && (
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <PaneSectionHeader
+        title="Last output"
+        description={
+          output ? (
+            <span className="flex items-center gap-1.5">
               <Clock3 className="size-3 shrink-0" />
               <span>{formatTime(output.timestamp ?? latest.lastUpdateTime)}</span>
               <span>·</span>
               <code className="font-mono">{latest.id.slice(0, 8)}</code>
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          {prettyOutput && <CopyButton value={prettyOutput} label="Copy output" />}
-          <Button variant="link" size="sm" onClick={() => onOpen(latest.id)}>
-            View session
-            <ArrowRight />
-          </Button>
-        </div>
-      </div>
+            </span>
+          ) : (
+            "The latest answer produced by this task."
+          )
+        }
+        action={
+          <>
+            {prettyOutput && <CopyButton value={prettyOutput} label="Copy output" />}
+            <Button variant="link" size="sm" onClick={() => onOpen(latest.id)}>
+              View session
+              <ArrowRight />
+            </Button>
+          </>
+        }
+      />
       {output ? (
         <OutputText text={output.text} schema={agent?.outputSchema} showFieldCopy={false} />
       ) : (
@@ -554,26 +563,22 @@ export function TaskDocuments({
   );
   return (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <Overline>Documents</Overline>
-          <p className="text-sm text-muted-foreground">
-            Uploaded files are extracted to text and attached to this task.
-          </p>
-        </div>
-        <input
-          ref={input}
-          type="file"
-          hidden
-          aria-label="Choose a document"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) upload.mutate(file);
-          }}
-        />
-        {uploadButton}
-      </div>
+      <PaneSectionHeader
+        title="Documents"
+        description="Uploaded files are extracted to text and attached to this task."
+        action={uploadButton}
+      />
+      <input
+        ref={input}
+        type="file"
+        hidden
+        aria-label="Choose a document"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) upload.mutate(file);
+        }}
+      />
       {upload.isError && <ErrorBox error={upload.error} />}
       {query.isPending ? (
         <Loading label="Loading documents…" />

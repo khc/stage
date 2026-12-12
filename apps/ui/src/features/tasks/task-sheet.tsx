@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box,
   ChevronRight,
-  CircleArrowLeft,
   Clock3,
   CornerDownRight,
   Database,
@@ -19,9 +18,16 @@ import {
 import { useState } from "react";
 
 import { JsonView } from "@/components/json-view";
-import { PaneHeader, PaneTab, PaneTabsList, TabCount, paneBody } from "@/components/pane";
+import {
+  PaneHeader,
+  PaneSectionHeader,
+  PaneTab,
+  PaneTabsList,
+  TabCount,
+  paneBody,
+} from "@/components/pane";
 import { ResizableSheetContent } from "@/components/resizable-sheet";
-import { CopyButton, Empty, ErrorBox, IdLine, Loading, Overline } from "@/components/states";
+import { CopyButton, Empty, ErrorBox, IdBadge, IdLine, Loading } from "@/components/states";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -51,9 +57,9 @@ import {
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { api, formatTime, taskTitle, timeAgo } from "@/lib/api";
+import { agentLabel, api, formatTime, jobLabel, shortJobName, taskTitle, timeAgo } from "@/lib/api";
 import { useNav } from "@/lib/nav";
-import { useTasks } from "@/lib/queries";
+import { useJobs, useTasks } from "@/lib/queries";
 
 import {
   DeleteSession,
@@ -170,11 +176,11 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
   const [tab, setTab] = useState("sessions");
   const [startingId, setStartingId] = useState<string | null>(null);
   const selectSession = (id: string) => {
-    void openSession(id);
+    void openSession(taskId, id);
   };
   const closeSession = () => {
     setStartingId(null);
-    void closeSessionNav();
+    void closeSessionNav(taskId);
   };
   const task = useQuery({ queryKey: ["task", taskId], queryFn: () => api.task(taskId) });
   const sessions = useQuery({
@@ -199,6 +205,7 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
       sessionRefetchInterval(query.state.data, !!sessionId && sessionId === startingId),
   });
   const agents = useJobAgents(task.data?.jobName);
+  const jobsQuery = useJobs();
   // The delete question names the sub-tasks, so it waits for the task list.
   const tasksQuery = useTasks();
   const allTasks = tasksQuery.data?.tasks ?? [];
@@ -214,6 +221,12 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
   const parent = allTasks.find((candidate) => candidate.taskId === data.parentTaskId);
   const subTasks = countDescendants(allTasks, taskId);
   const registeredAgents = agents.data?.agents ?? [];
+  const job = data.jobName
+    ? jobsQuery.data?.jobs.find((candidate) => shortJobName(candidate) === data.jobName)
+    : undefined;
+  const agent = data.agentName
+    ? registeredAgents.find((candidate) => candidate.name === data.agentName)
+    : undefined;
   const checkingInputSchema = !!data.jobName && agents.isPending && !agents.data;
   const startInputHint = !data.jobName
     ? "Assign a job before messaging the agent."
@@ -227,19 +240,20 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
   const isLiveSession = detail.data?.run?.status === "running" || sessionId === startingId;
   return (
     <>
-      <PaneHeader eyebrow="TASK DETAILS" icon={<FileText />} title={taskTitle(data)} id={taskId}>
-        <Badge variant="outline" className="max-w-full truncate font-mono">
-          <Box />
-          {data.jobName ?? "Unassigned job"}
-        </Badge>
-        <Badge
+      <PaneHeader icon={<FileText />} title={taskTitle(data)} id={taskId}>
+        <IdBadge
+          variant={data.jobName ? "warm" : "outline"}
+          icon={<Box />}
+          label={job ? jobLabel(job) : (data.jobName ?? "Unassigned job")}
+          systemId={data.jobName ?? undefined}
+        />
+        <IdBadge
           variant={data.agentName ? "secondary" : "outline"}
-          className="max-w-full truncate"
-          title="Agent that runs this task"
-        >
-          <Workflow />
-          {data.agentName ?? "Default agent"}
-        </Badge>
+          icon={<Workflow />}
+          label={agent ? agentLabel(agent) : (data.agentName ?? "Default agent")}
+          systemId={data.agentName ?? undefined}
+          title={agent?.description ?? "Agent that runs this task"}
+        />
         {latest?.run && (
           <span
             className="inline-flex items-center gap-1.5"
@@ -308,41 +322,50 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
         <TabsContent value="sessions" className={sessionBody}>
           {sessionId ? (
             <>
-              <div className="-mx-6 flex items-center gap-2 border-b px-6 pb-2">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="-ml-1.5 shrink-0 text-primary"
-                  aria-label="All sessions"
-                  title="All sessions"
-                  onClick={closeSession}
-                >
-                  <CircleArrowLeft className="size-5" />
-                </Button>
-                {detail.data && (
-                  <>
-                    <h3
-                      className="min-w-0 flex-1 truncate text-base font-medium"
-                      title={detail.data.name ?? undefined}
+              <PaneSectionHeader
+                className="pt-3 pb-2"
+                title={
+                  <nav aria-label="Session breadcrumb" className="flex min-w-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={closeSession}
+                      className="shrink-0 rounded-sm font-normal text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      {sessionHeading(detail.data.name) ?? "Session activity"}
-                    </h3>
-                    <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-                      {detail.data.events.length}{" "}
-                      {detail.data.events.length === 1 ? "event" : "events"}
+                      Execution sessions
+                    </button>
+                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 truncate" title={detail.data?.name ?? undefined}>
+                      {detail.data
+                        ? (sessionHeading(detail.data.name) ?? "Session activity")
+                        : "Session"}
                     </span>
-                    <RunBadge run={detail.data.run} />
-                    {detail.data.run?.mode === "quick" && (
-                      <RunHostBadge run={detail.data.run} jobName={data.jobName} />
-                    )}
-                    <DeleteSession
-                      taskId={taskId}
-                      sessionId={detail.data.id}
-                      onDeleted={closeSession}
-                    />
-                  </>
-                )}
-              </div>
+                  </nav>
+                }
+                description={detail.data ? <IdLine value={detail.data.id} /> : undefined}
+                action={
+                  detail.data && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-xs whitespace-nowrap text-muted-foreground">
+                        {detail.data.events.length}{" "}
+                        {detail.data.events.length === 1 ? "event" : "events"}
+                      </span>
+                      <RunBadge run={detail.data.run} />
+                      {detail.data.run?.mode === "quick" && (
+                        <RunHostBadge
+                          run={detail.data.run}
+                          jobName={data.jobName}
+                          label={job ? jobLabel(job) : undefined}
+                        />
+                      )}
+                      <DeleteSession
+                        taskId={taskId}
+                        sessionId={detail.data.id}
+                        onDeleted={closeSession}
+                      />
+                    </div>
+                  )
+                }
+              />
               {detail.isPending ? (
                 <div className="pt-4">
                   <Loading label="Loading session…" />
@@ -365,7 +388,6 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
                             messageId="session-info"
                             className="flex flex-col gap-4"
                           >
-                            <IdLine value={detail.data.id} />
                             <SessionStatsBar
                               taskId={taskId}
                               sessionId={detail.data.id}
@@ -431,23 +453,22 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
             </>
           ) : (
             <>
-              <div className="flex items-start justify-between gap-2 pt-3 pb-2">
-                <div>
-                  <Overline>Execution sessions</Overline>
-                  <p className="text-sm text-muted-foreground">
-                    Each attempt has its own conversation.
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => void sessions.refetch()}
-                  aria-label="Refresh sessions"
-                  disabled={sessions.isFetching}
-                >
-                  <RefreshCw className={sessions.isFetching ? "animate-spin" : ""} />
-                </Button>
-              </div>
+              <PaneSectionHeader
+                className="pt-3 pb-2"
+                title="Execution sessions"
+                description="Each attempt has its own conversation."
+                action={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => void sessions.refetch()}
+                    aria-label="Refresh sessions"
+                    disabled={sessions.isFetching}
+                  >
+                    <RefreshCw className={sessions.isFetching ? "animate-spin" : ""} />
+                  </Button>
+                }
+              />
               <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-3">
                 {sessions.isPending ? (
                   <Loading label="Loading sessions…" />
@@ -518,10 +539,11 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
           />
         </TabsContent>
         <TabsContent value="prompt" className={paneBody}>
-          <div className="flex items-center justify-between gap-2">
-            <Overline>Saved prompt</Overline>
-            <CopyButton value={data.prompt} label="Copy prompt" />
-          </div>
+          <PaneSectionHeader
+            title="Saved prompt"
+            description="Input sent to the agent when you run this task."
+            action={<CopyButton value={data.prompt} label="Copy prompt" />}
+          />
           <PromptPreview text={data.prompt} showCopy={false} />
         </TabsContent>
         <TabsContent value="documents" className={paneBody}>

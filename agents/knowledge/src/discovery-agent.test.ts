@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import {
   BaseLlm,
@@ -20,6 +20,17 @@ import { searchKnowledgeBase } from "./knowledge-base";
 import { queryTeryt } from "./teryt-agent";
 
 const instruction = String(discoveryAgent.instruction);
+
+// ADK adds its set_model_response tool only off Vertex, so a local .env must not decide the run.
+let enterpriseMode: string | undefined;
+beforeAll(() => {
+  enterpriseMode = process.env.GOOGLE_GENAI_USE_ENTERPRISE;
+  process.env.GOOGLE_GENAI_USE_ENTERPRISE = "false";
+});
+afterAll(() => {
+  if (enterpriseMode === undefined) delete process.env.GOOGLE_GENAI_USE_ENTERPRISE;
+  else process.env.GOOGLE_GENAI_USE_ENTERPRISE = enterpriseMode;
+});
 
 test("discovery-assistant registers internal and public search tools", () => {
   expect(agentSet.agents["discovery-assistant"]?.agent).toBe(discoveryAgent);
@@ -128,7 +139,10 @@ const setupRunner = async (model: BaseLlm, key?: string) => {
         sessionId: session.id,
         newMessage: { role: "user", parts: [{ text }] },
       })) {
-        responses.push(...getFunctionResponses(event));
+        // set_model_response is ADK's structured-output call, not a data source.
+        responses.push(
+          ...getFunctionResponses(event).filter((r) => r.name !== "set_model_response"),
+        );
         if (isFinalResponse(event) && event.content?.parts?.length) reply = stringifyContent(event);
       }
       return { responses, reply };

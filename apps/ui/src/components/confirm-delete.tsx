@@ -49,7 +49,10 @@ export function ConfirmDelete({
         aria-label={label}
         title={label}
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
       >
         <Trash2 />
       </Button>

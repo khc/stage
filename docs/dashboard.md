@@ -11,15 +11,17 @@ The dev server proxies the API paths to `SERVICE_URL` (default `http://localhost
 
 ## Pages
 
-| Page               | Path                  | What you do there                                                        |
-| ------------------ | --------------------- | ------------------------------------------------------------------------ |
-| Overview           | `/overview`           | See the state of the platform at a glance                                |
-| Assistant          | `/assistant`          | Chat with an agent. Chats are saved as tasks, so they also show in Tasks |
-| Tasks              | `/tasks`              | List, search, create, run and delete tasks                               |
-| Task               | `/tasks/:taskId`      | Open a task: sessions, documents and output                              |
-| Jobs               | `/jobs`               | See the Cloud Run jobs and their agents                                  |
-| Providers          | `/settings/providers` | Add and manage model providers                                           |
-| Assistant settings | `/settings/assistant` | Choose the agent, run mode and model the assistant uses                  |
+| Page               | Path                                 | What you do there                                                        |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------------------ |
+| Overview           | `/overview`                          | See the state of the platform at a glance                                |
+| Assistant          | `/assistant`                         | Chat with an agent. Chats are saved as tasks, so they also show in Tasks |
+| Tasks              | `/tasks`                             | List, search, create, run and delete tasks                               |
+| Task               | `/tasks/:taskId`                     | Open a task: sessions, documents and output                              |
+| Session            | `/tasks/:taskId/sessions/:sessionId` | Inspect one execution session of a task                                  |
+| Jobs               | `/jobs`                              | See the Cloud Run jobs and their agents                                  |
+| Job                | `/jobs/:jobName`                     | Inspect a job's configuration, registered agents and assigned tasks      |
+| Providers          | `/settings/providers`                | Add and manage model providers                                           |
+| Assistant settings | `/settings/assistant`                | Choose the agent, run mode and model the assistant uses                  |
 
 The API reference stays at <http://localhost:3000/docs>.
 
@@ -30,7 +32,7 @@ The API reference stays at <http://localhost:3000/docs>.
 - **Run** from the task pane. The notice says the run was submitted; it does not claim the agent finished.
 - **Sessions:** open one to see its summary, state and ordered events. The totals of tokens and model calls are at the top. An open session streams new events live (when the service has `PUBSUB_TOPIC`), its form continues the session with a new message, and the trash button deletes it after an inline confirmation.
 - **Sub-tasks** started by the orchestrator appear indented under their parent.
-- **Delete** a task with the trash button next to **Run task**. The confirmation names the number of sessions and sub-tasks that go with it.
+- **Delete** a task from the `⋯` actions menu next to **Run task**. The confirmation names the number of sessions and sub-tasks that go with it.
 - **Output tab:** a JSON reply is shown field by field.
 
 Tasks, jobs and visible sessions refresh every 15 seconds. When the service has `PLATFORM_EVENTS_TOPIC`, the dashboard refreshes from [platform events](api.md#platform-events) instead and polls only while that stream is down.

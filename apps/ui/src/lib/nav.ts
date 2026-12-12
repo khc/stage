@@ -19,7 +19,7 @@ const keepSearch =
   (patch: Search = {}) =>
   (prev: Search) => ({ ...prev, ...patch });
 
-// The open task is the path (/tasks/:taskId); the job pane and create dialog are search params.
+// Open tasks, sessions, and jobs live in the path (/tasks/:taskId[/sessions/:sessionId], /jobs/:jobName); the create dialog is a search param.
 export function useNav() {
   const navigate = useNavigate();
   const setSearch = (patch: Search) => navigate({ to: ".", search: keepSearch(patch) });
@@ -28,23 +28,37 @@ export function useNav() {
       navigate({
         to: "/tasks/$taskId",
         params: { taskId },
-        search: keepSearch({ job: undefined, session: undefined }),
+        search: keepSearch(),
       }),
-    openSession: (sessionId: string) => setSearch({ session: sessionId }),
-    closeSession: () => setSearch({ session: undefined }),
+    openSession: (taskId: string, sessionId: string) =>
+      navigate({
+        to: "/tasks/$taskId/sessions/$sessionId",
+        params: { taskId, sessionId },
+        search: keepSearch(),
+      }),
+    closeSession: (taskId: string) =>
+      navigate({
+        to: "/tasks/$taskId",
+        params: { taskId },
+        search: keepSearch(),
+      }),
     openAssistant: (chatId?: string) =>
       chatId
         ? navigate({
             to: "/assistant/$chatId",
             params: { chatId },
-            search: keepSearch({ job: undefined, session: undefined }),
+            search: keepSearch(),
           })
-        : navigate({ to: "/", search: keepSearch({ job: undefined, session: undefined }) }),
-    openJob: (job: string) =>
-      navigate({ to: "/jobs", search: keepSearch({ job, session: undefined }) }),
+        : navigate({ to: "/", search: keepSearch() }),
+    openJob: (jobName: string) =>
+      navigate({
+        to: "/jobs/$jobName",
+        params: { jobName },
+        search: keepSearch(),
+      }),
     openCreate: (forJob?: string) => setSearch({ new: true, for: forJob }),
-    closeTask: () => navigate({ to: "/tasks", search: keepSearch({ session: undefined }) }),
-    closeJob: () => setSearch({ job: undefined }),
+    closeTask: () => navigate({ to: "/tasks", search: keepSearch() }),
+    closeJob: () => navigate({ to: "/jobs", search: keepSearch() }),
     closeCreate: () => setSearch({ new: undefined, for: undefined }),
   };
 }

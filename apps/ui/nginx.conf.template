@@ -20,8 +20,8 @@ server {
     try_files $uri /index.html;
   }
 
-  # /tasks and /jobs are also SPA routes: browser navigations get the app, API calls the service.
-  location ~ ^/(tasks|jobs)(/[^/]+)?$ {
+  # /tasks, /tasks/:id/sessions/:sid and /jobs are also SPA routes: browser navigations get the app, API calls the service.
+  location ~ ^/(tasks(/[^/]+(/sessions/[^/]+)?)?|jobs(/[^/]+)?)$ {
     default_type text/html;
     error_page 418 = @spa;
     if ($http_accept ~* text/html) { return 418; }

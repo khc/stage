@@ -5,7 +5,7 @@ import { ExternalLink, MessageSquare, PanelLeft, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
-import { ErrorBox } from "@/components/states";
+import { ErrorBox, IdBadge } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ import {
   isQuickServiceAvailable,
   resolveEffectiveRunMode,
   rootChatTasks,
+  targetKey,
   targetLabel,
 } from "./assistant-model";
 import { AssistantThread } from "./assistant-thread";
@@ -220,6 +221,14 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
       : undefined;
 
   const activeLabel = chat.activeTarget ? targetLabel(chat.activeTarget) : undefined;
+  const activeOption = chat.activeTarget
+    ? chat.targets.options.find((option) => option.id === targetKey(chat.activeTarget!))
+    : undefined;
+  const activeDisplayLabel = activeOption
+    ? activeOption.agentName
+      ? activeOption.label
+      : activeOption.jobLabel
+    : activeLabel;
 
   const handleSubmit = () => {
     if (!chat.activeTarget || !draft.trim()) return;
@@ -341,11 +350,15 @@ export function AssistantPage({ chatId }: { chatId?: string }) {
           <h1 className="min-w-0 flex-1 truncate text-sm font-medium">
             {chatId && chat.taskQuery.data ? taskTitle(chat.taskQuery.data) : "New conversation"}
           </h1>
-          {activeLabel && (
-            <Badge variant="secondary" className="hidden font-mono text-xs sm:inline-flex">
-              <img src="/stage.svg" alt="" aria-hidden className="size-3.5" />
-              {activeLabel}
-            </Badge>
+          {activeDisplayLabel && (
+            <IdBadge
+              variant="secondary"
+              className="hidden text-xs sm:inline-flex"
+              icon={<img src="/stage.svg" alt="" aria-hidden className="size-3.5" />}
+              label={activeDisplayLabel}
+              systemId={activeLabel}
+              title={activeOption?.description}
+            />
           )}
           {chatId && (
             <Link

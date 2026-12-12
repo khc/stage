@@ -1,21 +1,19 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import { IdLine, Overline } from "@/components/states";
+import { IdLine } from "@/components/states";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 export const paneBody = "flex flex-col gap-4 overflow-y-auto px-6 py-5";
 
-// Header shared by the task and job panes: eyebrow bar, icon tile, title, id and an action row.
+// Header shared by the task and job panes: icon tile, title, id and an action row.
 export function PaneHeader({
-  eyebrow,
   icon,
   title,
   id,
   children,
 }: {
-  eyebrow: string;
   icon: ReactNode;
   title: ReactNode;
   id: string;
@@ -23,10 +21,7 @@ export function PaneHeader({
 }) {
   return (
     <header>
-      <div className="flex h-14 items-center border-b bg-muted/40 px-6">
-        <Overline>{eyebrow}</Overline>
-      </div>
-      <div className="flex items-center gap-4 px-6 pt-5 pb-4">
+      <div className="flex items-center gap-4 pt-5 pr-14 pb-4 pl-6">
         <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15 [&_svg]:size-6">
           {icon}
         </span>
@@ -69,3 +64,26 @@ export const TabCount = ({ children }: { children: ReactNode }) => (
     {children}
   </span>
 );
+
+// Consistent bold title + muted detail line + right action shared by every tab inside a pane.
+export function PaneSectionHeader({
+  title,
+  description,
+  action,
+  className,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex items-start justify-between gap-2", className)}>
+      <div className="min-w-0">
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        {description && <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>}
+      </div>
+      {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
+    </div>
+  );
+}
