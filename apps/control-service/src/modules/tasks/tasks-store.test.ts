@@ -1,17 +1,35 @@
 import { describe, expect, mock, test } from "bun:test";
 
-import type { Firestore } from "@google-cloud/firestore";
+import { FieldValue, type Firestore } from "@google-cloud/firestore";
 
 import { createTasksStore } from "./tasks-store";
 
-type Doc = { exists: boolean; id: string; data: () => Record<string, unknown> };
+type Doc = {
+  exists: boolean;
+  id: string;
+  data: () => Record<string, unknown>;
+  get?: (field: string) => unknown;
+};
 const fakeDb = (stored: Record<string, Record<string, unknown>> = {}) => {
   const create = mock(async (_data: unknown) => {});
   const remove = mock(async () => {});
+  // Applies an update to the stored task, removing a field set to FieldValue.delete().
+  const update = mock(async (id: string, data: Record<string, unknown>) => {
+    const fields = stored[id]!;
+    for (const [key, value] of Object.entries(data))
+      if (value === FieldValue.delete()) delete fields[key];
+      else fields[key] = value;
+  });
   const doc = mock((id: string) => ({
     create,
     delete: remove,
-    get: async (): Promise<Doc> => ({ exists: id in stored, id, data: () => stored[id] ?? {} }),
+    update: (data: Record<string, unknown>) => update(id, data),
+    get: async (): Promise<Doc> => ({
+      exists: id in stored,
+      id,
+      data: () => stored[id] ?? {},
+      get: (field: string) => stored[id]?.[field],
+    }),
   }));
   const collection = mock((_name: string) => ({
     doc,
@@ -41,6 +59,7 @@ const fakeDb = (stored: Record<string, Record<string, unknown>> = {}) => {
     doc,
     create,
     remove,
+    update,
   };
 };
 
@@ -158,6 +177,20 @@ describe("task store", () => {
     expect(remove).not.toHaveBeenCalled();
     expect(await store.delete("t1")).toBe(true);
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  test("setDefaultModel stores only a model ref's fields, clears it with null, and skips a missing task", async () => {
+    const stored: Record<string, Record<string, unknown>> = { t1: { prompt: "p", jobName: "j" } };
+    const { firestore, update } = fakeDb(stored);
+    const store = createTasksStore(firestore);
+    const model = { providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11", model: "m" };
+    const updated = await store.setDefaultModel("t1", { ...model, extra: 1 } as typeof model);
+    expect(stored.t1!.defaultModel).toEqual(model);
+    expect(updated?.defaultModel).toEqual(model);
+    expect((await store.setDefaultModel("t1", null))?.defaultModel).toBeUndefined();
+    expect(stored.t1).not.toHaveProperty("defaultModel");
+    expect(await store.setDefaultModel("nope", null)).toBeUndefined();
+    expect(update).toHaveBeenCalledTimes(2);
   });
 
   test("get returns undefined for a missing task", async () => {

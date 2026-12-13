@@ -33,6 +33,10 @@ export type TasksServiceDeps = {
   allowedJobs?: ReadonlySet<string>;
 };
 
+export type UpdateTaskResult =
+  | { status: "updated"; task: TaskContract }
+  | { status: "task_not_found" | "unknown_model" };
+
 export type CreateTaskResult =
   | { status: "created"; task: Awaited<ReturnType<TasksStore["create"]>> }
   | { status: "unknown_agent" | "unknown_job" | "unknown_model" };
@@ -89,6 +93,8 @@ export type TasksService = {
   create: (input: NewTask) => Promise<CreateTaskResult>;
   list: () => Promise<(TaskContract & { sessionCount: number; lastUpdateTime?: number })[]>;
   get: (taskId: string) => Promise<TaskContract | undefined>;
+  // Sets the task's default model (with its reasoning effort), or removes it with null.
+  update: (taskId: string, patch: { defaultModel: ModelRef | null }) => Promise<UpdateTaskResult>;
   // Starts a new session of the task, or resumes one: the message is queued on the
   // session in Firestore and the job gets only the session id. In `workflow` mode (the default)
   // the run is a Cloud Run job started in the background; in `quick` mode it runs on the job's
@@ -148,6 +154,12 @@ export const createTasksService = (
         });
       }),
     get: (taskId) => guard("task_error", () => tasksStore.get(taskId)),
+    update: (taskId, { defaultModel }) =>
+      guard("task_error", async (): Promise<UpdateTaskResult> => {
+        if (defaultModel && !(await isUsable(defaultModel))) return { status: "unknown_model" };
+        const task = await tasksStore.setDefaultModel(taskId, defaultModel);
+        return task ? { status: "updated", task } : { status: "task_not_found" };
+      }),
     async run(taskId, resume, mode = "workflow", { signal, background = false } = {}) {
       const task = await guard("task_error", () => tasksStore.get(taskId));
       if (!task) return { status: "task_not_found" };

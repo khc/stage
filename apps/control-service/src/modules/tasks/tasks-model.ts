@@ -31,6 +31,9 @@ export const TasksModel = {
     defaultModel: t.Optional(modelRef),
   }),
   params: t.Object({ taskId: t.String({ format: "uuid" }) }),
+  // Sets the default model (with its reasoning effort) that runs and new sessions start on; null
+  // removes it, so the job's own model runs.
+  updateBody: t.Object({ defaultModel: t.Union([modelRef, t.Null()]) }),
   // The body of a run that starts a session from a user message or resumes an existing one;
   // the controller trims the message. `mode` picks the host, `workflow` when absent.
   resume: t.Object({

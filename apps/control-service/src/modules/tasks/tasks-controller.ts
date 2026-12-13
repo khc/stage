@@ -74,6 +74,28 @@ export const tasksController = ({
         }),
       },
     )
+    .patch(
+      "/:taskId",
+      async ({ params, body, status }) => {
+        const result = await tasksService.update(params.taskId.toLowerCase(), body);
+        if (result.status === "updated") return result.task;
+        if (result.status === "task_not_found") return status(404, { error: result.status });
+        return status(400, { error: result.status });
+      },
+      {
+        params: TasksModel.params,
+        body: TasksModel.updateBody,
+        ...doc(tag, "Set or clear a task's default model", {
+          200: { description: "The updated task.", schema: TasksModel.task },
+          400: {
+            description: "Invalid input, or a model that is not selectable (`unknown_model`).",
+            schema: errors.invalid.schema,
+          },
+          404: errors.taskNotFound,
+          502: errors.dependency,
+        }),
+      },
+    )
     .post(
       "/:taskId/run",
       async ({ params, request, status }) => {

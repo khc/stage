@@ -154,6 +154,9 @@ export const createApi = (baseUrl: string, fetcher?: typeof fetch) => {
     fetchProviderModels: (input: Parameters<typeof client.providers.models.post>[0]) =>
       unwrap(client.providers.models.post(input)),
     task: (id: string) => unwrap(task(id).get()),
+    // Sets the task's default model with its effort; null removes it.
+    updateTask: (id: string, body: { defaultModel: ModelRef | null }) =>
+      unwrap(task(id).patch(body)),
     create: (input: {
       name: string;
       prompt: string;

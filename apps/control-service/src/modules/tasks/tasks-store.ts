@@ -1,6 +1,6 @@
-import type { Firestore } from "@google-cloud/firestore";
+import { FieldValue, type Firestore } from "@google-cloud/firestore";
 import { collections } from "@stage/agents/collections";
-import type { ModelRef } from "@stage/agents/model-ref";
+import { modelRefSchema, type ModelRef } from "@stage/agents/model-ref";
 import {
   createGetTask,
   toContract,
@@ -27,6 +27,9 @@ export type TasksStore = {
   // The tasks that name this one as their parent.
   listChildren: (parentTaskId: string) => Promise<TaskContract[]>;
   get: GetTask;
+  // Sets the task's default model, or removes it with null; the task as it now is, undefined when
+  // there was no such task.
+  setDefaultModel: (taskId: string, model: ModelRef | null) => Promise<TaskContract | undefined>;
   // False when there was no such task.
   delete: (taskId: string) => Promise<boolean>;
 };
@@ -64,6 +67,13 @@ export const createTasksStore = (firestore: Pick<Firestore, "collection">): Task
       return (await tasks.where("parentTaskId", "==", parentTaskId).get()).docs.map(toContract);
     },
     get: createGetTask(firestore),
+    async setDefaultModel(taskId, model) {
+      const ref = tasks.doc(taskId);
+      if (!(await ref.get()).exists) return undefined;
+      // Only the fields of a ref are stored: the caller's object may carry more than its schema checked.
+      await ref.update({ defaultModel: model ? modelRefSchema.parse(model) : FieldValue.delete() });
+      return toContract(await ref.get());
+    },
     async delete(taskId) {
       const ref = tasks.doc(taskId);
       if (!(await ref.get()).exists) return false;

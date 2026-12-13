@@ -29,7 +29,7 @@ const documented = {
   "/jobs/{jobName}/agents/{agentName}/card": ["get"],
   "/jobs/{jobName}/register": ["post"],
   "/tasks": ["get", "post"],
-  "/tasks/{taskId}": ["delete", "get"],
+  "/tasks/{taskId}": ["delete", "get", "patch"],
   "/tasks/{taskId}/run": ["post"],
   "/tasks/{taskId}/documents": ["get", "post"],
   "/tasks/{taskId}/documents/{documentId}": ["delete", "get"],

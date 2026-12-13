@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Clock3,
   CornerDownRight,
+  Cpu,
   Database,
   FileText,
   Layers3,
@@ -63,6 +64,7 @@ import { agentLabel, api, formatTime, jobLabel, shortJobName, taskTitle, timeAgo
 import { useNav } from "@/lib/nav";
 import { useJobs, useTasks } from "@/lib/queries";
 
+import { DefaultModelForm } from "./default-model-form";
 import {
   DeleteSession,
   EventCard,
@@ -324,6 +326,10 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
             <Upload />
             Documents <TabCount>{documents.data?.documents.length ?? 0}</TabCount>
           </PaneTab>
+          <PaneTab value="model">
+            <Cpu />
+            Model
+          </PaneTab>
         </PaneTabsList>
         <TabsContent value="sessions" className={sessionBody}>
           {sessionId ? (
@@ -557,6 +563,9 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
         </TabsContent>
         <TabsContent value="documents" className={paneBody}>
           <TaskDocuments taskId={taskId} query={documents} />
+        </TabsContent>
+        <TabsContent value="model" className={paneBody}>
+          <DefaultModelForm taskId={taskId} defaultModel={data.defaultModel} />
         </TabsContent>
       </Tabs>
     </>

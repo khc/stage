@@ -16,6 +16,7 @@ const tasksStore = (overrides: Partial<TasksStore> = {}): TasksStore => ({
   list: async () => [],
   listChildren: async () => [],
   get: async () => undefined,
+  setDefaultModel: async () => undefined,
   delete: async () => true,
   ...overrides,
 });

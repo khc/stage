@@ -89,6 +89,16 @@ test("running a task on a chosen model posts only that model", async () => {
   expect(JSON.parse(String(calls[0]!.body))).toEqual({ model });
 });
 
+test("a task's default model is set with PATCH, and cleared with null", async () => {
+  const { api, calls } = replying({ taskId: "task-1", prompt: "p" });
+  const defaultModel = { providerId: "p1", model: "m", reasoningEffort: "high" as const };
+  await api.updateTask("task-1", { defaultModel });
+  await api.updateTask("task-1", { defaultModel: null });
+  expect(calls[0]).toMatchObject({ url: "http://localhost/tasks/task-1", method: "PATCH" });
+  expect(JSON.parse(String(calls[0]!.body))).toEqual({ defaultModel });
+  expect(JSON.parse(String(calls[1]!.body))).toEqual({ defaultModel: null });
+});
+
 test("session IDs are encoded and missing sessions reject rather than becoming empty content", async () => {
   const { api, calls } = replying({ error: "session_not_found" }, 404);
   await expect(api.session("task-1", "custom/id")).rejects.toMatchObject({

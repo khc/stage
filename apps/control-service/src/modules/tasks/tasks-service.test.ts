@@ -765,6 +765,50 @@ describe("tasks service default model", () => {
   });
 });
 
+describe("tasks service update", () => {
+  const providerId = "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11";
+  const provider = { providerId, kind: "openai", enabled: true, models: ["gpt-6-luna"] };
+  const model = { providerId, model: "gpt-6-luna", reasoningEffort: "high" as const };
+  const setup = (found: unknown = provider) => {
+    const setDefaultModel = mock(async (id: string, ref: unknown) =>
+      id === taskId ? { taskId, prompt: "p", ...(ref ? { defaultModel: ref } : {}) } : undefined,
+    );
+    const service = createTasksService({
+      tasksStore: { setDefaultModel },
+      providersStore: { get: async () => found },
+    } as unknown as TasksServiceDeps);
+    return { service, setDefaultModel };
+  };
+
+  test("sets a usable default model with its effort, or clears it", async () => {
+    const { service, setDefaultModel } = setup();
+    expect(await service.update(taskId, { defaultModel: model })).toEqual({
+      status: "updated",
+      task: { taskId, prompt: "p", defaultModel: model },
+    });
+    expect(setDefaultModel).toHaveBeenLastCalledWith(taskId, model);
+    expect(await service.update(taskId, { defaultModel: null })).toEqual({
+      status: "updated",
+      task: { taskId, prompt: "p" },
+    });
+  });
+
+  test("refuses a model that cannot be selected, and changes nothing", async () => {
+    const { service, setDefaultModel } = setup(null);
+    expect(await service.update(taskId, { defaultModel: model })).toEqual({
+      status: "unknown_model",
+    });
+    expect(setDefaultModel).not.toHaveBeenCalled();
+  });
+
+  test("answers task_not_found for a task that does not exist", async () => {
+    const { service } = setup();
+    expect(await service.update("missing", { defaultModel: null })).toEqual({
+      status: "task_not_found",
+    });
+  });
+});
+
 describe("tasks service run with a model", () => {
   const providerId = "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11";
   const provider = {

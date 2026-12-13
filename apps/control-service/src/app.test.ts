@@ -25,6 +25,10 @@ const tasksService = (overrides: Partial<TasksService> = {}): TasksService => ({
   list: async () => [{ ...task, sessionCount: 0 }],
   get: async (id) => (id === task.taskId ? task : undefined),
   delete: async (id) => (id === task.taskId ? "deleted" : "not_found"),
+  update: async (id, { defaultModel }) =>
+    id === task.taskId
+      ? { status: "updated", task: { ...task, ...(defaultModel && { defaultModel }) } }
+      : { status: "task_not_found" },
   run: async (id) =>
     id === task.taskId ? { status: "started", operation: "op-1" } : { status: "task_not_found" },
   ...overrides,
@@ -315,6 +319,43 @@ describe("tasks", () => {
     expect(
       (await call(created, "/tasks", json({ ...body, defaultModel: unknownEffort }))).status,
     ).toBe(400);
+  });
+
+  test("PATCH /tasks/:id sets or clears the default model and maps the statuses", async () => {
+    const defaultModel = {
+      providerId: "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11",
+      model: "m",
+      reasoningEffort: "high",
+    };
+    let received: unknown;
+    const app = appWith({
+      update: async (id, patch) => {
+        received = { id, patch };
+        const { defaultModel } = patch;
+        return { status: "updated", task: { ...task, ...(defaultModel && { defaultModel }) } };
+      },
+    });
+    const url = `/tasks/${task.taskId.toUpperCase()}`;
+    const patch = (body: unknown) => ({ ...json(body), method: "PATCH" });
+    expect(await call(app, url, patch({ defaultModel }))).toEqual({
+      status: 200,
+      body: { ...task, defaultModel },
+    });
+    expect(received).toEqual({ id: task.taskId, patch: { defaultModel } });
+    expect((await call(app, url, patch({ defaultModel: null }))).status).toBe(200);
+    expect(received).toEqual({ id: task.taskId, patch: { defaultModel: null } });
+    expect((await call(app, url, patch({}))).status).toBe(400);
+    expect((await call(app, url, patch({ defaultModel: { model: "m" } }))).status).toBe(400);
+    for (const [status, code] of [
+      ["unknown_model", 400],
+      ["task_not_found", 404],
+    ] as const)
+      expect(
+        await call(appWith({ update: async () => ({ status }) }), url, patch({ defaultModel })),
+      ).toEqual({
+        status: code,
+        body: { error: status },
+      });
   });
 
   test("POST /tasks/:id/run passes the model of a message and answers 400 unknown_model", async () => {

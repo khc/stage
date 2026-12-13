@@ -12,7 +12,7 @@ The [data model reference](data-models.md) describes the request bodies, respons
 
 | Group                               | Routes                                                                                                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Tasks](#tasks)                     | `POST /tasks`, `GET /tasks`, `GET /tasks/:taskId`, `DELETE /tasks/:taskId`, `POST /tasks/:taskId/run`                                                               |
+| [Tasks](#tasks)                     | `POST /tasks`, `GET /tasks`, `GET /tasks/:taskId`, `PATCH /tasks/:taskId`, `DELETE /tasks/:taskId`, `POST /tasks/:taskId/run`                                       |
 | [Sessions](#sessions)               | `GET /tasks/:taskId/sessions`, `GET .../:sessionId`, `GET .../:sessionId/stats`, `GET .../:sessionId/messages`, `GET .../:sessionId/ag-ui`, `DELETE .../:sessionId` |
 | [Documents](#documents)             | `GET`, `POST /tasks/:taskId/documents`, `GET`, `DELETE .../:documentId`                                                                                             |
 | [Jobs and agents](#jobs-and-agents) | `GET /jobs`, `GET /jobs/:jobName/agents`, `GET /jobs/:jobName/agents/:agentName/card`, `POST /jobs/:jobName/register`                                               |
@@ -48,11 +48,12 @@ Errors: `400` for invalid input, `unknown_job`, `unknown_agent` or `unknown_mode
 
 ### Read and delete
 
-| Request                 | Success                                                                                                                                                        | Errors                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `GET /tasks`            | `200 { "tasks": [...] }`, unpaginated and unordered; each task has `sessionCount` and, once it has a session, `lastUpdateTime` (ms, the newest session update) |                                                               |
-| `GET /tasks/:taskId`    | `200` the task                                                                                                                                                 | `404 task_not_found`                                          |
-| `DELETE /tasks/:taskId` | `204`. Removes the task, its sessions and events, its sub-tasks, and documents no other task uses                                                              | `404 task_not_found`, `409 too_many_subtasks` (more than 500) |
+| Request                 | Success                                                                                                                                                           | Errors                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `GET /tasks`            | `200 { "tasks": [...] }`, unpaginated and unordered; each task has `sessionCount` and, once it has a session, `lastUpdateTime` (ms, the newest session update)    |                                                               |
+| `PATCH /tasks/:taskId`  | `{ "defaultModel": ModelRef \| null }` sets the default model and reasoning effort that runs and new sessions start on; `null` removes it. `200` the updated task | `400 unknown_model`, `404 task_not_found`                     |
+| `GET /tasks/:taskId`    | `200` the task                                                                                                                                                    | `404 task_not_found`                                          |
+| `DELETE /tasks/:taskId` | `204`. Removes the task, its sessions and events, its sub-tasks, and documents no other task uses                                                                 | `404 task_not_found`, `409 too_many_subtasks` (more than 500) |
 
 Deleting does not stop runs in progress, and open event streams stay open until the client disconnects. A sub-task is a task started by the orchestrator (see [A2A](agents.md#a2a-gateway)).
 
