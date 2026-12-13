@@ -14,6 +14,8 @@ const EFFORT_LABELS = {
   max: "Max",
 } satisfies Record<Effort, string>;
 
+export const effortLabel = (effort: Effort): string => EFFORT_LABELS[effort];
+
 export const EFFORT_CHOICES = (Object.entries(EFFORT_LABELS) as [Effort, string][]).map(
   ([value, label]) => ({ value, label }),
 );

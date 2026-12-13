@@ -161,7 +161,9 @@ export const createApi = (baseUrl: string, fetcher?: typeof fetch) => {
       agentName?: string;
       defaultModel?: ModelRef;
     }) => unwrap(client.tasks.post(input)),
-    run: (id: string) => unwrap(task(id).run.post()),
+    // A plain run of the task's prompt; with a model, it runs on that model in a new session.
+    run: (id: string, model?: ModelRef) =>
+      unwrap(model ? task(id).run.post({ model }) : task(id).run.post()),
     startSession: (taskId: string, message: string, model?: ModelRef, mode?: RunMode) =>
       unwrap(task(taskId).run.post({ message, ...(model && { model }), ...(mode && { mode }) })),
     resume: (

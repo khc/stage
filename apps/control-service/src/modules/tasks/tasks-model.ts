@@ -1,14 +1,20 @@
+import type { TLiteral } from "@sinclair/typebox";
 import { reasoningEfforts } from "@stage/agents/reasoning-effort";
 import { t, type Static } from "elysia";
 
 import { agentName, jobName } from "../agents/agents-model";
 
+// A union of these literals, typed one by one. Not `t.UnionEnum`, which defaults to its first value, so
+// Elysia would fill in a value nobody chose.
+const literals = <const T extends readonly string[]>(values: T) =>
+  values.map((value) => t.Literal(value)) as { -readonly [K in keyof T]: TLiteral<T[K]> };
+
 // A model chosen on a saved provider: ids only, the key stays on the provider.
-const modelRef = t.Object({
+export const modelRef = t.Object({
   providerId: t.String({ format: "uuid" }),
   model: t.String({ pattern: "\\S", maxLength: 200 }),
   // Overrides the provider's reasoning effort for this model (openai providers only).
-  reasoningEffort: t.Optional(t.UnionEnum([...reasoningEfforts])),
+  reasoningEffort: t.Optional(t.Union(literals(reasoningEfforts))),
 });
 
 // How a run executes: `workflow` starts a Cloud Run job in the background; `quick` calls the job's service.
@@ -30,12 +36,17 @@ export const TasksModel = {
   resume: t.Object({
     sessionId: t.Optional(t.String({ minLength: 1, maxLength: 1500 })),
     message: t.String({ pattern: "\\S", maxLength: 10_000 }),
-    // The model for this message; without one the task default, then the job default applies.
+    // The model for this message; without one the session's, then the task default, then the job default applies.
     model: t.Optional(modelRef),
     mode: t.Optional(runMode),
   }),
-  // The body of a plain run that only picks the host: the task's own prompt runs.
-  modeOnly: t.Object({ mode: runMode }, { additionalProperties: false }),
+  // The body of a plain run: the task's own prompt runs. With a model, it runs on that model in a
+  // new session, instead of on the task default.
+  plainRun: t.Object(
+    { mode: t.Optional(runMode), model: t.Optional(modelRef) },
+    // An empty object is no plain run: no body is.
+    { additionalProperties: false, minProperties: 1 },
+  ),
   // Response shapes, used only to document the API.
   task: t.Object({
     taskId: t.String({ format: "uuid" }),

@@ -216,7 +216,10 @@ const resolved = async (run: ReturnType<typeof mock<(...a: unknown[]) => Promise
 test("a resumed message runs on the model queued with it, before the task default", async () => {
   const run = mock(async (..._args: unknown[]) => "reply");
   const resolve = resolverFor();
-  const getMessageModel = mock(async (_sessionId: string) => ref);
+  const getMessageModel = mock(async (_sessionId: string) => ({
+    message: ref,
+    session: defaultRef,
+  }));
   expect(
     await main(
       { TASK_ID: taskId, SESSION_ID: "s1" },
@@ -239,7 +242,7 @@ test("the model a run resolves carries its ref, for the tools that delegate", as
     run,
     withDefault(defaultRef),
     async () => "m",
-    async () => ref,
+    async () => ({ message: ref }),
     resolverFor(),
   );
   expect(modelRefOf((await resolved(run))!)).toEqual(ref);
@@ -253,7 +256,7 @@ test("without a message model the task default model is used", async () => {
     run,
     withDefault(defaultRef),
     async () => "m",
-    async () => undefined,
+    async () => ({}),
     resolve,
   );
   expect((await resolved(run))?.model).toBe(defaultRef.model);
@@ -263,10 +266,44 @@ test("without a message model the task default model is used", async () => {
     first,
     withDefault(defaultRef),
     noMessage,
-    async () => undefined,
+    async () => ({}),
     resolve,
   );
   expect((await resolved(first))?.model).toBe(defaultRef.model);
+});
+
+test("without a message model the session's model is used, before the task default", async () => {
+  const run = mock(async (..._args: unknown[]) => "reply");
+  const resolve = resolverFor();
+  await main(
+    { TASK_ID: taskId, SESSION_ID: "s1" },
+    run,
+    withDefault(defaultRef),
+    async () => "m",
+    async () => ({ session: ref }),
+    resolve,
+  );
+  expect((await resolved(run))?.model).toBe(ref.model);
+});
+
+test("a session model that cannot be used is skipped with a warning for the task default", async () => {
+  const run = mock(async (..._args: unknown[]) => "reply");
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  const resolve = mock(async (r: typeof ref): Promise<BaseLlm> => {
+    if (r === ref) throw new ModelUnavailableError("Provider is disabled");
+    return llm(r.model);
+  });
+  await main(
+    { TASK_ID: taskId, SESSION_ID: "s1" },
+    run,
+    withDefault(defaultRef),
+    async () => "m",
+    async () => ({ session: ref }),
+    resolve,
+  );
+  expect((await resolved(run))?.model).toBe(defaultRef.model);
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("session's model"));
+  warn.mockRestore();
 });
 
 test("with neither, the run asks for no model and uses the job default", async () => {
@@ -276,7 +313,7 @@ test("with neither, the run asks for no model and uses the job default", async (
     run,
     withDefault(),
     async () => "m",
-    async () => undefined,
+    async () => ({}),
     resolverFor(),
   );
   expect(run).toHaveBeenLastCalledWith("m", taskId, "s1", undefined);
@@ -294,7 +331,7 @@ test("a task default that cannot be used is skipped with a warning, the run goes
       run,
       withDefault(defaultRef),
       noMessage,
-      async () => undefined,
+      async () => ({}),
       resolve,
     ),
   ).toBe(0);
@@ -313,17 +350,17 @@ test("a message model that cannot be used fails the run", async () => {
     run,
     withDefault(defaultRef),
     async () => "m",
-    async () => ref,
+    async () => ({ message: ref }),
     resolve,
   );
   await expect(resolved(run)).rejects.toThrow("switched off");
 });
 
-test("createGetMessageModel reads the model queued for the session, under its owner", async () => {
-  const pendingModel = mock(async (_key: unknown) => ref);
+test("createGetMessageModel reads the models of the session, under its owner", async () => {
+  const runModels = mock(async (_key: unknown) => ({ message: ref }));
   const findOwner = async () => ({ appName: "agent-jobs", userId: "user" });
-  expect(await createGetMessageModel({ findOwner, pendingModel })("s1")).toEqual(ref);
-  expect(pendingModel).toHaveBeenCalledWith({
+  expect(await createGetMessageModel({ findOwner, runModels })("s1")).toEqual({ message: ref });
+  expect(runModels).toHaveBeenCalledWith({
     appName: "agent-jobs",
     userId: "user",
     sessionId: "s1",
@@ -346,7 +383,7 @@ test("runTask throws instead of returning a code, and forwards the abort signal"
 
   const signal = new AbortController().signal;
   const ok = setup();
-  await runTask({ taskId }, ok.run, ok.get, noMessage, async () => undefined, undefined, signal);
+  await runTask({ taskId }, ok.run, ok.get, noMessage, async () => ({}), undefined, signal);
   expect(ok.run).toHaveBeenCalledWith(
     "  stored prompt  ",
     taskId,

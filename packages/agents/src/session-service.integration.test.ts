@@ -289,20 +289,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("session runs", () => {
     const { id } = await service.createSession(key);
     const ref = { ...key, sessionId: id };
     const model = { providerId: "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10", model: "gemini-2.5-flash" };
-    expect(await service.pendingModel(ref)).toBeUndefined();
+    expect(await service.runModels(ref)).toEqual({});
     await service.queueMessage(ref, "answer", { model });
-    expect(await service.pendingModel(ref)).toEqual(model);
+    expect(await service.runModels(ref)).toEqual({ message: model, session: model });
     await service.startRun(ref);
     await service.finishRun(ref);
     expect(await service.pendingMessage(ref)).toBeUndefined();
-    expect(await service.pendingModel(ref)).toBeUndefined();
+    // The session keeps the model after its message is consumed.
+    expect(await service.runModels(ref)).toEqual({ session: model });
+    expect((await service.getSession(ref))?.model).toEqual(model);
 
     await service.queueMessage(ref, "again", { model, now: Date.now() + 1 });
     await service.clearMessage(ref);
-    expect(await service.pendingModel(ref)).toBeUndefined();
+    expect(await service.runModels(ref)).toEqual({ session: model });
   });
 
-  test("a message queued without a model has none, even after one that had a model", async () => {
+  test("a message queued without a model has none, and the session keeps the last one chosen", async () => {
     const key = newApp();
     const service = newService();
     const { id } = await service.createSession(key);
@@ -312,7 +314,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("session runs", () => {
     await service.clearMessage(ref);
     await service.queueMessage(ref, "two", { now: Date.now() + 1 });
     expect(await service.pendingMessage(ref)).toBe("two");
-    expect(await service.pendingModel(ref)).toBeUndefined();
+    expect(await service.runModels(ref)).toEqual({ session: model });
   });
 
   test("appendEvent tells onUserEvent about user messages only", async () => {

@@ -85,6 +85,17 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("queued messages", () => {
   const fields = () => ({ pendingMessage: null as string | null }) as Record<string, unknown>;
+  test("only the fields of a model ref are stored, for the message and the session", async () => {
+    const f = fields();
+    const service = new FirestoreSessionService(fakeDb(f).db, 5);
+    const model = { providerId: "5f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a10", model: "m" };
+    await service.queueMessage(key, "answer", {
+      model: { ...model, extra: { nested: true } } as typeof model,
+      now: 1_000,
+    });
+    expect(f.pendingModel).toEqual(model);
+    expect(f.model).toEqual(model);
+  });
   test("a message survives a failed run and is cleared by a successful one", async () => {
     const f = fields();
     const service = new FirestoreSessionService(fakeDb(f).db, 5);

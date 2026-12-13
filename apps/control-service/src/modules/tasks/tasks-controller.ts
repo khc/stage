@@ -11,7 +11,7 @@ import { TasksModel, runMode } from "./tasks-model";
 import type { Resume, TasksService } from "./tasks-service";
 
 const isResume = TypeCompiler.Compile(TasksModel.resume);
-const isModeOnly = TypeCompiler.Compile(TasksModel.modeOnly);
+const isPlainRun = TypeCompiler.Compile(TasksModel.plainRun);
 const isRunMode = TypeCompiler.Compile(runMode);
 const tag = "Tasks";
 
@@ -89,7 +89,9 @@ export const tasksController = ({
           return status(400, { error: "invalid_request" });
         }
         let resume: Resume | undefined;
-        if (raw !== undefined && !isModeOnly.Check(raw)) {
+        if (raw !== undefined && isPlainRun.Check(raw)) {
+          if (raw.model !== undefined) resume = { model: raw.model };
+        } else if (raw !== undefined) {
           if (!isResume.Check(raw)) {
             const badMode =
               typeof raw === "object" &&
@@ -139,18 +141,35 @@ export const tasksController = ({
         // handler reads the body itself; a body that is not JSON is answered 400 there. A body of
         // only `mode` is a plain run in that mode.
         parse: "none",
-        ...doc(tag, "Run a task, start a session with a message, or resume a session", {
-          202: {
-            description:
-              "The Cloud Run job was started, or in `quick` mode the service run was handed over; follow either on the session's event stream.",
-            schema: TasksModel.operation,
+        ...doc(
+          tag,
+          "Run a task, start a session with a message, or resume a session",
+          {
+            202: {
+              description:
+                "The Cloud Run job was started, or in `quick` mode the service run was handed over; follow either on the session's event stream. `sessionId` is set when the run created the session.",
+              schema: TasksModel.operation,
+            },
+            400: "A body that is not JSON, or a `mode` in the query string (`invalid_request`), or one without a non-blank `message` or valid `sessionId` (`invalid_resume`), or an invalid `mode` (`invalid_mode`), or a `model` that is not selectable (`unknown_model`).",
+            404: "No such task or session (`task_not_found`, `session_not_found`).",
+            409: "The task cannot run now (`task_not_executable`, `run_in_progress`, `message_pending`, `quick_unavailable`).",
+            429: "Too many quick service runs are still in flight (`too_many_quick_runs`).",
+            502: errors.dependency,
           },
-          400: "A body that is not JSON, or a `mode` in the query string (`invalid_request`), or one without a non-blank `message` or valid `sessionId` (`invalid_resume`), or an invalid `mode` (`invalid_mode`), or a `model` that is not selectable (`unknown_model`).",
-          404: "No such task or session (`task_not_found`, `session_not_found`).",
-          409: "The task cannot run now (`task_not_executable`, `run_in_progress`, `message_pending`, `quick_unavailable`).",
-          429: "Too many quick service runs are still in flight (`too_many_quick_runs`).",
-          502: errors.dependency,
-        }),
+          // No body runs the task's prompt on the task default, in `workflow` mode.
+          t.Union([
+            t.Composite([TasksModel.resume], {
+              title: "Message",
+              description:
+                "Starts a session with a message, or resumes `sessionId`. Without `model`, the session's model, then the task default, then the job default runs.",
+            }),
+            t.Composite([TasksModel.plainRun], {
+              title: "Plain run",
+              description:
+                "Runs the task's prompt. With `model`, it runs on that model in a new session, whose id the response returns.",
+            }),
+          ]),
+        ),
       },
     )
     .delete(

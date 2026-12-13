@@ -68,7 +68,7 @@ function RunButton({ task }: { task: TaskNode }) {
         disabled={!task.jobName || runTask.isPending}
         onClick={(e) => {
           e.stopPropagation();
-          runTask.mutate(task.taskId);
+          runTask.mutate({ taskId: task.taskId });
         }}
         aria-label={`Run task ${taskTitle(task)}${task.jobName ? "" : " (needs a job)"}`}
       >

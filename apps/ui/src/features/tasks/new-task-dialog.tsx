@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { AgentContract } from "@/features/jobs/agents";
 import { ModelPicker } from "@/features/models/model-picker";
+import { ReasoningEffortPicker } from "@/features/models/reasoning-effort-picker";
 import {
   agentLabel,
   api,
@@ -39,27 +40,30 @@ import {
   type Job,
   type ModelRef,
 } from "@/lib/api";
-import { modelOptions } from "@/lib/models";
+import { modelOptions, supportsEffort, withEffort } from "@/lib/models";
 import { useNav } from "@/lib/nav";
 import { useJobs, useProviders } from "@/lib/queries";
+import type { Effort } from "@/lib/reasoning-effort";
 
 import { SchemaField } from "./schema-field";
 
 const DEFAULT_AGENT = "__default";
 
-// The body of the create request: trimmed, with the agent and the default model only when given.
+// The body of the create request: trimmed, with the agent and the default model only when given; the
+// default effort goes with the model.
 export const taskInput = (form: {
   name: string;
   prompt: string;
   jobName: string;
   agentName: string;
   model?: ModelRef;
+  effort?: Effort;
 }) => ({
   name: form.name.trim(),
   prompt: form.prompt.trim(),
   jobName: form.jobName,
   ...(form.agentName.trim() && { agentName: form.agentName.trim() }),
-  ...(form.model && { defaultModel: form.model }),
+  ...(form.model && { defaultModel: withEffort(form.model, form.effort) }),
 });
 
 export function NewTaskDialog({ open, initialJob }: { open: boolean; initialJob: string }) {
@@ -90,7 +94,10 @@ export function NewTaskForm({
   const [agentName, setAgentName] = useState("");
   const [values, setValues] = useState<FormValues>({});
   const [model, setModel] = useState<ModelRef | undefined>();
+  const [effort, setEffort] = useState<Effort | undefined>();
   const models = modelOptions(useProviders().data?.providers ?? []);
+  // The default reasoning effort, kept only for a model that takes one.
+  const takesEffort = supportsEffort(models, model);
   const registered = useQuery({
     queryKey: ["agents", jobName],
     queryFn: () => api.agents(jobName),
@@ -134,7 +141,16 @@ export function NewTaskForm({
         : undefined;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    mutation.mutate(taskInput({ name, prompt: effectivePrompt, jobName, agentName, model }));
+    mutation.mutate(
+      taskInput({
+        name,
+        prompt: effectivePrompt,
+        jobName,
+        agentName,
+        model,
+        effort: takesEffort ? effort : undefined,
+      }),
+    );
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
@@ -227,10 +243,15 @@ export function NewTaskForm({
         <Label htmlFor="task-model" className="justify-between">
           Default model<span className="text-xs font-normal text-muted-foreground">Optional</span>
         </Label>
-        <ModelPicker id="task-model" options={models} value={model} onChange={setModel} />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <ModelPicker id="task-model" options={models} value={model} onChange={setModel} />
+          </div>
+          {takesEffort && <ReasoningEffortPicker value={effort} onChange={setEffort} />}
+        </div>
         <p className="text-xs text-muted-foreground">
           {models.length
-            ? "The model the chat starts on; you can change it for any message. Job default uses the job's own model."
+            ? "The model, and reasoning effort where it applies, that runs and new sessions start on; you can change both for any run or message. Job default uses the job's own model."
             : "No models are switched on yet. Add some in Settings → Providers, or leave the job's own model."}
         </p>
       </div>

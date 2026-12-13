@@ -27,6 +27,19 @@ test("the dialog offers an optional default model that starts on Job default", a
   expect(html).toContain("Default model");
   expect(html).toContain('aria-label="Model"');
   expect(html).toContain("Job default");
+  // No model is chosen yet, so there is no effort to pick.
+  expect(html).not.toContain('aria-label="Reasoning effort"');
+});
+
+test("the create request carries the default effort with the default model only", () => {
+  const model = { providerId: provider.providerId, model: "gpt-6-luna" };
+  const base = { name: "Task", prompt: "p", jobName: "job", agentName: "" };
+  expect(taskInput({ ...base, model, effort: "high" }).defaultModel).toEqual({
+    ...model,
+    reasoningEffort: "high",
+  });
+  expect(taskInput({ ...base, model }).defaultModel).toEqual(model);
+  expect(taskInput({ ...base, effort: "high" })).not.toHaveProperty("defaultModel");
 });
 
 test("the create request carries the default model only when one is chosen", () => {

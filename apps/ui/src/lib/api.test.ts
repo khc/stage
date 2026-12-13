@@ -82,6 +82,13 @@ test("running a task submits once with no prompt or job override", async () => {
   expect(calls[0]!.body).toBeUndefined();
 });
 
+test("running a task on a chosen model posts only that model", async () => {
+  const { api, calls } = replying({ operation: "op-1", sessionId: "s-new" }, 202);
+  const model = { providerId: "p1", model: "m", reasoningEffort: "high" as const };
+  await api.run("task-1", model);
+  expect(JSON.parse(String(calls[0]!.body))).toEqual({ model });
+});
+
 test("session IDs are encoded and missing sessions reject rather than becoming empty content", async () => {
   const { api, calls } = replying({ error: "session_not_found" }, 404);
   await expect(api.session("task-1", "custom/id")).rejects.toMatchObject({

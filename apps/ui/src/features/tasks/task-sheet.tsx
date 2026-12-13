@@ -58,6 +58,7 @@ import {
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ModelChoicePickers, useModelChoice } from "@/features/models/model-choice";
 import { agentLabel, api, formatTime, jobLabel, shortJobName, taskTitle, timeAgo } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { useJobs, useTasks } from "@/lib/queries";
@@ -69,6 +70,7 @@ import {
   PromptPreview,
   RunBadge,
   RunHostBadge,
+  SessionModelBadge,
   SessionComposer,
   SessionStatsBar,
   StructuredInputNotice,
@@ -184,6 +186,8 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
     void closeSessionNav(taskId);
   };
   const task = useQuery({ queryKey: ["task", taskId], queryFn: () => api.task(taskId) });
+  // The model a run of the task uses: the task's default until the user picks another here.
+  const runChoice = useModelChoice(taskId, [task.data?.defaultModel]);
   const sessions = useQuery({
     queryKey: ["sessions", taskId],
     queryFn: () => api.sessions(taskId),
@@ -281,8 +285,9 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
           </Badge>
         )}
         <span className="ml-auto flex items-center gap-2">
+          <ModelChoicePickers choice={runChoice} disabled={!data.jobName || runTask.isPending} />
           <Button
-            onClick={() => runTask.mutate(taskId)}
+            onClick={() => runTask.mutate({ taskId, model: runChoice.ref })}
             disabled={!data.jobName || runTask.isPending}
           >
             {runTask.isPending ? <Spinner /> : <Play />}
@@ -324,7 +329,8 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
           {sessionId ? (
             <>
               <PaneSectionHeader
-                className="pt-3 pb-2"
+                // In a narrow sheet the session's badges move below the breadcrumb instead of covering it.
+                className="flex-wrap pt-3 pb-2"
                 title={
                   <nav aria-label="Session breadcrumb" className="flex min-w-0 items-center gap-1">
                     <button
@@ -345,11 +351,12 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
                 description={detail.data ? <IdLine value={detail.data.id} /> : undefined}
                 action={
                   detail.data && (
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="text-xs whitespace-nowrap text-muted-foreground">
                         {detail.data.events.length}{" "}
                         {detail.data.events.length === 1 ? "event" : "events"}
                       </span>
+                      <SessionModelBadge model={detail.data.model} options={runChoice.options} />
                       <RunBadge run={detail.data.run} />
                       {detail.data.run?.mode === "quick" && (
                         <RunHostBadge
@@ -444,6 +451,7 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
                   ) : (
                     <SessionComposer
                       taskId={taskId}
+                      sessionModel={detail.data.model}
                       defaultModel={data.defaultModel}
                       sessionId={detail.data.id}
                       running={detail.data.run?.status === "running"}

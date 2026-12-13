@@ -297,6 +297,11 @@ describe("tasks", () => {
     const body = { name: "Task", prompt: "p", jobName: "j", defaultModel };
     expect((await call(created, "/tasks", json(body))).status).toBe(201);
     expect(received).toEqual(body);
+    // Without an effort the provider's own applies: no effort is filled in.
+    const { reasoningEffort: _, ...withoutEffort } = defaultModel;
+    const plain = { ...body, defaultModel: withoutEffort };
+    expect((await call(created, "/tasks", json(plain))).status).toBe(201);
+    expect(received).toEqual(plain);
 
     const refused = appWith({ create: async () => ({ status: "unknown_model" }) });
     expect(await call(refused, "/tasks", json(body))).toEqual({
@@ -338,6 +343,13 @@ describe("tasks", () => {
     expect((await call(app, url, json({ message: "hi", model: { model: "m" } }))).status).toBe(400);
     const unknownEffort = { ...model, reasoningEffort: "turbo" };
     expect((await call(app, url, json({ message: "hi", model: unknownEffort }))).status).toBe(400);
+    // A plain run takes a model too: the task's prompt runs on it.
+    expect((await call(app, url, json({ model }))).status).toBe(202);
+    expect(received).toEqual({ model });
+    expect((await call(app, url, json({ mode: "workflow", model }))).status).toBe(202);
+    expect(received).toEqual({ model });
+    expect((await call(app, url, json({ model: unknownEffort }))).status).toBe(400);
+    expect((await call(app, url, json({ sessionId: "s1", model }))).status).toBe(400);
   });
 
   test("a body that claims to be JSON but is not answers 400 invalid_request, not a server error", async () => {

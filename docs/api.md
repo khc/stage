@@ -58,7 +58,7 @@ Deleting does not stop runs in progress, and open event streams stay open until 
 
 ### Run a task
 
-`POST /tasks/:taskId/run` needs no body. It starts the task's job and answers `202` with an `operation`. When the request supplies a message and creates a new session, the response also includes `sessionId`:
+`POST /tasks/:taskId/run` needs no body. It starts the task's job and answers `202` with an `operation`. When the request creates the session itself (a message without `sessionId`, or a plain run with a `model`), the response also includes `sessionId`:
 
 ```json
 { "operation": "<Cloud Run operation name>", "sessionId": "<session id>" }
@@ -68,11 +68,11 @@ Deleting does not stop runs in progress, and open event streams stay open until 
 
 The optional JSON body picks the host and the model:
 
-| Field                  | Meaning                                                                                                                                  |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `mode`                 | `workflow` (default) starts the Cloud Run job in the background. `quick` calls the agent's service. See [run modes](agents.md#run-modes) |
-| `model`                | `{ "providerId", "model" }` for the supplied `message` only. Include a `message` when selecting a model.                                 |
-| `sessionId`, `message` | Resume a session, see below                                                                                                              |
+| Field                  | Meaning                                                                                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`                 | `workflow` (default) starts the Cloud Run job in the background. `quick` calls the agent's service. See [run modes](agents.md#run-modes)                                                          |
+| `model`                | `{ "providerId", "model", "reasoningEffort"? }`. Without a `message`, the task's prompt runs on it in a new session. With a `message`, it applies to that message and becomes the session's model |
+| `sessionId`, `message` | Resume a session, see below                                                                                                                                                                       |
 
 A body that is not JSON, or a `mode` in the query string, answers `400 invalid_request`. A body with an invalid `mode` answers `400 invalid_mode`.
 
@@ -83,7 +83,7 @@ curl -X POST "localhost:3000/tasks/$TASK_ID/run" -H 'content-type: application/j
   -d '{"sessionId":"<sessionId>","message":"Now in Paris?"}'
 ```
 
-The service queues `message` on the session in Firestore and starts the job with only `TASK_ID` and `SESSION_ID`. The message is a free-text follow-up: a structured agent's input schema is not checked for it. A `message` without `sessionId` starts a new session from that message.
+The service queues `message` on the session in Firestore and starts the job with only `TASK_ID` and `SESSION_ID`. A message without `model` runs on the session's model (the last one chosen in it), then the task's `defaultModel`, then the job's own model; a session or task model that can no longer be used is skipped with a warning. The message is a free-text follow-up: a structured agent's input schema is not checked for it. A `message` without `sessionId` starts a new session from that message.
 
 #### Run errors
 

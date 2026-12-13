@@ -71,7 +71,8 @@ export type TasksServiceConfig = {
   maxQuickInFlight?: number;
 };
 
-export type Resume = { sessionId?: string; message: string; model?: ModelRef };
+// A message for a new or existing session. Without a message, a new session runs the task's prompt.
+export type Resume = { sessionId?: string; message?: string; model?: ModelRef };
 
 export type RunOptions = {
   // Stops a quick run that is waited for when aborted.
@@ -155,6 +156,7 @@ export const createTasksService = (
       if (mode === "quick" && !agentServices?.has(task.jobName!))
         return { status: "quick_unavailable" };
       if (resume?.model && !(await isUsable(resume.model))) return { status: "unknown_model" };
+      const message = resume?.message ?? task.prompt;
 
       const counted = mode === "quick";
       // A background run keeps its place among the quick runs until it ends.
@@ -175,12 +177,7 @@ export const createTasksService = (
               if (existing.run?.status === "running") return { status: "run_in_progress" };
               // The message waits in Firestore, so the job gets only the session id.
               if (
-                !(await sessionsStore.queueMessage(
-                  taskId,
-                  targetSessionId,
-                  resume.message,
-                  resume.model,
-                ))
+                !(await sessionsStore.queueMessage(taskId, targetSessionId, message, resume.model))
               )
                 return { status: "session_not_found" };
             } catch (err) {
@@ -190,9 +187,9 @@ export const createTasksService = (
             }
           } else {
             targetSessionId = await guard("session_error", async () => {
-              const id = await sessionsStore.create(taskId, toSessionName(resume.message));
+              const id = await sessionsStore.create(taskId, toSessionName(message));
               try {
-                await sessionsStore.queueMessage(taskId, id, resume.message, resume.model);
+                await sessionsStore.queueMessage(taskId, id, message, resume.model);
               } catch (err) {
                 await sessionsStore.delete(taskId, id).catch(() => {});
                 throw err;

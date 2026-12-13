@@ -100,12 +100,23 @@ export const toSessionName = (prompt: string): string | undefined => {
     : normalized;
 };
 
-type TaskSession = Session & { taskId?: string; name?: string; run?: RunState };
-const withMeta = (session: Session, taskId?: string, run?: RunState, name?: string): TaskSession =>
+// The model last chosen in a session; undefined when none was, or when the stored value is malformed.
+export const sessionModel = (doc: { get: (field: string) => unknown }): ModelRef | undefined =>
+  modelRefSchema.safeParse(doc.get("model")).data;
+
+type TaskSession = Session & { taskId?: string; name?: string; run?: RunState; model?: ModelRef };
+const withMeta = (
+  session: Session,
+  taskId?: string,
+  run?: RunState,
+  name?: string,
+  model?: ModelRef,
+): TaskSession =>
   Object.assign(session, {
     ...(taskId !== undefined && { taskId }),
     ...(name !== undefined && { name }),
     ...(run && { run }),
+    ...(model && { model }),
   });
 
 export class FirestoreSessionService extends BaseSessionService {
@@ -194,6 +205,7 @@ export class FirestoreSessionService extends BaseSessionService {
       snapshot.get("taskId"),
       runState(runFields(snapshot)),
       snapshot.get("name"),
+      sessionModel(snapshot),
     );
   }
 
@@ -254,13 +266,16 @@ export class FirestoreSessionService extends BaseSessionService {
 
   // Stores the next message of a session for the job that resumes it, so the
   // job needs only the session id. Fails while the session runs or another
-  // message was queued moments ago. The model, if any, is the one chosen for this message.
+  // message was queued moments ago. The model, if any, is the one chosen for this message; it also
+  // becomes the session's model, which later messages without one run on.
   async queueMessage(
     key: CompositeSessionKey,
     message: string,
     { model, now = Date.now() }: { model?: ModelRef; now?: number } = {},
   ) {
     const ref = this.ref(key);
+    // Only the fields of a ref are stored: the caller's object may carry more than its schema checked.
+    const stored = model && modelRefSchema.parse(model);
     await this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) throw new Error("Session not found");
@@ -275,7 +290,8 @@ export class FirestoreSessionService extends BaseSessionService {
       tx.update(ref, {
         pendingMessage: message,
         pendingMessageAt: now,
-        pendingModel: model ?? null,
+        pendingModel: stored ?? null,
+        ...(stored && { model: stored }),
       });
     });
   }
@@ -295,10 +311,12 @@ export class FirestoreSessionService extends BaseSessionService {
     return (await this.ref(key).get()).get("pendingMessage") ?? undefined;
   }
 
-  // The model chosen for the queued message; undefined when none was chosen.
-  async pendingModel(key: CompositeSessionKey): Promise<ModelRef | undefined> {
-    const parsed = modelRefSchema.safeParse((await this.ref(key).get()).get("pendingModel"));
-    return parsed.success ? parsed.data : undefined;
+  // The model chosen for the queued message, and the session's model; each undefined when none was chosen.
+  async runModels(key: CompositeSessionKey): Promise<{ message?: ModelRef; session?: ModelRef }> {
+    const snapshot = await this.ref(key).get();
+    const message = modelRefSchema.safeParse(snapshot.get("pendingModel")).data;
+    const session = sessionModel(snapshot);
+    return { ...(message && { message }), ...(session && { session }) };
   }
 
   async clearMessage(key: CompositeSessionKey): Promise<void> {

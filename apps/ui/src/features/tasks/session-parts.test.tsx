@@ -11,6 +11,7 @@ import {
   RunBadge,
   RunHostBadge,
   SessionComposer,
+  SessionModelBadge,
   StructuredInputNotice,
   TaskDocuments,
   freeTextInputHint,
@@ -184,6 +185,52 @@ test("the task message box starts on the task default model and offers the usabl
   // A default that is no longer offered is not preselected.
   expect(render({ providerId, model: "gone" })).toContain("Job default");
   expect(render()).toContain('aria-label="Model"');
+
+  // A session starts on its own model, then the task default when its model is no longer offered.
+  const renderSession = (sessionModel: { providerId: string; model: string }) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <SessionComposer
+          taskId="t1"
+          sessionId="s1"
+          sessionModel={sessionModel}
+          defaultModel={{ providerId, model: "pro" }}
+        />
+      </QueryClientProvider>,
+    );
+  expect(renderSession({ providerId, model: "flash" })).toContain("Express · flash");
+  expect(renderSession({ providerId, model: "gone" })).toContain("Express · pro");
+});
+
+test("a session on an openai model starts on its reasoning effort", () => {
+  const providerId = "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11";
+  const client = new QueryClient();
+  client.setQueryData(["providers"], {
+    providers: [
+      {
+        providerId,
+        name: "OpenAI",
+        kind: "openai",
+        enabled: true,
+        hasApiKey: true,
+        models: ["gpt-6-luna"],
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ],
+  });
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <SessionComposer
+        taskId="t1"
+        sessionId="s1"
+        sessionModel={{ providerId, model: "gpt-6-luna", reasoningEffort: "xhigh" }}
+        defaultModel={{ providerId, model: "gpt-6-luna", reasoningEffort: "low" }}
+      />
+    </QueryClientProvider>,
+  );
+  expect(html).toContain('aria-label="Reasoning effort"');
+  expect(html).toContain("Extra high");
 });
 
 test("RunHostBadge names the service for a quick run and the job for a workflow run", () => {
@@ -202,6 +249,22 @@ test("RunHostBadge names the service for a quick run and the job for a workflow 
       <RunHostBadge run={{ status: "succeeded", startedAt: 1 }} jobName={job} />,
     ),
   ).toBe("");
+});
+
+test("SessionModelBadge names the session's model and effort, and nothing without a model", () => {
+  const providerId = "6f4c3d1e-9b0a-4d2e-8a37-1c6f2b9e7a11";
+  const options = [
+    { ref: { providerId, model: "gpt-6-luna" }, label: "OpenAI · gpt-6-luna", provider: "OpenAI" },
+  ];
+  const render = (model?: { providerId: string; model: string; reasoningEffort?: "xhigh" }) =>
+    renderToStaticMarkup(<SessionModelBadge model={model} options={options} />);
+  expect(render({ providerId, model: "gpt-6-luna", reasoningEffort: "xhigh" })).toContain(
+    "OpenAI · gpt-6-luna · Extra high",
+  );
+  expect(render({ providerId, model: "gpt-6-luna" })).not.toContain(" · Extra high");
+  // A provider that is gone still shows the model id.
+  expect(render({ providerId: "gone", model: "mercury-3" })).toContain("mercury-3");
+  expect(render()).toBe("");
 });
 
 test("sessionHeading formats structured JSON prompts into compact summaries and keeps plain titles", () => {

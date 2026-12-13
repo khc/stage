@@ -829,6 +829,17 @@ describe("tasks service run with a model", () => {
     expect(queueMessage).not.toHaveBeenCalled();
   });
 
+  test("a plain run with a model starts a session on the task's prompt with that model", async () => {
+    const { service, queueMessage, runJob } = setup();
+    expect(await service.run(taskId, { model })).toEqual({
+      status: "started",
+      operation: "op-1",
+      sessionId: "s-new",
+    });
+    expect(queueMessage).toHaveBeenCalledWith(taskId, "s-new", "p", model);
+    expect(runJob).toHaveBeenCalledWith("my-job", taskId, "s-new");
+  });
+
   test("a message without a model queues as before", async () => {
     const { service, queueMessage } = setup();
     await service.run(taskId, { sessionId: "s1", message: "hi" });

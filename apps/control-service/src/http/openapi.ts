@@ -17,15 +17,20 @@ export const ErrorBody = t.Object({ error: t.String() });
 type Response = { description: string; schema?: TSchema; contentType?: string };
 
 // A route's OpenAPI `detail`: documentation only, no runtime validation of the response.
-// `responses` maps a status to its description and, optionally, its body schema.
+// `responses` maps a status to its description and, optionally, its body schema. `body` documents an
+// optional JSON request body of a route that reads its body itself (`parse: "none"`).
 export const doc = (
   tag: string,
   summary: string,
   responses: Record<number, string | Response>,
+  body?: TSchema,
 ) => ({
   detail: {
     tags: [tag],
     summary,
+    ...(body && {
+      requestBody: { required: false, content: { "application/json": { schema: body } } },
+    }),
     responses: Object.fromEntries(
       Object.entries(responses).map(([status, response]) => {
         const {

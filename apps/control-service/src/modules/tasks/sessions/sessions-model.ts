@@ -1,5 +1,7 @@
 import { t } from "elysia";
 
+import { modelRef } from "../tasks-model";
+
 const taskId = t.String({ format: "uuid" });
 const sessionId = t.String({ minLength: 1, maxLength: 1500 });
 
@@ -14,6 +16,8 @@ export const SessionsModel = {
     appName: t.String(),
     userId: t.String(),
     lastUpdateTime: t.Number(),
+    // The model last chosen in the session; later messages without one run on it.
+    model: t.Optional(modelRef),
     run: t.Optional(
       t.Object(
         {

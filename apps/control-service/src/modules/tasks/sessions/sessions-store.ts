@@ -9,6 +9,7 @@ import {
   RunInProgressError,
   runFields,
   runState,
+  sessionModel,
   type RunState,
 } from "@stage/agents/session-service";
 
@@ -16,6 +17,8 @@ export type SessionSummary = Pick<Session, "id" | "appName" | "userId" | "lastUp
   taskId: string;
   name?: string;
   run?: RunState;
+  // The model last chosen in the session; later messages without one run on it.
+  model?: ModelRef;
 };
 
 export type TaskSessionStats = { sessionCount: number; lastUpdateTime: number };
@@ -30,7 +33,9 @@ export type SessionsStore = {
   get: (
     taskId: string,
     sessionId: string,
-  ) => Promise<(Session & { taskId?: string; name?: string; run?: RunState }) | undefined>;
+  ) => Promise<
+    (Session & { taskId?: string; name?: string; run?: RunState; model?: ModelRef }) | undefined
+  >;
   // False when there was no such session in the task.
   delete: (taskId: string, sessionId: string) => Promise<boolean>;
   // Stores the next message for the job that resumes the session; false when the session is not the task's.
@@ -67,6 +72,8 @@ const toSessionSummary = (
   };
   const run = runState(runFields(doc));
   if (run) summary.run = run;
+  const model = sessionModel(doc);
+  if (model) summary.model = model;
   return summary;
 };
 

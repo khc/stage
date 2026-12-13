@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { Provider } from "@/lib/api";
 
 import {
+  firstUsable,
   modelKey,
   modelOptions,
   needsSwitchConfirmation,
@@ -104,6 +105,22 @@ test("a message box shows the user's pick for this chat, else the task default w
   expect(pickedModel({ key: "t1", model: other }, "t1", options, def)).toEqual(other);
   expect(pickedModel(null, "t1", options, other)).toBeUndefined();
   expect(pickedModel(null, "t1", [], def)).toBeUndefined();
+});
+
+test("the first usable model of a fallback chain is kept with its effort", () => {
+  const options = modelOptions([express]);
+  const flash = { providerId: express.providerId, model: "gemini-2.5-flash" };
+  const off = {
+    providerId: express.providerId,
+    model: "gemini-2.5-pro",
+    reasoningEffort: "low" as const,
+  };
+  expect(firstUsable(options, [off, { ...flash, reasoningEffort: "high" }])).toEqual({
+    ...flash,
+    reasoningEffort: "high",
+  });
+  expect(firstUsable(options, [undefined, flash])).toEqual(flash);
+  expect(firstUsable(options, [off, undefined])).toBeUndefined();
 });
 
 describe("the reasoning effort of a message", () => {

@@ -84,6 +84,19 @@ describe("OpenAPI document", () => {
     ]);
   });
 
+  test("the run route documents its optional body: a message, or a plain run with a model", async () => {
+    const run = (await spec()).paths["/tasks/{taskId}/run"]!.post as unknown as {
+      requestBody: {
+        required: boolean;
+        content: Record<string, { schema: { anyOf: { title: string; properties: object }[] } }>;
+      };
+    };
+    expect(run.requestBody.required).toBe(false);
+    const shapes = run.requestBody.content["application/json"]!.schema.anyOf;
+    expect(shapes.map((shape) => shape.title)).toEqual(["Message", "Plain run"]);
+    expect(Object.keys(shapes[1]!.properties)).toEqual(["mode", "model"]);
+  });
+
   test("path parameters and the request body schemas come from the models", async () => {
     const { paths } = await spec();
     const create = paths["/tasks"]!.post as unknown as {

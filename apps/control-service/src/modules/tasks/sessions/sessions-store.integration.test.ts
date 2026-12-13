@@ -134,9 +134,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("sessions store", () => {
       expect(await service.pendingMessage(ref)).toBeUndefined();
       const model = { providerId: crypto.randomUUID(), model: "gemini-2.5-flash" };
       expect(await api.queueMessage(taskId, session.id, "with model", model)).toBe(true);
-      expect(await service.pendingModel(ref)).toEqual(model);
+      expect(await service.runModels(ref)).toEqual({ message: model, session: model });
       await api.clearMessage(taskId, session.id);
-      expect(await service.pendingModel(ref)).toBeUndefined();
+      expect(await service.runModels(ref)).toEqual({ session: model });
+      expect((await api.list(taskId))[0]?.model).toEqual(model);
+      expect((await api.get(taskId, session.id))?.model).toEqual(model);
     } finally {
       await service.deleteSession(ref);
       await firestore.terminate();

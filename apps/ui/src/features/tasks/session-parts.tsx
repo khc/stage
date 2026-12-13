@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CircleAlert,
   Clock3,
+  Cpu,
   FileText,
   Terminal,
   Upload,
@@ -32,7 +33,7 @@ import {
 import { Kbd } from "@/components/ui/kbd";
 import { Message, MessageContent, MessageFooter, MessageHeader } from "@/components/ui/message";
 import { Spinner } from "@/components/ui/spinner";
-import { ModelPicker } from "@/features/models/model-picker";
+import { ModelChoicePickers, useModelChoice } from "@/features/models/model-choice";
 import {
   api,
   formatBytes,
@@ -51,8 +52,8 @@ import {
   type SessionEvent,
   type SessionSummary,
 } from "@/lib/api";
-import { modelOptions, pickedModel, type ModelPick } from "@/lib/models";
-import { useProviders } from "@/lib/queries";
+import { modelKey, type ModelOption } from "@/lib/models";
+import { effortLabel } from "@/lib/reasoning-effort";
 import { cn } from "@/lib/utils";
 
 // Keeps the cached session in step with the live message stream.
@@ -152,6 +153,28 @@ export function RunHostBadge({
       label={label ?? host}
       systemId={host}
       title={quick ? "Quick run on the agent service" : "Workflow run as a Cloud Run job"}
+    />
+  );
+}
+
+// The model a session runs on, with its reasoning effort; nothing for a session without one.
+export function SessionModelBadge({
+  model,
+  options,
+}: {
+  model?: ModelRef;
+  options: ModelOption[];
+}) {
+  if (!model) return null;
+  const name =
+    options.find((option) => modelKey(option.ref) === modelKey(model))?.label ?? model.model;
+  const effort = model.reasoningEffort && effortLabel(model.reasoningEffort);
+  return (
+    <IdBadge
+      icon={<Cpu />}
+      label={effort ? `${name} · ${effort}` : name}
+      systemId={model.model}
+      title="The model this session runs on, with its reasoning effort"
     />
   );
 }
@@ -260,12 +283,14 @@ export function SessionComposer({
   running = false,
   disabled = false,
   disabledReason,
+  sessionModel,
   defaultModel,
   onStarted,
 }: {
   taskId: string;
   sessionId?: string;
-  // The task's default model; the picker starts on it.
+  // The model last chosen in the session; the pickers start on it, else on the task's default.
+  sessionModel?: ModelRef;
   defaultModel?: ModelRef;
   running?: boolean;
   disabled?: boolean;
@@ -275,9 +300,9 @@ export function SessionComposer({
   const client = useQueryClient();
   const textareaId = useId();
   const [message, setMessage] = useState("");
-  const [modelPick, setModelPick] = useState<ModelPick | null>(null);
-  const models = modelOptions(useProviders().data?.providers ?? []);
-  const model = pickedModel(modelPick, taskId, models, defaultModel);
+  // A pick belongs to the session it was made in, or to the task's next new session.
+  const choice = useModelChoice(sessionId ?? taskId, [sessionModel, defaultModel]);
+  const model = choice.ref;
   const send = useMutation({
     mutationFn: () =>
       sessionId
@@ -327,17 +352,12 @@ export function SessionComposer({
           }}
         />
         <InputGroupAddon align="block-end">
-          {models.length > 0 && (
-            <ModelPicker
-              compact
-              options={models}
-              value={model}
-              onChange={(next) => setModelPick({ key: taskId, model: next })}
-              // A session that exists already has messages.
-              hasHistory={!!sessionId}
-              disabled={blocked || send.isPending}
-            />
-          )}
+          <ModelChoicePickers
+            choice={choice}
+            // A session that exists already has messages.
+            hasHistory={!!sessionId}
+            disabled={blocked || send.isPending}
+          />
           <InputGroupButton
             type="submit"
             size="icon-sm"

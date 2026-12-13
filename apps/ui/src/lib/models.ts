@@ -38,6 +38,12 @@ export const modelKey = (ref: ModelRef) => JSON.stringify([ref.providerId, ref.m
 export const usableModel = (options: ModelOption[], ref?: ModelRef): ModelRef | undefined =>
   options.find((option) => sameModel(option.ref, ref))?.ref;
 
+// The first model of a fallback chain that is still offered, as saved: its effort is kept.
+export const firstUsable = (
+  options: ModelOption[],
+  refs: (ModelRef | undefined)[],
+): ModelRef | undefined => refs.find((ref) => !!usableModel(options, ref));
+
 // Changing the model of a session that already has messages re-sends the whole conversation to
 // another model, so the user is asked first.
 export const needsSwitchConfirmation = (hasHistory: boolean, current?: ModelRef, next?: ModelRef) =>

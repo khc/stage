@@ -85,7 +85,8 @@ export function PaneSectionHeader({
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {description && <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>}
       </div>
-      {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
+      {/* Never wider than the header, so an action row that wraps stays inside it. */}
+      {action && <div className="flex max-w-full shrink-0 items-center gap-1">{action}</div>}
     </div>
   );
 }

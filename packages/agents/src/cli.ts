@@ -23,37 +23,46 @@ export const createGetMessage =
       sessionId,
     });
 
-// The model queued with the next message of a session, if one was chosen for it.
-export type GetMessageModel = (sessionId: string) => Promise<ModelRef | undefined>;
+// The models of a session's next run: the one queued with its message, if one was chosen for it,
+// and the session's own, the last one chosen in it.
+export type SessionModels = { message?: ModelRef; session?: ModelRef };
+export type GetMessageModel = (sessionId: string) => Promise<SessionModels>;
 
 export const createGetMessageModel =
-  (sessions: Pick<FirestoreSessionService, "findOwner" | "pendingModel">): GetMessageModel =>
+  (sessions: Pick<FirestoreSessionService, "findOwner" | "runModels">): GetMessageModel =>
   async (sessionId) =>
-    sessions.pendingModel({
+    sessions.runModels({
       ...((await sessions.findOwner(sessionId)) ?? { appName, userId }),
       sessionId,
     });
 
-// The model of a run: the one chosen for the message, else the task's default, else none (the job
-// default). A message model that cannot be used fails the run; a task default that cannot be used is
-// skipped with a warning, since nobody chose it for this message.
+// The model of a run: the one chosen for the message, else the session's, else the task's default,
+// else none (the job default). A message model that cannot be used fails the run; a fallback that
+// cannot be used is skipped with a warning, since nobody chose it for this message.
 const modelFor = (
-  messageModel: ModelRef | undefined,
+  { message, session }: SessionModels,
   defaultModel: ModelRef | undefined,
   resolve: ResolveModel,
 ): ResolveRunModel | undefined => {
   // The model remembers its ref, so the delegation tools can pass it on.
   const resolveTagged = async (ref: ModelRef) => tagModelRef(await resolve(ref), ref);
-  if (messageModel) return () => resolveTagged(messageModel);
-  if (!defaultModel) return undefined;
+  if (message) return () => resolveTagged(message);
+  const fallbacks = [
+    { name: "the session's model", ref: session },
+    { name: "the task's default model", ref: defaultModel },
+  ].filter((f): f is { name: string; ref: ModelRef } => !!f.ref);
+  if (!fallbacks.length) return undefined;
   return async () => {
-    try {
-      return await resolveTagged(defaultModel);
-    } catch (err) {
-      if (!(err instanceof ModelUnavailableError)) throw err;
-      console.warn(`Skipping the task's default model: ${err.message}`);
-      return undefined;
+    for (const { name, ref } of fallbacks) {
+      try {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- a fallback is tried only when the one before it cannot be used
+        return await resolveTagged(ref);
+      } catch (err) {
+        if (!(err instanceof ModelUnavailableError)) throw err;
+        console.warn(`Skipping ${name}: ${err.message}`);
+      }
     }
+    return undefined;
   };
 };
 
@@ -67,7 +76,7 @@ export const runTask = async (
   run: RunAgent,
   getTask: GetTask,
   getMessage: GetMessage,
-  getMessageModel: GetMessageModel = async () => undefined,
+  getMessageModel: GetMessageModel = async () => ({}),
   resolveModel?: ResolveModel,
   signal?: AbortSignal,
 ): Promise<string> => {
@@ -79,8 +88,8 @@ export const runTask = async (
   const message = sessionId ? await getMessage(taskId, sessionId) : contract.prompt;
   if (!promptSchema.safeParse(message).success)
     throw new Error("No queued message to resume this session");
-  const messageModel = sessionId ? await getMessageModel(sessionId) : undefined;
-  const model = resolveModel && modelFor(messageModel, contract.defaultModel, resolveModel);
+  const models = sessionId ? await getMessageModel(sessionId) : {};
+  const model = resolveModel && modelFor(models, contract.defaultModel, resolveModel);
   const extra: [ResolveRunModel?, AbortSignal?] = signal ? [model, signal] : model ? [model] : [];
   return run(message!, taskId, sessionId, contract.agentName, ...extra);
 };
@@ -90,7 +99,7 @@ export const main = async (
   run: RunAgent,
   getTask: GetTask,
   getMessage: GetMessage,
-  getMessageModel: GetMessageModel = async () => undefined,
+  getMessageModel: GetMessageModel = async () => ({}),
   resolveModel?: ResolveModel,
 ): Promise<number> => {
   const id = taskIdSchema.safeParse(env.TASK_ID);
