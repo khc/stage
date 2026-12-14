@@ -5,6 +5,7 @@ import {
   Box,
   CheckCircle2,
   CircleAlert,
+  CircleStop,
   Clock3,
   Cpu,
   FileText,
@@ -14,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import { ReasoningTrace, ToolTrace, Trace } from "@/components/agent-trace";
 import { ConfirmDelete } from "@/components/confirm-delete";
@@ -130,6 +132,42 @@ export function RunBadge({ run }: { run?: RunState }) {
       {run.status === "failed" && <CircleAlert aria-hidden />}
       {label}
     </Badge>
+  );
+}
+
+// The kill switch of a run in progress: it is recorded as stopped at once and the agent aborts within seconds.
+export function StopRun({
+  taskId,
+  sessionId,
+  run,
+}: {
+  taskId: string;
+  sessionId: string;
+  run?: RunState;
+}) {
+  const client = useQueryClient();
+  const stop = useMutation({
+    mutationFn: () => api.stopRun(taskId, sessionId),
+    // Also after a 409: the run had already ended, and the refetch shows how.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["session", taskId, sessionId] });
+      void client.invalidateQueries({ queryKey: ["sessions", taskId] });
+    },
+    onSuccess: () => toast.success("Run stopped"),
+    onError: (err) => toast.error(err.message),
+  });
+  if (run?.status !== "running") return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="text-destructive"
+      disabled={stop.isPending}
+      onClick={() => stop.mutate()}
+    >
+      {stop.isPending ? <Spinner /> : <CircleStop />}
+      Stop
+    </Button>
   );
 }
 

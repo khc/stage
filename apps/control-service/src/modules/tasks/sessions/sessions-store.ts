@@ -49,6 +49,8 @@ export type SessionsStore = {
   // Records a failed run on a session whose run never started, so its event stream shows why. A session
   // another run holds is left alone.
   failRun: (taskId: string, sessionId: string, message: string, mode?: RunMode) => Promise<void>;
+  // Stops the session's live run; false when none is live, undefined when there is no such session.
+  stopRun: (taskId: string, sessionId: string) => Promise<boolean | undefined>;
 };
 
 const keyOf = (doc: { get: (field: string) => unknown }, sessionId: string) => ({
@@ -150,6 +152,10 @@ export const createSessionsStore = (firestore: Firestore): SessionsStore => {
         throw err;
       }
       await sessionService.finishRun(key, message);
+    },
+    async stopRun(taskId, sessionId) {
+      const doc = await find(taskId, sessionId);
+      return doc && sessionService.stopRun(keyOf(doc, sessionId));
     },
     async delete(taskId, sessionId) {
       const doc = await find(taskId, sessionId);

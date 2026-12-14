@@ -13,11 +13,16 @@ import { z } from "zod";
 import { createRoutedLlm } from "./model";
 import { currentParent, type ParentRef } from "./parent-ref";
 import { createRunAgent, createTaskAgent } from "./runtime";
+import { RunLostError } from "./session-service";
 import type { AgentSet } from "./spec";
 
 const reply = (text: string) => createEvent({ content: { role: "model", parts: [{ text }] } });
 
-const runs = () => ({ startRun: mock(async () => {}), finishRun: mock(async () => {}) });
+const runs = (stop?: AbortSignal) => ({
+  startRun: mock(async () => {}),
+  finishRun: mock(async () => {}),
+  runSignal: () => stop,
+});
 
 const setup = (runAsync: () => AsyncGenerator<ReturnType<typeof createEvent>>) => {
   const sessionService = {
@@ -374,6 +379,17 @@ test("forwards an abort signal to the runner and records the aborted run as fail
   );
   expect(runAsync).toHaveBeenCalledWith(expect.objectContaining({ abortSignal: signal }));
   expect(sessionService.finishRun).toHaveBeenCalledWith(expect.anything(), expect.any(String));
+});
+
+test("a stopped run aborts the runner and fails as stopped", async () => {
+  const stop = new AbortController();
+  stop.abort(new RunLostError());
+  const runAsync = mock(async function* (_request: unknown) {});
+  const sessionService = { createSession: mock(async () => ({ id: "s1" })), ...runs(stop.signal) };
+  const run = createTaskAgent({ sessionService, runAsync } as never);
+
+  await expect(run("hi")).rejects.toThrow("The run was stopped");
+  expect(runAsync).toHaveBeenCalledWith(expect.objectContaining({ abortSignal: stop.signal }));
 });
 
 test("passes no abort signal to the runner when none is given", async () => {

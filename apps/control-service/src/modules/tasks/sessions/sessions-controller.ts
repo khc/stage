@@ -83,6 +83,24 @@ export const sessionsController = ({ tasksService, sessionsService }: SessionsCo
         }),
       },
     )
+    .post(
+      "/:sessionId/stop",
+      async ({ task, params, status }) => {
+        const result = await sessionsService.stop(task.taskId, params.sessionId);
+        if (result === "stopped") return status(204, undefined);
+        return status(result === "session_not_found" ? 404 : 409, { error: result });
+      },
+      {
+        params: SessionsModel.params,
+        ...doc(tag, "Stop the run in progress of a session", {
+          204: "Stopped: the run is recorded as failed with the error `Stopped by the user`, and the agent aborts within seconds.",
+          400: errors.invalid,
+          404: "No such task or session (`task_not_found`, `session_not_found`).",
+          409: "The session has no run in progress (`run_not_in_progress`).",
+          502: errors.dependency,
+        }),
+      },
+    )
     .get(
       "/:sessionId/messages",
       async function* ({ task, params, request, status }) {

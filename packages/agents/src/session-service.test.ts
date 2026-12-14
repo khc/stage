@@ -4,6 +4,7 @@ import {
   FirestoreSessionService,
   MessageQueuedError,
   RunInProgressError,
+  STOPPED_ERROR,
   runFields,
   runState,
   toSessionName,
@@ -187,6 +188,36 @@ describe("run lease heartbeat", () => {
     expect(fields.runStatus).toBe("running");
     expect(fields.runId).toBe("other");
     spy.mockRestore();
+  });
+
+  test("stopRun ends a live run, and the run that held the session aborts and cannot end it", async () => {
+    const fields: Record<string, unknown> = {};
+    const { db } = fakeDb(fields);
+    const service = new FirestoreSessionService(db, 1_000, 5);
+    await service.startRun(key);
+    const signal = service.runSignal(key.sessionId)!;
+    expect(signal.aborted).toBe(false);
+    expect(await new FirestoreSessionService(db).stopRun(key, 2_000)).toBe(true);
+    expect(fields).toMatchObject({
+      runId: null,
+      runStatus: "failed",
+      runEndedAt: 2_000,
+      runError: STOPPED_ERROR,
+      runLeaseUntil: 0,
+    });
+    await sleep(30);
+    expect(signal.aborted).toBe(true);
+    const spy = spyOn(console, "error").mockImplementation(() => {});
+    await service.finishRun(key, "aborted");
+    spy.mockRestore();
+    expect(fields.runError).toBe(STOPPED_ERROR);
+  });
+
+  test("stopRun leaves a session with no live run alone", async () => {
+    const fields: Record<string, unknown> = { runStatus: "succeeded", runLeaseUntil: 0 };
+    const { db, updates } = fakeDb(fields);
+    expect(await new FirestoreSessionService(db).stopRun(key)).toBe(false);
+    expect(updates).toEqual([]);
   });
 
   test("finishRun keeps only the first line of the error, trimmed", async () => {

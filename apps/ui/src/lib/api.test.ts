@@ -326,6 +326,15 @@ describe("streamAgUi", () => {
   });
 });
 
+test("stopping a session's run sends POST to its stop path and accepts 204", async () => {
+  const { api, calls } = replyingEmpty();
+  expect(await api.stopRun("task-1", "s/1")).toBeUndefined();
+  expect(calls[0]).toMatchObject({
+    url: "http://localhost/tasks/task-1/sessions/s%2F1/stop",
+    method: "POST",
+  });
+});
+
 test("deleting a session sends DELETE to the encoded path and accepts 204", async () => {
   const { api, calls } = replyingEmpty();
   expect(await api.deleteSession("task-1", "s/1")).toBeUndefined();

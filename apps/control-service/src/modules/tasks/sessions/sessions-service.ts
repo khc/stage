@@ -32,6 +32,12 @@ export type SessionsService = {
   stats: (taskId: string, sessionId: string) => Promise<SessionStats | undefined>;
   // False when there was no such session in the task.
   delete: (taskId: string, sessionId: string) => Promise<boolean>;
+  // Stops the session's run in progress, wherever it runs: it is recorded as stopped at once, and
+  // the run aborts within seconds.
+  stop: (
+    taskId: string,
+    sessionId: string,
+  ) => Promise<"stopped" | "run_not_in_progress" | "session_not_found">;
   // The events of a session: the stored ones first, then the live ones, each id once, until
   // the signal aborts. `idleMs` sets how often "idle" is reported.
   messages: (
@@ -170,6 +176,12 @@ export const createSessionsService = ({
       }),
     delete: (taskId, sessionId) =>
       guard("session_error", () => sessionsStore.delete(taskId, sessionId)),
+    stop: (taskId, sessionId) =>
+      guard("session_error", async () => {
+        const stopped = await sessionsStore.stopRun(taskId, sessionId);
+        if (stopped === undefined) return "session_not_found";
+        return stopped ? "stopped" : "run_not_in_progress";
+      }),
     messages,
     agUi,
   };

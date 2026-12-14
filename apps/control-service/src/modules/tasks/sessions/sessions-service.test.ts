@@ -381,3 +381,18 @@ describe("sessions service agUi", () => {
     expect(result.status).toBe("ok");
   });
 });
+
+describe("sessions service stop", () => {
+  test("maps the store's answer to a status", async () => {
+    for (const [stopped, status] of [
+      [true, "stopped"],
+      [false, "run_not_in_progress"],
+      [undefined, "session_not_found"],
+    ] as const) {
+      const service = createSessionsService({
+        sessionsStore: { stopRun: async () => stopped } as unknown as SessionsStore,
+      });
+      expect(await service.stop("t", "s1")).toBe(status);
+    }
+  });
+});

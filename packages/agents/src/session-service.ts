@@ -21,8 +21,17 @@ import { runModeSchema, type RunMode } from "./run-mode";
 // A run holds the session until its lease lapses; every persisted event renews it.
 export const RUN_LEASE_MS = 10 * 60_000;
 const MAX_RUN_ERROR = 200;
-// The run this instance holds on a session: its id fences every write, its timer renews the lease.
-type HeldRun = { runId: string; timer?: ReturnType<typeof setInterval>; lost?: boolean };
+// The error a run stopped by a person is recorded with.
+export const STOPPED_ERROR = "Stopped by the user";
+// The run this instance holds on a session: its id fences every write, its timer renews the lease,
+// its watch notices a stop between writes, and `stop` aborts the run once it lost the session.
+type HeldRun = {
+  runId: string;
+  stop: AbortController;
+  timer?: ReturnType<typeof setInterval>;
+  watch?: ReturnType<typeof setInterval>;
+  lost?: boolean;
+};
 // A queued message blocks another one only this long: later it belongs to a job that never started.
 const PENDING_TTL_MS = 60_000;
 
@@ -129,11 +138,13 @@ export class FirestoreSessionService extends BaseSessionService {
 
   private readonly db: Firestore;
   private readonly heartbeatMs: number;
+  private readonly stopCheckMs: number;
 
-  constructor(db: Firestore, heartbeatMs = RUN_LEASE_MS / 3) {
+  constructor(db: Firestore, heartbeatMs = RUN_LEASE_MS / 3, stopCheckMs = 5_000) {
     super();
     this.db = db;
     this.heartbeatMs = heartbeatMs;
+    this.stopCheckMs = stopCheckMs;
   }
 
   private ref({ appName, userId, sessionId }: CompositeSessionKey) {
@@ -330,8 +341,18 @@ export class FirestoreSessionService extends BaseSessionService {
   // Takes the session for one run. Fails when another run holds a live lease,
   // so two executions never append to the same session at once.
   private release(sessionId: string) {
-    clearInterval(this.leased.get(sessionId)?.timer);
+    const held = this.leased.get(sessionId);
+    clearInterval(held?.timer);
+    clearInterval(held?.watch);
     this.leased.delete(sessionId);
+  }
+
+  // Kept in the map, marked lost, so later writes and finishRun stay refused; the run is aborted.
+  private lose(held: HeldRun) {
+    clearInterval(held.timer);
+    clearInterval(held.watch);
+    held.lost = true;
+    held.stop.abort(new RunLostError());
   }
 
   // Runs a write inside a transaction that first checks this run still owns the
@@ -350,11 +371,7 @@ export class FirestoreSessionService extends BaseSessionService {
         write(tx, ref);
       });
     } catch (err) {
-      if (err instanceof RunLostError) {
-        // Kept in the map, marked lost, so later writes and finishRun stay refused.
-        clearInterval(held.timer);
-        held.lost = true;
-      }
+      if (err instanceof RunLostError) this.lose(held);
       throw err;
     }
   }
@@ -380,14 +397,47 @@ export class FirestoreSessionService extends BaseSessionService {
       });
     });
     this.release(key.sessionId);
-    const held: HeldRun = { runId };
+    const held: HeldRun = { runId, stop: new AbortController() };
     held.timer = setInterval(() => {
       this.fenced(key, held, (tx, sessionRef) =>
         tx.update(sessionRef, { runLeaseUntil: Date.now() + RUN_LEASE_MS }),
       ).catch((err) => console.error("Failed to renew the run lease", err));
     }, this.heartbeatMs);
     held.timer.unref();
+    // A stop between writes (a long model call) is noticed by reading the run id, not on the next write.
+    const checkStop = async () => {
+      const snapshot = await ref.get();
+      if (!held.lost && snapshot.get("runId") !== runId) this.lose(held);
+    };
+    held.watch = setInterval(() => {
+      checkStop().catch((err) => console.error("Failed to check the run for a stop", err));
+    }, this.stopCheckMs);
+    held.watch.unref();
     this.leased.set(key.sessionId, held);
+  }
+
+  // Aborts when this instance's run on the session is stopped or taken over; undefined with no run.
+  runSignal(sessionId: string): AbortSignal | undefined {
+    return this.leased.get(sessionId)?.stop.signal;
+  }
+
+  // Stops the live run of a session, from anywhere: the run is recorded as stopped and its id is
+  // revoked, so the run that held the session loses it, aborts and cannot record its end. False when
+  // no run is live.
+  async stopRun(key: CompositeSessionKey, now = Date.now()): Promise<boolean> {
+    const ref = this.ref(key);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists || !isLive(runFields(snapshot), now)) return false;
+      tx.update(ref, {
+        runId: null,
+        runStatus: "failed",
+        runEndedAt: now,
+        runError: STOPPED_ERROR,
+        runLeaseUntil: 0,
+      });
+      return true;
+    });
   }
 
   async finishRun(key: CompositeSessionKey, error?: string, now = Date.now()): Promise<void> {

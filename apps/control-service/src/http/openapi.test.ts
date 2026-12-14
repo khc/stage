@@ -36,6 +36,7 @@ const documented = {
   "/tasks/{taskId}/sessions": ["get"],
   "/tasks/{taskId}/sessions/{sessionId}": ["delete", "get"],
   "/tasks/{taskId}/sessions/{sessionId}/stats": ["get"],
+  "/tasks/{taskId}/sessions/{sessionId}/stop": ["post"],
   "/tasks/{taskId}/sessions/{sessionId}/ag-ui": ["get"],
   "/tasks/{taskId}/sessions/{sessionId}/messages": ["get"],
   "/events": ["get"],

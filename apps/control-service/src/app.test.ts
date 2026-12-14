@@ -55,6 +55,8 @@ const sessionsService = (overrides: Partial<SessionsService> = {}): SessionsServ
         }
       : undefined,
   delete: async (taskId, id) => taskId === task.taskId && id === "s1",
+  stop: async (taskId, id) =>
+    taskId === task.taskId && id === "s1" ? "stopped" : "session_not_found",
   messages: async (taskId, id) =>
     taskId === task.taskId && id === "s1"
       ? {
@@ -514,6 +516,23 @@ describe("sessions of a task", () => {
     expect(await ok.text()).toBe("");
     const missing = await call(appWith(), `${base}/nope`, { method: "DELETE" });
     expect(missing).toEqual({ status: 404, body: { error: "session_not_found" } });
+  });
+
+  test("POST stop answers 204, 404 for a missing session and 409 with no run in progress", async () => {
+    const stop = (app: ReturnType<typeof createApp>, id: string) =>
+      app.handle(new Request(`http://localhost${base}/${id}/stop`, { method: "POST" }));
+    const ok = await stop(appWith(), "s1");
+    expect(ok.status).toBe(204);
+    expect(await ok.text()).toBe("");
+    expect(await call(appWith(), `${base}/nope/stop`, { method: "POST" })).toEqual({
+      status: 404,
+      body: { error: "session_not_found" },
+    });
+    const idle = appWith({}, { stop: async () => "run_not_in_progress" });
+    expect(await call(idle, `${base}/s1/stop`, { method: "POST" })).toEqual({
+      status: 409,
+      body: { error: "run_not_in_progress" },
+    });
   });
 
   test.each(["/tasks/not-a-uuid/sessions", `/tasks/not-a-uuid/sessions/s1`])(

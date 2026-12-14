@@ -190,6 +190,9 @@ export const createApi = (baseUrl: string, fetcher?: typeof fetch) => {
     deleteTask: (id: string) => unwrapVoid(task(id).delete()),
     deleteSession: (taskId: string, sessionId: string) =>
       unwrapVoid(session(taskId, sessionId).delete()),
+    // Stops the session's run in progress; it is recorded as failed, stopped by the user.
+    stopRun: (taskId: string, sessionId: string) =>
+      unwrapVoid(session(taskId, sessionId).stop.post()),
     documents: (id: string) => unwrap(task(id).documents.get()),
     uploadDocument: (id: string, file: File) => unwrap(task(id).documents.post({ file })),
     deleteDocument: (id: string, documentId: string) =>

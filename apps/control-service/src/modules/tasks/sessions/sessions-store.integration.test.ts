@@ -171,6 +171,34 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("sessions store", () => {
     }
   });
 
+  test("stopRun stops a live run, which then aborts and cannot record its end", async () => {
+    const firestore = new Firestore();
+    const service = new FirestoreSessionService(firestore, 60_000, 20);
+    const api = createSessionsStore(firestore);
+    const key = { appName: `test-${crypto.randomUUID()}`, userId: "user" };
+    const taskId = crypto.randomUUID();
+    const session = await service.createSession({ ...key, taskId });
+    const ref = { ...key, sessionId: session.id };
+    try {
+      expect(await api.stopRun(taskId, session.id)).toBe(false);
+      await service.startRun(ref);
+      const signal = service.runSignal(session.id)!;
+      expect(await api.stopRun(crypto.randomUUID(), session.id)).toBeUndefined();
+      expect(await api.stopRun(taskId, session.id)).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(signal.aborted).toBe(true);
+      await service.finishRun(ref, "aborted");
+      expect((await api.get(taskId, session.id))?.run).toMatchObject({
+        status: "failed",
+        error: "Stopped by the user",
+      });
+      expect(await api.stopRun(taskId, session.id)).toBe(false);
+    } finally {
+      await service.deleteSession(ref);
+      await firestore.terminate();
+    }
+  });
+
   test("creates a session owned by the task under the runtime owner", async () => {
     const firestore = new Firestore();
     const api = createSessionsStore(firestore);

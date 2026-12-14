@@ -10,16 +10,16 @@ The [data model reference](data-models.md) describes the request bodies, respons
 
 ## Routes
 
-| Group                               | Routes                                                                                                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Tasks](#tasks)                     | `POST /tasks`, `GET /tasks`, `GET /tasks/:taskId`, `PATCH /tasks/:taskId`, `DELETE /tasks/:taskId`, `POST /tasks/:taskId/run`                                       |
-| [Sessions](#sessions)               | `GET /tasks/:taskId/sessions`, `GET .../:sessionId`, `GET .../:sessionId/stats`, `GET .../:sessionId/messages`, `GET .../:sessionId/ag-ui`, `DELETE .../:sessionId` |
-| [Documents](#documents)             | `GET`, `POST /tasks/:taskId/documents`, `GET`, `DELETE .../:documentId`                                                                                             |
-| [Jobs and agents](#jobs-and-agents) | `GET /jobs`, `GET /jobs/:jobName/agents`, `GET /jobs/:jobName/agents/:agentName/card`, `POST /jobs/:jobName/register`                                               |
-| [Providers](#providers)             | `GET`, `POST /providers`, `GET`, `PATCH`, `DELETE /providers/:providerId`, `POST /providers/models`                                                                 |
-| [Events](#events)                   | `GET /events`, `GET /tasks/:taskId/sessions/:sessionId/messages`, `GET /tasks/:taskId/sessions/:sessionId/ag-ui`                                                    |
-| [A2A](agents.md#a2a-gateway)        | `GET /a2a/:job/:agent/.well-known/agent-card.json`, `POST /a2a/:job/:agent`                                                                                         |
-| Health                              | `GET /health`                                                                                                                                                       |
+| Group                               | Routes                                                                                                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Tasks](#tasks)                     | `POST /tasks`, `GET /tasks`, `GET /tasks/:taskId`, `PATCH /tasks/:taskId`, `DELETE /tasks/:taskId`, `POST /tasks/:taskId/run`                                                                   |
+| [Sessions](#sessions)               | `GET /tasks/:taskId/sessions`, `GET .../:sessionId`, `GET .../:sessionId/stats`, `GET .../:sessionId/messages`, `GET .../:sessionId/ag-ui`, `POST .../:sessionId/stop`, `DELETE .../:sessionId` |
+| [Documents](#documents)             | `GET`, `POST /tasks/:taskId/documents`, `GET`, `DELETE .../:documentId`                                                                                                                         |
+| [Jobs and agents](#jobs-and-agents) | `GET /jobs`, `GET /jobs/:jobName/agents`, `GET /jobs/:jobName/agents/:agentName/card`, `POST /jobs/:jobName/register`                                                                           |
+| [Providers](#providers)             | `GET`, `POST /providers`, `GET`, `PATCH`, `DELETE /providers/:providerId`, `POST /providers/models`                                                                                             |
+| [Events](#events)                   | `GET /events`, `GET /tasks/:taskId/sessions/:sessionId/messages`, `GET /tasks/:taskId/sessions/:sessionId/ag-ui`                                                                                |
+| [A2A](agents.md#a2a-gateway)        | `GET /a2a/:job/:agent/.well-known/agent-card.json`, `POST /a2a/:job/:agent`                                                                                                                     |
+| Health                              | `GET /health`                                                                                                                                                                                   |
 
 ## Tasks
 
@@ -106,12 +106,13 @@ If Cloud Run rejects the job, the service clears the queued message.
 
 A session is one conversation of a task: the ADK state and its ordered events. Each job execution creates one, linked to its task by `taskId`. Older sessions without a `taskId` do not appear.
 
-| Request                                  | Success                     | Notes                                                                                                       |
-| ---------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `GET /tasks/:taskId/sessions`            | `200 { "sessions": [...] }` | Summaries: `id`, `taskId`, `appName`, `userId`, `lastUpdateTime`, and the run state. No events. Unpaginated |
-| `GET /tasks/:taskId/sessions/:sessionId` | `200` the full session      | `state`, ordered `events` and the `run` state                                                               |
-| `GET .../:sessionId/stats`               | `200` usage totals          | See below                                                                                                   |
-| `DELETE .../:sessionId`                  | `204`                       | Removes the session and its events. Open streams stay open                                                  |
+| Request                                  | Success                     | Notes                                                                                                                                                                                     |
+| ---------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /tasks/:taskId/sessions`            | `200 { "sessions": [...] }` | Summaries: `id`, `taskId`, `appName`, `userId`, `lastUpdateTime`, and the run state. No events. Unpaginated                                                                               |
+| `GET /tasks/:taskId/sessions/:sessionId` | `200` the full session      | `state`, ordered `events` and the `run` state                                                                                                                                             |
+| `GET .../:sessionId/stats`               | `200` usage totals          | See below                                                                                                                                                                                 |
+| `POST .../:sessionId/stop`               | `204`                       | Stops the run in progress, quick or workflow: it reads as `failed` with `Stopped by the user` at once, and the agent aborts within seconds. `409 run_not_in_progress` when no run is live |
+| `DELETE .../:sessionId`                  | `204`                       | Removes the session and its events. Open streams stay open                                                                                                                                |
 
 Errors: `400` invalid ids, `404 task_not_found` or `session_not_found` (also for a session of another task), `502 session_error`.
 

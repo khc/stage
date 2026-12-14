@@ -104,6 +104,7 @@ test("the app publishes task create, run and delete events", async () => {
       queueMessage: async () => true,
       clearMessage: async () => {},
       failRun: async () => {},
+      stopRun: async () => undefined,
     },
   });
   const app = createApp({

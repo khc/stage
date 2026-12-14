@@ -72,9 +72,10 @@ import {
   PromptPreview,
   RunBadge,
   RunHostBadge,
-  SessionModelBadge,
   SessionComposer,
+  SessionModelBadge,
   SessionStatsBar,
+  StopRun,
   StructuredInputNotice,
   TaskDocuments,
   freeTextInputHint,
@@ -371,6 +372,7 @@ function TaskDetails({ taskId, sessionId }: { taskId: string; sessionId: string 
                           label={job ? jobLabel(job) : undefined}
                         />
                       )}
+                      <StopRun taskId={taskId} sessionId={detail.data.id} run={detail.data.run} />
                       <DeleteSession
                         taskId={taskId}
                         sessionId={detail.data.id}

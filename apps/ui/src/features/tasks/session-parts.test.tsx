@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { AgentInfo, SessionEvent } from "@/lib/api";
+import { renderWithApp } from "@/test-utils";
 
 import {
   EventCard,
@@ -12,6 +13,7 @@ import {
   RunHostBadge,
   SessionComposer,
   SessionModelBadge,
+  StopRun,
   StructuredInputNotice,
   TaskDocuments,
   freeTextInputHint,
@@ -361,4 +363,15 @@ test("a document row shows its size after the content type, and only the type wh
   );
   expect(html).toContain("application/pdf · 1.5 KB");
   expect(html).toContain(">application/pdf<");
+});
+
+test("StopRun offers Stop only while the run is in progress", async () => {
+  const running = await renderWithApp(
+    <StopRun taskId="t1" sessionId="s1" run={{ status: "running", startedAt: 1 }} />,
+  );
+  expect(running).toContain("Stop");
+  const ended = await renderWithApp(
+    <StopRun taskId="t1" sessionId="s1" run={{ status: "failed", startedAt: 1 }} />,
+  );
+  expect(ended).not.toContain("Stop");
 });

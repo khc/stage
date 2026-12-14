@@ -6,7 +6,7 @@ import { publisherFromEnv, type PublishEvent } from "./event-publisher";
 import { runWithModel } from "./model";
 import { parentRefSchema, runWithParent } from "./parent-ref";
 import type { RunMode } from "./run-mode";
-import { FirestoreSessionService, toSessionName } from "./session-service";
+import { FirestoreSessionService, RunLostError, toSessionName } from "./session-service";
 import { checkInput, type AgentSet } from "./spec";
 
 // Finds the model the run uses; called once the run has started, so a model that cannot be used
@@ -25,7 +25,7 @@ export type RunAgent = (
 type RunnerLike = Pick<Runner, "runAsync"> & {
   sessionService: Pick<
     FirestoreSessionService,
-    "createSession" | "getSession" | "startRun" | "finishRun"
+    "createSession" | "getSession" | "startRun" | "finishRun" | "runSignal"
   >;
 };
 
@@ -73,7 +73,9 @@ const runSession = async (
   if (!reply)
     throw new Error(
       abortSignal?.aborted
-        ? "The run was stopped at its time budget"
+        ? abortSignal.reason instanceof RunLostError
+          ? "The run was stopped"
+          : "The run was stopped at its time budget"
         : "Agent returned no final response",
     );
   return reply;
@@ -108,12 +110,16 @@ export const createTaskAgent =
       "gen_ai.conversation.id": session.id,
     });
     await runner.sessionService.startRun(key, { mode });
+    // A stop (or another run taking the session over) aborts the run as the time budget does.
+    const stopped = runner.sessionService.runSignal(session.id);
+    const signal =
+      stopped && abortSignal ? AbortSignal.any([abortSignal, stopped]) : (stopped ?? abortSignal);
     let reply: string;
     try {
       const llm = await resolveModel?.();
       const parent = parentRefSchema.safeParse({ taskId, sessionId: session.id });
       const runSessionOnce = () =>
-        runSession(runner, owner, session.id, message, taskId, publish, abortSignal);
+        runSession(runner, owner, session.id, message, taskId, publish, signal);
       const run = () =>
         parent.success ? runWithParent(parent.data, runSessionOnce) : runSessionOnce();
       reply = await (llm ? runWithModel(llm, run) : run());

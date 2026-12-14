@@ -270,6 +270,7 @@ test("sends the parent reference through the runtime when TASK_ID is absent from
     getSession: async () => Object.assign(session, { taskId }),
     startRun: async () => {},
     finishRun: async () => {},
+    runSignal: () => undefined,
   });
   const run = createTaskAgent(
     { sessionService, runAsync: runner.runAsync.bind(runner) } as never,
