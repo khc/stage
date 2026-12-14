@@ -1,14 +1,14 @@
 import { ArrowUpRight, Brain, Check, CircleAlert, Globe, Workflow, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { Markdown } from "@/components/markdown";
-import { Overline } from "@/components/states";
+import { Markdown } from "@stage/ui/blocks/markdown";
+import { Overline } from "@stage/ui/blocks/states";
 import {
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
-} from "@/components/ui/code-block";
+} from "@stage/ui/components/code-block";
 import {
   Trace,
   TraceCollapsible,
@@ -18,7 +18,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from "@/components/ui/trace";
+} from "@stage/ui/components/trace";
 import { parseJsonObject } from "@/lib/api";
 import { toolError, webSources } from "@/lib/tool-result";
 

@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, History, Plus } from "lucide-react";
 
-import { IdBadge } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { IdBadge } from "@stage/ui/blocks/states";
+import { Button } from "@stage/ui/components/button";
 import { api, taskTitle } from "@/lib/api";
 import { requestNewChat, useNav } from "@/lib/nav";
 

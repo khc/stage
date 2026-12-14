@@ -1,7 +1,7 @@
 import { Brain } from "lucide-react";
 
-import { PillSelectTrigger } from "@/components/pill-select-trigger";
-import { Select, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+import { PillSelectTrigger } from "@stage/ui/blocks/pill-select-trigger";
+import { Select, SelectContent, SelectItem, SelectValue } from "@stage/ui/components/select";
 import { EFFORT_CHOICES, type Effort } from "@/lib/reasoning-effort";
 
 const DEFAULT = "default";

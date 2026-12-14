@@ -10,8 +10,8 @@ import {
 import { useMemo } from "react";
 import { z } from "zod/v3";
 
-import { ariaSort, features, SortHeader, type DataTableFeatures } from "@/components/data-table";
-import { Button } from "@/components/ui/button";
+import { ariaSort, features, SortHeader, type DataTableFeatures } from "@stage/ui/blocks/data-table";
+import { Button } from "@stage/ui/components/button";
 import {
   Table,
   TableBody,
@@ -20,7 +20,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@stage/ui/components/table";
 
 import { weightStyle } from "./a2ui-shadcn";
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog } from "@stage/ui/components/dialog";
 import type { Provider } from "@/lib/api";
 import { renderWithApp } from "@/test-utils";
 

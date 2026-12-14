@@ -3,9 +3,9 @@ import { KeyRound, Plus, RefreshCw, Save, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import { ErrorBox } from "@/components/states";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ErrorBox } from "@stage/ui/blocks/states";
+import { Button } from "@stage/ui/components/button";
+import { Checkbox } from "@stage/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -13,17 +13,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@stage/ui/components/dialog";
+import { Input } from "@stage/ui/components/input";
+import { Label } from "@stage/ui/components/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
+} from "@stage/ui/components/select";
+import { Spinner } from "@stage/ui/components/spinner";
 import { api, type Provider, type ProviderKind } from "@/lib/api";
 import { EFFORT_CHOICES, type Effort } from "@/lib/reasoning-effort";
 

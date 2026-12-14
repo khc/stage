@@ -21,15 +21,15 @@ import {
   TablePagination,
   tableCard,
   type DataTableFeatures,
-} from "@/components/data-table";
-import { SearchInput } from "@/components/search-input";
-import { Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
-import { LayerFooter } from "@/components/surface";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { Spinner } from "@/components/ui/spinner";
+} from "@stage/ui/blocks/data-table";
+import { SearchInput } from "@stage/ui/blocks/search-input";
+import { Empty, ErrorBox, IdBadge, Loading } from "@stage/ui/blocks/states";
+import { LayerFooter } from "@stage/ui/blocks/surface";
+import { Badge } from "@stage/ui/components/badge";
+import { Button } from "@stage/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@stage/ui/components/card";
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@stage/ui/components/item";
+import { Spinner } from "@stage/ui/components/spinner";
 import {
   Table,
   TableBody,
@@ -37,7 +37,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@stage/ui/components/table";
 import { agentLabel, jobLabel, shortJobName, taskTitle } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { usePlatformLive } from "@/lib/platform-events";

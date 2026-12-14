@@ -1,7 +1,7 @@
 import { Cpu } from "lucide-react";
 import { Fragment, useState } from "react";
 
-import { PillSelectTrigger } from "@/components/pill-select-trigger";
+import { PillSelectTrigger } from "@stage/ui/blocks/pill-select-trigger";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@stage/ui/components/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -21,11 +21,11 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@stage/ui/components/select";
 import type { ModelRef } from "@/lib/api";
 import { modelKey, needsSwitchConfirmation, type ModelOption } from "@/lib/models";
 import { groupOptions } from "@/lib/select-groups";
-import { cn } from "@/lib/utils";
+import { cn } from "@stage/ui/utils";
 
 const NONE = "__none";
 

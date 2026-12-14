@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { JsonView } from "@/components/json-view";
+import { JsonView } from "@stage/ui/blocks/json-view";
 import {
   PaneHeader,
   PaneSectionHeader,
@@ -27,9 +27,9 @@ import {
   PaneTabsList,
   TabCount,
   paneBody,
-} from "@/components/pane";
-import { ResizableSheetContent } from "@/components/resizable-sheet";
-import { CopyButton, Empty, ErrorBox, IdBadge, IdLine, Loading } from "@/components/states";
+} from "@stage/ui/blocks/pane";
+import { ResizableSheetContent } from "@stage/ui/blocks/resizable-sheet";
+import { CopyButton, Empty, ErrorBox, IdBadge, IdLine, Loading } from "@stage/ui/blocks/states";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -38,16 +38,16 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+} from "@stage/ui/components/alert-dialog";
+import { Badge } from "@stage/ui/components/badge";
+import { Button } from "@stage/ui/components/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@stage/ui/components/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@stage/ui/components/dropdown-menu";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -55,10 +55,10 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
-} from "@/components/ui/message-scroller";
-import { Sheet } from "@/components/ui/sheet";
-import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+} from "@stage/ui/components/message-scroller";
+import { Sheet } from "@stage/ui/components/sheet";
+import { Spinner } from "@stage/ui/components/spinner";
+import { Tabs, TabsContent } from "@stage/ui/components/tabs";
 import { ModelChoicePickers, useModelChoice } from "@/features/models/model-choice";
 import { agentLabel, api, formatTime, jobLabel, shortJobName, taskTitle, timeAgo } from "@/lib/api";
 import { useNav } from "@/lib/nav";

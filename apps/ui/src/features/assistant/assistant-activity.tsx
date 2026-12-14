@@ -9,8 +9,8 @@ import {
   ToolTrace,
   Trace,
 } from "@/components/agent-trace";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@stage/ui/components/alert";
+import { Button } from "@stage/ui/components/button";
 
 import {
   parseDelegation,

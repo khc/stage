@@ -18,23 +18,23 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { ReasoningTrace, ToolTrace, Trace } from "@/components/agent-trace";
-import { ConfirmDelete } from "@/components/confirm-delete";
-import { JsonView } from "@/components/json-view";
-import { Markdown } from "@/components/markdown";
-import { PaneSectionHeader } from "@/components/pane";
-import { CopyButton, Empty, ErrorBox, IdBadge, Loading, Overline } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
-import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Button } from "@/components/ui/button";
+import { ConfirmDelete } from "@stage/ui/blocks/confirm-delete";
+import { JsonView } from "@stage/ui/blocks/json-view";
+import { Markdown } from "@stage/ui/blocks/markdown";
+import { PaneSectionHeader } from "@stage/ui/blocks/pane";
+import { CopyButton, Empty, ErrorBox, IdBadge, Loading, Overline } from "@stage/ui/blocks/states";
+import { Badge } from "@stage/ui/components/badge";
+import { Bubble, BubbleContent } from "@stage/ui/components/bubble";
+import { Button } from "@stage/ui/components/button";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-} from "@/components/ui/input-group";
-import { Kbd } from "@/components/ui/kbd";
-import { Message, MessageContent, MessageFooter, MessageHeader } from "@/components/ui/message";
-import { Spinner } from "@/components/ui/spinner";
+} from "@stage/ui/components/input-group";
+import { Kbd } from "@stage/ui/components/kbd";
+import { Message, MessageContent, MessageFooter, MessageHeader } from "@stage/ui/components/message";
+import { Spinner } from "@stage/ui/components/spinner";
 import { ModelChoicePickers, useModelChoice } from "@/features/models/model-choice";
 import {
   api,
@@ -56,7 +56,7 @@ import {
 } from "@/lib/api";
 import { modelKey, type ModelOption } from "@/lib/models";
 import { effortLabel } from "@/lib/reasoning-effort";
-import { cn } from "@/lib/utils";
+import { cn } from "@stage/ui/utils";
 
 // Keeps the cached session in step with the live message stream.
 export function useSessionStream(taskId: string, sessionId: string | null) {

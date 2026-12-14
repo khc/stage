@@ -26,11 +26,11 @@ import {
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 
 import { AppSidebar } from "@/components/app-sidebar";
-import { surface } from "@/components/surface";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
+import { surface } from "@stage/ui/blocks/surface";
+import { Button } from "@stage/ui/components/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@stage/ui/components/card";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@stage/ui/components/sidebar";
+import { Toaster } from "@stage/ui/components/sonner";
 import { AssistantCrumb, AssistantHeaderActions } from "@/features/assistant/assistant-header";
 import { AssistantPage } from "@/features/assistant/assistant-page";
 import { ConversationsSheet } from "@/features/assistant/conversations-sheet";

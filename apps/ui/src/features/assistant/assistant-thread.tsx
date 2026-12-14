@@ -4,20 +4,20 @@ import { CircleAlert, Workflow } from "lucide-react";
 import { useMemo } from "react";
 
 import { Trace, WorkingLine } from "@/components/agent-trace";
-import { Markdown } from "@/components/markdown";
+import { Markdown } from "@stage/ui/blocks/markdown";
 import { StageWordmark } from "@/components/stage-wordmark";
-import { CopyButton } from "@/components/states";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Button } from "@/components/ui/button";
+import { CopyButton } from "@stage/ui/blocks/states";
+import { Alert, AlertDescription, AlertTitle } from "@stage/ui/components/alert";
+import { Bubble, BubbleContent } from "@stage/ui/components/bubble";
+import { Button } from "@stage/ui/components/button";
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
-} from "@/components/ui/empty";
-import { Message, MessageContent } from "@/components/ui/message";
+} from "@stage/ui/components/empty";
+import { Message, MessageContent } from "@stage/ui/components/message";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -25,11 +25,11 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
-} from "@/components/ui/message-scroller";
-import { Spinner } from "@/components/ui/spinner";
+} from "@stage/ui/components/message-scroller";
+import { Spinner } from "@stage/ui/components/spinner";
 import { OutputText } from "@/features/tasks/session-parts";
 import { parseJsonObject, type AgentInfo } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn } from "@stage/ui/utils";
 
 import { LazyA2uiSurfaces } from "./assistant-a2ui-lazy";
 import { Activity } from "./assistant-activity";

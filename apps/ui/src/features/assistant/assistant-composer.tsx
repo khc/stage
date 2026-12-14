@@ -1,7 +1,7 @@
 import { ArrowUp, FileText, Plus, Server, X, Zap } from "lucide-react";
 import { Fragment, useRef } from "react";
 
-import { PillSelectTrigger } from "@/components/pill-select-trigger";
+import { PillSelectTrigger } from "@stage/ui/blocks/pill-select-trigger";
 import {
   Attachment,
   AttachmentAction,
@@ -9,14 +9,14 @@ import {
   AttachmentContent,
   AttachmentMedia,
   AttachmentTitle,
-} from "@/components/ui/attachment";
+} from "@stage/ui/components/attachment";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-} from "@/components/ui/input-group";
-import { Kbd } from "@/components/ui/kbd";
+} from "@stage/ui/components/input-group";
+import { Kbd } from "@stage/ui/components/kbd";
 import {
   Select,
   SelectContent,
@@ -25,9 +25,9 @@ import {
   SelectLabel,
   SelectSeparator,
   SelectValue,
-} from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "@stage/ui/components/select";
+import { Spinner } from "@stage/ui/components/spinner";
+import { Tabs, TabsList, TabsTrigger } from "@stage/ui/components/tabs";
 import { ModelPicker } from "@/features/models/model-picker";
 import { ReasoningEffortPicker } from "@/features/models/reasoning-effort-picker";
 import type { DocumentSummary, ModelRef, RunMode } from "@/lib/api";

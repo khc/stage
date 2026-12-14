@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog } from "@stage/ui/components/dialog";
 import { api, type Provider } from "@/lib/api";
 
 import {

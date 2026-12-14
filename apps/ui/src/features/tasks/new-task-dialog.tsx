@@ -3,8 +3,8 @@ import { FileText, Layers3, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import { ErrorBox, Overline } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { ErrorBox, Overline } from "@stage/ui/blocks/states";
+import { Button } from "@stage/ui/components/button";
 import {
   Dialog,
   DialogContent,
@@ -12,18 +12,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@stage/ui/components/dialog";
+import { Input } from "@stage/ui/components/input";
+import { Label } from "@stage/ui/components/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+} from "@stage/ui/components/select";
+import { Spinner } from "@stage/ui/components/spinner";
+import { Textarea } from "@stage/ui/components/textarea";
 import { AgentContract } from "@/features/jobs/agents";
 import { ModelPicker } from "@/features/models/model-picker";
 import { ReasoningEffortPicker } from "@/features/models/reasoning-effort-picker";

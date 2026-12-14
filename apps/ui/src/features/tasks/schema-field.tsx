@@ -1,14 +1,14 @@
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Checkbox } from "@stage/ui/components/checkbox";
+import { Input } from "@stage/ui/components/input";
+import { Label } from "@stage/ui/components/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+} from "@stage/ui/components/select";
+import { Textarea } from "@stage/ui/components/textarea";
 import type { FormField } from "@/lib/api";
 
 // One control for a field of a structured agent input.

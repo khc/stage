@@ -5,8 +5,8 @@ import { createRoot } from "react-dom/client";
 
 // oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is a side-effect import
 import "./index.css";
-import { ThemeProvider } from "@/components/theme-provider";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@stage/ui/theme";
+import { TooltipProvider } from "@stage/ui/components/tooltip";
 
 import { pollUnlessLive } from "./lib/platform-events";
 import { router } from "./router";

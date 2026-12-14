@@ -9,14 +9,14 @@ import {
   TablePagination,
   tableCard,
   type DataTableFeatures,
-} from "@/components/data-table";
-import { SearchInput } from "@/components/search-input";
-import { CopyButton, Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
-import { LayerFooter } from "@/components/surface";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+} from "@stage/ui/blocks/data-table";
+import { SearchInput } from "@stage/ui/blocks/search-input";
+import { CopyButton, Empty, ErrorBox, IdBadge, Loading } from "@stage/ui/blocks/states";
+import { LayerFooter } from "@stage/ui/blocks/surface";
+import { Badge } from "@stage/ui/components/badge";
+import { Button } from "@stage/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@stage/ui/components/card";
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@stage/ui/components/item";
 import {
   Table,
   TableBody,
@@ -24,7 +24,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@stage/ui/components/table";
 import { agentLabel, jobLabel, shortJobName, type Job } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { useJobs, useTasks } from "@/lib/queries";

@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterContextProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { ThemeProvider } from "@/components/theme-provider";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { ThemeProvider } from "@stage/ui/theme";
+import { SidebarProvider } from "@stage/ui/components/sidebar";
 import { router as appRouter } from "@/router";
 import { restoreLocalStorage, stubLocalStorage } from "@/test-utils";
 

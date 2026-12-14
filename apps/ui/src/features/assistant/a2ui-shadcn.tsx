@@ -28,25 +28,25 @@ import {
   type ReactNode,
 } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@stage/ui/components/button";
+import { Calendar } from "@stage/ui/components/calendar";
+import { Card, CardContent, CardFooter } from "@stage/ui/components/card";
+import { Checkbox } from "@stage/ui/components/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Slider } from "@/components/ui/slider";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { cn } from "@/lib/utils";
+} from "@stage/ui/components/dialog";
+import { Input } from "@stage/ui/components/input";
+import { Label } from "@stage/ui/components/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@stage/ui/components/popover";
+import { RadioGroup, RadioGroupItem } from "@stage/ui/components/radio-group";
+import { Slider } from "@stage/ui/components/slider";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@stage/ui/components/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@stage/ui/components/toggle-group";
+import { cn } from "@stage/ui/utils";
 
 // The Basic catalog's own parts for these components are Lit elements with native controls. These are the
 // same components, same properties and same data-model bindings, drawn with the app's shadcn parts, so a

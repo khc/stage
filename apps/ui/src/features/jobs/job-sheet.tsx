@@ -16,12 +16,12 @@ import {
   PaneTabsList,
   TabCount,
   paneBody,
-} from "@/components/pane";
-import { ResizableSheetContent } from "@/components/resizable-sheet";
-import { Empty, ErrorBox, IdBadge, Loading } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Sheet } from "@/components/ui/sheet";
+} from "@stage/ui/blocks/pane";
+import { ResizableSheetContent } from "@stage/ui/blocks/resizable-sheet";
+import { Empty, ErrorBox, IdBadge, Loading } from "@stage/ui/blocks/states";
+import { Badge } from "@stage/ui/components/badge";
+import { Button } from "@stage/ui/components/button";
+import { Sheet } from "@stage/ui/components/sheet";
 import {
   Table,
   TableBody,
@@ -29,8 +29,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+} from "@stage/ui/components/table";
+import { Tabs, TabsContent } from "@stage/ui/components/tabs";
 import {
   agentLabel,
   jobDetails,

@@ -2,16 +2,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { History, MessageSquare, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { ConfirmDelete } from "@/components/confirm-delete";
-import { PaneHeader, paneBody } from "@/components/pane";
-import { ResizableSheetContent } from "@/components/resizable-sheet";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Sheet } from "@/components/ui/sheet";
+import { ConfirmDelete } from "@stage/ui/blocks/confirm-delete";
+import { PaneHeader, paneBody } from "@stage/ui/blocks/pane";
+import { ResizableSheetContent } from "@stage/ui/blocks/resizable-sheet";
+import { Badge } from "@stage/ui/components/badge";
+import { Input } from "@stage/ui/components/input";
+import { Sheet } from "@stage/ui/components/sheet";
 import { agentLabel, api, taskTitle, timeAgo, type Task } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { useTasks } from "@/lib/queries";
-import { cn } from "@/lib/utils";
+import { cn } from "@stage/ui/utils";
 
 import {
   childTaskCountMap,
