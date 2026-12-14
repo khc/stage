@@ -1,8 +1,9 @@
 name: CI
 
 # The checks, the UI build, the unit tests and the Floci integration tests run as separate jobs;
-# only the UI build waits (for the checks). A version tag v1.2.3 also builds the images and
-# publishes them to ghcr.io/khc/stage/<name>:1.2.3 (ci-image.yml), once everything else passes.
+# only the UI build waits (for the checks). A version tag v1.2.3 also builds and publishes the
+# images to ghcr.io/khc/stage/<name>:1.2.3 (ci-image.yml) and @khc/stage-ui to GitHub Packages
+# (ci-package.yml), once everything else passes.
 on:
   workflow_dispatch:
   push:
@@ -47,6 +48,9 @@ jobs:
       - name: Install / dependencies
         run: bun install --frozen-lockfile
 
+      - name: Build / UI package
+        run: bun --filter @stage/ui build
+
       - name: Check
         run: ${{ matrix.run }}
 
@@ -69,8 +73,15 @@ jobs:
       - name: Install / dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build / UI
-        run: bun run --filter @stage/ui build
+      - name: Build / UI package
+        run: bun --filter @stage/ui build
+
+      - name: Verify / UI package tarball
+        working-directory: packages/ui
+        run: bun pm pack --dry-run
+
+      - name: Build / UI app
+        run: bun run --filter @stage/app build
 
   unit:
     name: unit tests
@@ -89,6 +100,9 @@ jobs:
 
       - name: Install / dependencies
         run: bun install --frozen-lockfile
+
+      - name: Build / UI package
+        run: bun --filter @stage/ui build
 
       - name: Test / unit
         run: bun run test
@@ -168,3 +182,15 @@ jobs:
       name: ${{ matrix.name }}
       file: ${{ matrix.file }}
       build-args: ${{ matrix.args }}
+
+  publish-ui:
+    name: package @khc/stage-ui
+    needs: [check, ui-build, unit, integration]
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/ci-package.yml
+    permissions:
+      contents: read
+      packages: write # push to npm.pkg.github.com
+    with:
+      package_dir: packages/ui
+      publish_name: "@khc/stage-ui"
