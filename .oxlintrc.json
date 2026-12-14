@@ -30,8 +30,8 @@
 
   "overrides": [
     {
-      // Browser React apps with the automatic JSX runtime.
-      "files": ["apps/ui/**/*.{ts,tsx}"],
+      // Browser React apps and UI packages with the automatic JSX runtime.
+      "files": ["apps/ui/**/*.{ts,tsx}", "packages/ui/**/*.{ts,tsx}"],
       "plugins": ["react", "jsx-a11y"],
       "env": { "browser": true },
       "rules": {
@@ -74,7 +74,7 @@
     "**/node_modules/**",
     "**/dist/**",
     "**/coverage/**",
-    "apps/ui/src/components/ui/**",
-    "apps/ui/src/hooks/**"
+    "packages/ui/src/components/**",
+    "packages/ui/src/hooks/**"
   ]
 }

@@ -1,7 +1,6 @@
 import type { ActionPayload } from "@a2ui/web_core/v1_0";
-import { Component, Suspense, lazy, type ReactNode } from "react";
-
 import { ErrorBox, Loading } from "@stage/ui/blocks/states";
+import { Component, Suspense, lazy, type ReactNode } from "react";
 
 // A2UI and its renderer load only when a chat shows a surface.
 const A2uiSurfaces = lazy(() => import("./assistant-a2ui"));

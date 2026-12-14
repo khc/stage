@@ -1,24 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Box,
-  ChevronRight,
-  Clock3,
-  CornerDownRight,
-  Cpu,
-  Database,
-  FileText,
-  Layers3,
-  MoreHorizontal,
-  Play,
-  RefreshCw,
-  Sparkles,
-  Terminal,
-  Trash2,
-  Upload,
-  Workflow,
-} from "lucide-react";
-import { useState } from "react";
-
 import { JsonView } from "@stage/ui/blocks/json-view";
 import {
   PaneHeader,
@@ -41,7 +20,11 @@ import {
 } from "@stage/ui/components/alert-dialog";
 import { Badge } from "@stage/ui/components/badge";
 import { Button } from "@stage/ui/components/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@stage/ui/components/collapsible";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@stage/ui/components/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +42,27 @@ import {
 import { Sheet } from "@stage/ui/components/sheet";
 import { Spinner } from "@stage/ui/components/spinner";
 import { Tabs, TabsContent } from "@stage/ui/components/tabs";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Box,
+  ChevronRight,
+  Clock3,
+  CornerDownRight,
+  Cpu,
+  Database,
+  FileText,
+  Layers3,
+  MoreHorizontal,
+  Play,
+  RefreshCw,
+  Sparkles,
+  Terminal,
+  Trash2,
+  Upload,
+  Workflow,
+} from "lucide-react";
+import { useState } from "react";
+
 import { ModelChoicePickers, useModelChoice } from "@/features/models/model-choice";
 import { agentLabel, api, formatTime, jobLabel, shortJobName, taskTitle, timeAgo } from "@/lib/api";
 import { useNav } from "@/lib/nav";

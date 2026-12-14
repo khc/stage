@@ -16,18 +16,6 @@ import {
   getValue,
   isComponentNode,
 } from "@a2ui/web_core/v1_0";
-import { format } from "date-fns";
-import { CalendarIcon } from "lucide-react";
-import {
-  createContext,
-  useContext,
-  useId,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-
 import { Button } from "@stage/ui/components/button";
 import { Calendar } from "@stage/ui/components/calendar";
 import { Card, CardContent, CardFooter } from "@stage/ui/components/card";
@@ -47,6 +35,17 @@ import { Slider } from "@stage/ui/components/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@stage/ui/components/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@stage/ui/components/toggle-group";
 import { cn } from "@stage/ui/utils";
+import { format } from "date-fns";
+import { CalendarIcon } from "lucide-react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
 // The Basic catalog's own parts for these components are Lit elements with native controls. These are the
 // same components, same properties and same data-model bindings, drawn with the app's shadcn parts, so a

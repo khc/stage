@@ -1,6 +1,5 @@
 import { ChevronDown } from "lucide-react";
 
-import { useTheme } from "./theme-provider";
 import { Button } from "@/components/button";
 import {
   DropdownMenu,
@@ -9,7 +8,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/dropdown-menu";
+
 import { isPalette, palettes, type Palette } from "./palettes";
+import { useTheme } from "./theme-provider";
 
 // Scoping data-palette on the swatch makes it use that palette's tokens, whatever theme is active.
 function Swatches({ palette }: { palette: Palette }) {

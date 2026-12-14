@@ -1,9 +1,10 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import { IdLine } from "./states";
 import { SheetDescription, SheetTitle } from "@/components/sheet";
 import { TabsList, TabsTrigger } from "@/components/tabs";
 import { cn } from "@/lib/utils";
+
+import { IdLine } from "./states";
 
 export const paneBody = "flex flex-col gap-4 overflow-y-auto px-6 py-5";
 

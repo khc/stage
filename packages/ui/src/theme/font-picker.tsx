@@ -1,6 +1,5 @@
 import { ChevronDown, Type } from "lucide-react";
 
-import { useTheme } from "./theme-provider";
 import { Button } from "@/components/button";
 import {
   DropdownMenu,
@@ -9,7 +8,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/dropdown-menu";
+
 import { fonts, isFontId } from "./fonts";
+import { useTheme } from "./theme-provider";
 
 // Load every font when the menu opens, so each name can be shown in its own typeface.
 const preload = (open: boolean) => {

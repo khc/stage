@@ -43,13 +43,17 @@ The driver is reusing Stage's components and visual theme in another repository 
 ## Approaches Considered
 
 ### Approach A — Compiled `dist/` + `.d.ts` + GitHub Release Tarball
+
 Compile ESM JS + `.d.ts` + CSS into `dist/` and attach `stage-ui-<version>.tgz` to a GitHub Release on version tags. Keeps `@stage/ui` with no scope swap, works with any bundler, but loses semver ranges and standard npm registry auth for private repos.
 
 ### Approach B — Compiled `dist/` + `.d.ts` + GitHub Packages Registry (Picked)
+
 Compile ESM JS + `.d.ts` + CSS into `dist/` and publish to `https://npm.pkg.github.com` on version tags (swapping `"name"` to `"@khc/stage-ui"` in the CI runner), while keeping `"name": "@stage/ui"` in `packages/ui/package.json` for `"workspace:*"` inside `stage` and `"file:../stage/packages/ui"` locally in `domu`.
+
 - **Why picked:** Unlocks standard semver installs and `.npmrc` auth for private repos in CI/Docker while preserving `@stage/ui` imports everywhere (via Bun/npm alias `"@stage/ui": "npm:@khc/stage-ui@^x.y.z"` in remote mode) and letting `packages/ui` own `@stage/ui` (`apps/ui` becomes `@stage/app`).
 
 ### Approach C — Raw TypeScript/TSX Source Exports + GitHub Release Tarball
+
 Export `.tsx` and `.css` directly from `src/` with no build step. Fastest locally, but couples external consumers to compiling `.tsx` inside `node_modules` and matching `stage`'s TS/bundler assumptions.
 
 ## Design Decisions
@@ -141,16 +145,20 @@ packages/ui/
 ```
 
 **Why split `src/components/` and `src/blocks/` (our call):**
+
 - Putting shadcn primitives directly in `src/components/` (`table.tsx`, `card.tsx`, `sidebar.tsx`, ...) matches the requested layout without a redundant `packages/ui/src/components/ui/` double-nesting, and lets `shadcn@latest add` target `@/components` directly.
 - Keeping the 10 hand-authored composed blocks in `src/blocks/` preserves the clean separation between generated shadcn files (ignored by `oxlint`, matching the existing `.oxlintrc.json`) and hand-authored code (strictly linted by `oxlint --deny-warnings`).
 
 **`ConfirmDelete` decoupling (our call):**
+
 - `apps/ui/src/components/confirm-delete.tsx` currently uses `useMutation` from `@tanstack/react-query` solely for pending/error state. Moving it into `packages/ui/src/blocks/confirm-delete.tsx` replaces `useMutation` with plain React `useState` (same props, same UI and error/reset behavior) so `@stage/ui` does not force `@tanstack/react-query` or a `QueryClientProvider` on `domu`. `confirm-delete.test.tsx` drops the `QueryClientProvider` wrapper accordingly.
 
 **Root barrel `Empty` collision (our call):**
+
 - Both `components/empty.tsx` (shadcn primitive) and `blocks/states.tsx` (composed Stage block) export `Empty`. Subpath imports keep their existing names (`@stage/ui/components/empty` -> `Empty`, `@stage/ui/blocks/states` -> `Empty`, so `apps/ui` needs no symbol renames). In the root barrel `src/index.ts`, the shadcn primitive keeps `Empty` and the composed block is re-exported as `EmptyState`.
 
 **What stays in `apps/ui`:**
+
 - `src/components/app-sidebar.tsx` (+ test)
 - `src/components/agent-trace.tsx` (+ test)
 - `src/components/stage-wordmark.tsx`
@@ -161,6 +169,7 @@ packages/ui/
 ### 3. Package Exports, Tree-Shaking & CSS
 
 `packages/ui/package.json` defines:
+
 - `"type": "module"`
 - `"sideEffects": ["./dist/theme/*.css"]`
 - `"exports"` pointing strictly to `./dist/...` (never unpublished `./src/`):
@@ -174,6 +183,7 @@ packages/ui/
   - `"./utils"`: `{ "types": "./dist/lib/utils.d.ts", "import": "./dist/lib/utils.js" }`
 
 **Tailwind v4 CSS (`src/theme/styles.css` -> `dist/theme/styles.css`):**
+
 - Consumer apps keep `@import "tailwindcss";` in their own entrypoint CSS, followed by `@import "@stage/ui/theme/styles.css";`.
 - `styles.css` contains (with `@import` rules first per CSS spec, then `@source`):
   - `@import "tw-animate-css";`

@@ -57,6 +57,7 @@
 ### Task 1: Scaffold `packages/ui` with primitives and theme system
 
 **Files:**
+
 - Modify: `apps/ui/package.json` (rename `"name"` from `"@stage/ui"` to `"@stage/app"` so workspace resolution is unique immediately)
 - Create: `packages/ui/package.json`
 - Create: `packages/ui/tsconfig.json`
@@ -72,6 +73,7 @@
 - Create: `packages/ui/src/theme/{palettes.test.ts,fonts.test.ts,theme-picker.test.tsx,font-picker.test.tsx}`
 
 **Interfaces:**
+
 - Produces:
   - `@stage/ui` workspace package (`packages/ui/package.json`) with path alias `@/* -> ./src/*`
   - All 38 primitives in `packages/ui/src/components/<name>.tsx`
@@ -144,12 +146,14 @@
 ### Task 2: Move composed blocks into `packages/ui/src/blocks/` (decoupling `ConfirmDelete`) and add root barrel
 
 **Files:**
+
 - Create: `packages/ui/src/blocks/{confirm-delete,data-table,json-view,markdown,pane,pill-select-trigger,resizable-sheet,search-input,states,surface}.tsx`
 - Create: `packages/ui/src/blocks/{confirm-delete,json-view,markdown,states}.test.tsx`
 - Create: `packages/ui/src/index.ts`
 - Create: `packages/ui/src/index.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1's `@/components/*`, `@/theme`, `@/hooks/use-mobile`, `@/lib/utils`.
 - Produces:
   - 10 blocks in `packages/ui/src/blocks/*.tsx` preserving all existing exported symbol names and prop types (including `ConfirmDelete` with identical props, no `QueryClientProvider` requirement)
@@ -200,12 +204,14 @@
 ### Task 3: Add `packages/ui` build pipeline, packaging verification tests, and consumer README
 
 **Files:**
+
 - Create: `packages/ui/build.ts`
 - Create: `packages/ui/build.test.ts`
 - Create: `packages/ui/README.md`
 - Create: `packages/ui/LICENSE` (copied from repo root `LICENSE` so `bun pm pack` includes it)
 
 **Interfaces:**
+
 - Consumes: Task 1 & Task 2's `packages/ui/src/**`, `packages/ui/package.json`, `packages/ui/tsconfig.build.json`.
 - Produces:
   - `bun --filter @stage/ui build` producing `packages/ui/dist/` with ESM `.js`, `.d.ts`, and `dist/theme/*.css`
@@ -261,6 +267,7 @@
 ### Task 4: Migrate `apps/ui` (`@stage/app`) to consume `@stage/ui`
 
 **Files:**
+
 - Modify: `apps/ui/package.json`
 - Modify: `apps/ui/vite.config.ts`
 - Modify: `apps/ui/src/index.css`
@@ -268,6 +275,7 @@
 - Delete: `apps/ui/components.json`, `apps/ui/src/components/ui/**`, `apps/ui/src/components/{confirm-delete,data-table,font-picker,json-view,markdown,pane,pill-select-trigger,resizable-sheet,search-input,states,surface,theme-picker,theme-provider,theme-toggle}.{tsx,test.tsx}`, `apps/ui/src/themes/**`, `apps/ui/src/hooks/use-mobile.ts`, `apps/ui/src/lib/{palettes,fonts,utils}.{ts,test.ts}`
 
 **Interfaces:**
+
 - Consumes: Task 1–3's `@stage/ui` exports (`@stage/ui/components/*`, `@stage/ui/blocks/*`, `@stage/ui/theme`, `@stage/ui/theme/styles.css`, `@stage/ui/hooks/use-mobile`, `@stage/ui/utils`).
 - Produces: `apps/ui` (`@stage/app`) cleanly built and tested against `@stage/ui` with zero duplicate UI primitives/blocks/themes.
 
@@ -328,6 +336,7 @@
 ### Task 5: Update repo scripts, linting, formatting, Docker, and UI guidelines
 
 **Files:**
+
 - Modify: `package.json`
 - Modify: `tsconfig.json`
 - Modify: `.oxlintrc.json`
@@ -339,6 +348,7 @@
 - Modify: `docs/operations.md`
 
 **Interfaces:**
+
 - Consumes: Task 1–4's `@stage/ui` and `@stage/app` workspace packages.
 - Produces: All repo-wide commands (`bun run typecheck`, `bun run test`, `bun run build`, `bun run lint --deny-warnings`, `bun run format:check`) green on a clean build, updated `Dockerfile.ui`, and accurate `docs/ui-guidelines.md`.
 
@@ -389,12 +399,14 @@
 ### Task 6: Add GitHub Packages publish workflow and manifest-prep script
 
 **Files:**
+
 - Create: `scripts/prepare-ui-publish.ts`
 - Create: `scripts/prepare-ui-publish.test.ts`
 - Create: `.github/workflows/ci-package.yml`
 - Modify: `.github/workflows/ci.yml`
 
 **Interfaces:**
+
 - Consumes: Task 3's `packages/ui/package.json` and `bun --filter @stage/ui build`.
 - Produces:
   - `scripts/prepare-ui-publish.ts` exporting `preparePublishManifest(pkg: Record<string, unknown>, tag: string, publishName?: string): Record<string, unknown>` and a CLI entrypoint `bun scripts/prepare-ui-publish.ts <tag> [packageJsonPath]`
@@ -405,10 +417,14 @@
 
   ```ts
   import { expect, test } from "bun:test";
+
   import { preparePublishManifest } from "./prepare-ui-publish";
 
   test("rewrites package name to @khc/stage-ui and extracts semver from v-tag", () => {
-    const out = preparePublishManifest({ name: "@stage/ui", version: "0.1.0", private: false }, "v1.2.3");
+    const out = preparePublishManifest(
+      { name: "@stage/ui", version: "0.1.0", private: false },
+      "v1.2.3",
+    );
     expect(out.name).toBe("@khc/stage-ui");
     expect(out.version).toBe("1.2.3");
     expect(out.private).toBe(false);

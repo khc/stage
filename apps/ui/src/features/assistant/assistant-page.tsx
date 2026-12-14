@@ -1,7 +1,7 @@
 import type { ActionPayload } from "@a2ui/web_core/v1_0";
+import { ErrorBox } from "@stage/ui/blocks/states";
 import { useEffect, useMemo, useState } from "react";
 
-import { ErrorBox } from "@stage/ui/blocks/states";
 import { type ModelRef, type RunMode } from "@/lib/api";
 import { readAssistantSettings } from "@/lib/assistant-settings";
 import {

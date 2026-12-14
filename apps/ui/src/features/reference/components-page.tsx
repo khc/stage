@@ -1,11 +1,21 @@
+import { Overline } from "@stage/ui/blocks/states";
+import { Badge } from "@stage/ui/components/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@stage/ui/components/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@stage/ui/components/collapsible";
 import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 import { JsonCode } from "@/components/agent-trace";
-import { Overline } from "@stage/ui/blocks/states";
-import { Badge } from "@stage/ui/components/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@stage/ui/components/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@stage/ui/components/collapsible";
 import { LazyA2uiSurfaces } from "@/features/assistant/assistant-a2ui-lazy";
 
 import { a2uiComponents, compositions, toMessages, type Example } from "./a2ui-components";

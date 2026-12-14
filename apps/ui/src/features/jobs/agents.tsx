@@ -1,8 +1,8 @@
+import { Button } from "@stage/ui/components/button";
+import { Spinner } from "@stage/ui/components/spinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 
-import { Button } from "@stage/ui/components/button";
-import { Spinner } from "@stage/ui/components/spinner";
 import { api, schemaRows, schemaSummary, type AgentInfo, type JsonSchema } from "@/lib/api";
 
 const REGISTRATION_POLL_MS = 30_000;

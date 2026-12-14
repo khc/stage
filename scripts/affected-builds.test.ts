@@ -23,6 +23,7 @@ test("a service change builds that service; the dashboard also copies the contro
     "build:ui",
   ]);
   expect(affectedBuilds(["apps/ui/src/main.tsx"], jobs)).toEqual(["build:ui"]);
+  expect(affectedBuilds(["packages/ui/src/components/card.tsx"], jobs)).toEqual(["build:ui"]);
 });
 
 test("packages/http reaches every image; the lockfile reaches every image", () => {

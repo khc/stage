@@ -1,7 +1,3 @@
-import { Bot, Server, Zap } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
-
 import { LayerFooter, layerCard } from "@stage/ui/blocks/surface";
 import { Button } from "@stage/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stage/ui/components/card";
@@ -13,6 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@stage/ui/components/select";
+import { Bot, Server, Zap } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+
 import { parseTargetKey, targetKey } from "@/features/assistant/assistant-model";
 import { useAssistantTargets } from "@/features/assistant/use-assistant-chat";
 import { ModelPicker } from "@/features/models/model-picker";

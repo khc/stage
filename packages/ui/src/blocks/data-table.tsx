@@ -17,8 +17,9 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 
-import { layerCard } from "./surface";
 import { Button } from "@/components/button";
+
+import { layerCard } from "./surface";
 
 // The table behavior Stage's lists use: sorting, a global search, sub-rows and pages.
 export const features = tableFeatures({

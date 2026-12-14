@@ -34,6 +34,7 @@ const services = [
     task: "build:ui",
     inputs: [
       "apps/ui/",
+      "packages/ui/",
       "apps/control-service/",
       "packages/agents/",
       "packages/http/",

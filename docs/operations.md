@@ -72,7 +72,7 @@ For deployed jobs, apply the same agent-before-service order through your deploy
 | Job                     | What it runs                                                                                                                                 |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | lint, format, typecheck | `bun run lint --deny-warnings`, `bun run format:check`, `bun run typecheck`                                                                  |
-| ui build                | `bun run --filter @stage/ui build`, after the three checks                                                                                   |
+| ui build                | `bun --filter @stage/ui build` and `bun run --filter @stage/app build`, after the three checks                                               |
 | unit tests              | `bun run test`, no services                                                                                                                  |
 | integration tests       | Starts Floci with `docker compose up -d --wait floci-gcp`, then `bun run test:integration`                                                   |
 | images                  | Only on a version tag, after every job above passes: builds the seven images for `linux/amd64` and `linux/arm64` and pushes them (see below) |

@@ -70,7 +70,10 @@ test("every package.json export resolves to dist/ and never references ./src/", 
         const srcSubdir = p.replace("./dist/", "").split("*")[0]!;
         const ext = p.split("*")[1]!;
         const sourceFiles = readdirSync(join(srcDir, srcSubdir)).filter(
-          (f) => !f.includes(".test.") && !f.endsWith(".d.ts") && (f.endsWith(".ts") || f.endsWith(".tsx") || f.endsWith(".css")),
+          (f) =>
+            !f.includes(".test.") &&
+            !f.endsWith(".d.ts") &&
+            (f.endsWith(".ts") || f.endsWith(".tsx") || f.endsWith(".css")),
         );
         expect(sourceFiles.length, subpath).toBeGreaterThan(0);
         for (const f of sourceFiles) {
@@ -121,9 +124,7 @@ test("splitting shares ThemeProviderContext across dist/theme/index.js and dist/
   stubLocalStorage();
   const { ThemeProvider } = await import("./dist/theme/index.js");
   const { Toaster } = await import("./dist/components/sonner.js");
-  const html = renderToStaticMarkup(
-    createElement(ThemeProvider, null, createElement(Toaster)),
-  );
+  const html = renderToStaticMarkup(createElement(ThemeProvider, null, createElement(Toaster)));
   expect(html).toBeDefined();
 });
 

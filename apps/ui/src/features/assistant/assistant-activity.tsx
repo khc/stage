@@ -1,3 +1,5 @@
+import { Alert, AlertDescription, AlertTitle } from "@stage/ui/components/alert";
+import { Button } from "@stage/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { Workflow } from "lucide-react";
 
@@ -9,8 +11,6 @@ import {
   ToolTrace,
   Trace,
 } from "@/components/agent-trace";
-import { Alert, AlertDescription, AlertTitle } from "@stage/ui/components/alert";
-import { Button } from "@stage/ui/components/button";
 
 import {
   parseDelegation,

@@ -1,12 +1,12 @@
+import { TooltipProvider } from "@stage/ui/components/tooltip";
+import { ThemeProvider } from "@stage/ui/theme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
 
 // oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is a side-effect import
 import "./index.css";
-import { ThemeProvider } from "@stage/ui/theme";
-import { TooltipProvider } from "@stage/ui/components/tooltip";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 
 import { pollUnlessLive } from "./lib/platform-events";
 import { router } from "./router";

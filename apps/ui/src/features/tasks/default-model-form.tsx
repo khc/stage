@@ -1,10 +1,10 @@
+import { PaneSectionHeader } from "@stage/ui/blocks/pane";
+import { Button } from "@stage/ui/components/button";
+import { Spinner } from "@stage/ui/components/spinner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
 
-import { PaneSectionHeader } from "@stage/ui/blocks/pane";
-import { Button } from "@stage/ui/components/button";
-import { Spinner } from "@stage/ui/components/spinner";
 import { ModelChoicePickers, useModelChoice } from "@/features/models/model-choice";
 import { api, type ModelRef } from "@/lib/api";
 

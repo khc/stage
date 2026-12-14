@@ -5,22 +5,24 @@ Rules for building and changing `apps/ui`. They record how the UI is built after
 ## Stack
 
 - React SPA on Vite, TanStack Router and Query, Tailwind 4, shadcn/ui (`base-nova`, built on `@base-ui/react`, not Radix) and lucide icons.
-- Add a shadcn component with `bunx --bun shadcn@latest add <name>` from `apps/ui`. The CLI asks before overwriting; it reformats existing files but does not change behavior, so check `git diff -w` after it runs.
-- shadcn files in `src/components/ui/` are generated. Edit them only for a fix every screen needs, and say so in the commit.
-- Do not add another component or table library. Use what is in `src/components/ui/` before writing markup by hand.
+- Add a shadcn component with `bunx --bun shadcn@latest add <name>` from `packages/ui`. The CLI asks before overwriting; it reformats existing files but does not change behavior, so check `git diff -w` after it runs.
+- shadcn files in `packages/ui/src/components/` are generated. Edit them only for a fix every screen needs, and say so in the commit.
+- Do not add another component or table library. Use what is in `packages/ui/src/components/` (`@stage/ui/components/*`) before writing markup by hand.
 
 ## Where things live
 
-| What                        | Where                                                                                                 |
-| --------------------------- | ----------------------------------------------------------------------------------------------------- |
-| shadcn primitives           | `src/components/ui/`                                                                                  |
-| Shared composed pieces      | `src/components/` (`states.tsx`, `data-table.tsx`, `agent-trace.tsx`, `search-input.tsx`, `pane.tsx`) |
-| A screen and its parts      | `src/features/<feature>/`, files named in kebab-case                                                  |
-| Route tree, shell, Overview | `src/router.tsx`                                                                                      |
-| API client and types        | `src/lib/api.ts` (types come from the service through Eden; do not retype them)                       |
-| Server state                | `src/lib/queries.ts` and TanStack Query                                                               |
+| What                             | Where                                                                                                                                                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| shadcn & AI Elements primitives  | `packages/ui/src/components/` (`@stage/ui/components/*`)                                                                                                                                                                                 |
+| Shared app-agnostic blocks       | `packages/ui/src/blocks/` (`@stage/ui/blocks/*`: `states.tsx`, `data-table.tsx`, `search-input.tsx`, `pane.tsx`, `surface.tsx`, `confirm-delete.tsx`, `resizable-sheet.tsx`, `json-view.tsx`, `markdown.tsx`, `pill-select-trigger.tsx`) |
+| Theme palettes, fonts & controls | `packages/ui/src/theme/` (`@stage/ui/theme`, `@stage/ui/theme/styles.css`)                                                                                                                                                               |
+| Stage-specific shared UI         | `apps/ui/src/components/` (`app-sidebar.tsx`, `agent-trace.tsx`, `stage-wordmark.tsx`)                                                                                                                                                   |
+| A screen and its parts           | `apps/ui/src/features/<feature>/`, files named in kebab-case                                                                                                                                                                             |
+| Route tree, shell, Overview      | `apps/ui/src/router.tsx`                                                                                                                                                                                                                 |
+| API client and types             | `apps/ui/src/lib/api.ts` (types come from the service through Eden; do not retype them)                                                                                                                                                  |
+| Server state                     | `apps/ui/src/lib/queries.ts` and TanStack Query                                                                                                                                                                                          |
 
-A component used by two features moves to `src/components/`. Tests sit next to the file and end in `.test.ts(x)`.
+A component used by two features moves to `apps/ui/src/components/` (or `packages/ui/src/blocks/` if app-agnostic). Tests sit next to the file and end in `.test.ts(x)`.
 
 ## Layout
 
@@ -64,9 +66,9 @@ Anything an agent does is shown with the AI Elements patterns, built on `Trace`.
 ## Visual rules
 
 - Colors come from tokens: `primary`, `muted`, `destructive`, `success`, `warning` and so on. Do not use raw Tailwind palette colors (`emerald-500`) for meaning. The JSON tree's syntax colors are the only exception.
-- Color themes live in `src/themes/<id>.css`, one file per palette (`stage`, `violet`, `mono`), chosen with `data-palette` on `<html>` by the theme picker. Each file defines the same tokens in a light block and a `.dark` block; `src/lib/palettes.test.ts` fails when a token is missing. `stage` is the default: its file also owns the `:root` and `.dark` fallback and is imported first. To add a theme, copy a file, add its id to `src/lib/palettes.ts` and import it in `src/index.css`.
-- Status colors (`destructive`, `success`, `warning`) and `--radius` are shared and stay in `src/index.css`. Add a new status color there with light and dark values, then map it in `@theme inline`. Add a new theme token to every palette file.
-- The UI font is Plus Jakarta Sans, self-hosted through `@fontsource-variable/plus-jakarta-sans` and imported in `src/index.css`. Fonts are listed in `src/lib/fonts.ts`; the font picker in the header appears once the list has a second entry. To add one, run `bun add @fontsource-variable/<id>` and add a line to that list; it loads on demand and nothing calls a third-party font service. Text uses `font-sans`, which reads `--app-font` set by the provider.
+- Color themes live in `packages/ui/src/theme/<id>.css`, one file per palette (`stage`, `violet`, `mono`), chosen with `data-palette` on `<html>` by the theme picker. Each file defines the same tokens in a light block and a `.dark` block; `packages/ui/src/theme/palettes.test.ts` fails when a token is missing. `stage` is the default: its file also owns the `:root` and `.dark` fallback and is imported first. To add a theme, copy a file, add its id to `packages/ui/src/theme/palettes.ts` and import it in `packages/ui/src/theme/styles.css`.
+- Status colors (`destructive`, `success`, `warning`) and `--radius` are shared and stay in `packages/ui/src/theme/styles.css`. Add a new status color there with light and dark values, then map it in `@theme inline`. Add a new theme token to every palette file.
+- The UI font is Plus Jakarta Sans, self-hosted through `@fontsource-variable/plus-jakarta-sans` and imported in `packages/ui/src/theme/styles.css`. Fonts are listed in `packages/ui/src/theme/fonts.ts`; the font picker in the header appears once the list has a second entry. To add one, run `bun add @fontsource-variable/<id>` in `packages/ui` and add a line to that list; it loads on demand and nothing calls a third-party font service. Text uses `font-sans`, which reads `--app-font` set by the provider.
 - Keep muted text at 4.5:1 in every palette. `violet` (the original theme) has a few pairs just under that; fix them when you next touch it.
 - Use the Tailwind type scale (`text-xs`, `text-sm`, `text-base`). No `text-[13px]`.
 - Truncate single lines with `truncate` (with `min-w-0` on every flex parent), not `line-clamp-1`.
@@ -99,7 +101,7 @@ Anything an agent does is shown with the AI Elements patterns, built on `Trace`.
 
 ## Checklist before you finish a UI change
 
-1. `bun run typecheck` (in `apps/ui`), `bun test apps/ui`, `bun run lint` and `bun run format:check` pass.
+1. `bun run typecheck`, `bun test packages/ui apps/ui`, `bun run lint` and `bun run format:check` pass.
 2. The page works in light and dark, and at 390px.
 3. Loading, error, empty and no-match states exist and look right.
 4. No new raw colors, arbitrary font sizes or duplicated components.

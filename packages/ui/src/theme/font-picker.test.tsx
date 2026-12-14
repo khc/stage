@@ -2,9 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { restoreLocalStorage, stubLocalStorage } from "@/test-utils";
+
 import { FontPicker } from "./font-picker";
 import { ThemeProvider } from "./theme-provider";
-import { restoreLocalStorage, stubLocalStorage } from "@/test-utils";
 
 afterEach(restoreLocalStorage);
 

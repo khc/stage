@@ -27,6 +27,6 @@
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
   },
-  // apps/ui has its own tsconfig (the "@/" alias, Vite types), checked by its typecheck script.
-  "exclude": ["apps/ui", "node_modules"]
+  // apps/ui and packages/ui have their own tsconfigs (the "@/" alias, DOM/Vite types), checked by their typecheck scripts.
+  "exclude": ["apps/ui", "packages/ui", "node_modules"]
 }

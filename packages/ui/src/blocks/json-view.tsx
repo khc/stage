@@ -1,9 +1,10 @@
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { CopyButton } from "./states";
 import { Button } from "@/components/button";
 import { cn } from "@/lib/utils";
+
+import { CopyButton } from "./states";
 
 const isContainer = (value: unknown): value is object =>
   typeof value === "object" && value !== null;

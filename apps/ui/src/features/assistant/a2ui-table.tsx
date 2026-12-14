@@ -2,15 +2,11 @@ import { createComponentImplementation, type ReactComponentImplementation } from
 import type { ComponentApi } from "@a2ui/web_core/v1_0";
 import { DynamicStringSchema, DynamicValueSchema, WeightSchema, spec } from "@a2ui/web_core/v1_0";
 import {
-  createColumnHelper,
-  useTable,
-  type PaginationState,
-  type SortingState,
-} from "@tanstack/react-table";
-import { useMemo } from "react";
-import { z } from "zod/v3";
-
-import { ariaSort, features, SortHeader, type DataTableFeatures } from "@stage/ui/blocks/data-table";
+  ariaSort,
+  features,
+  SortHeader,
+  type DataTableFeatures,
+} from "@stage/ui/blocks/data-table";
 import { Button } from "@stage/ui/components/button";
 import {
   Table,
@@ -21,6 +17,14 @@ import {
   TableHeader,
   TableRow,
 } from "@stage/ui/components/table";
+import {
+  createColumnHelper,
+  useTable,
+  type PaginationState,
+  type SortingState,
+} from "@tanstack/react-table";
+import { useMemo } from "react";
+import { z } from "zod/v3";
 
 import { weightStyle } from "./a2ui-shadcn";
 

@@ -1,10 +1,3 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { BookOpen, Bot, KeyRound, Layers3, LayoutDashboard, Server, Shapes } from "lucide-react";
-import type * as React from "react";
-
-import { FontPicker } from "@stage/ui/theme";
-import { ThemePicker } from "@stage/ui/theme";
-import { ThemeToggle } from "@stage/ui/theme";
 import {
   Sidebar,
   SidebarContent,
@@ -18,9 +11,14 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@stage/ui/components/sidebar";
+import { FontPicker, ThemePicker, ThemeToggle } from "@stage/ui/theme";
+import { cn } from "@stage/ui/utils";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { BookOpen, Bot, KeyRound, Layers3, LayoutDashboard, Server, Shapes } from "lucide-react";
+import type * as React from "react";
+
 import { useIsAssistant } from "@/lib/nav";
 import { useHealth, useJobs, useProviders, useTasks } from "@/lib/queries";
-import { cn } from "@stage/ui/utils";
 
 // Larger hit area on touch screens.
 const navItem = "translate-x-0 max-md:min-h-11";

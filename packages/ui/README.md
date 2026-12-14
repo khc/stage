@@ -65,19 +65,19 @@ Import `@stage/ui/theme/styles.css` right after `@import "tailwindcss";` in your
 Wrap your root app with `ThemeProvider` and `TooltipProvider`:
 
 ```tsx
-import { ThemeProvider } from "@stage/ui/theme";
-import { TooltipProvider } from "@stage/ui/components/tooltip";
 import { Toaster, toast } from "@stage/ui/components/sonner";
+import { TooltipProvider } from "@stage/ui/components/tooltip";
+import { ThemeProvider } from "@stage/ui/theme";
 ```
 
 Import components via subpaths (preferred for tree-shaking) or the root barrel:
 
 ```tsx
-import { Card, CardContent, CardHeader, CardTitle } from "@stage/ui/components/card";
-import { Table, TableBody, TableCell, TableRow } from "@stage/ui/components/table";
-import { Sidebar, SidebarProvider } from "@stage/ui/components/sidebar";
 import { SortHeader, TablePagination, features } from "@stage/ui/blocks/data-table";
 import { Empty, ErrorBox, Loading } from "@stage/ui/blocks/states";
+import { Card, CardContent, CardHeader, CardTitle } from "@stage/ui/components/card";
+import { Sidebar, SidebarProvider } from "@stage/ui/components/sidebar";
+import { Table, TableBody, TableCell, TableRow } from "@stage/ui/components/table";
 import { ThemePicker, ThemeToggle } from "@stage/ui/theme";
 ```
 

@@ -1,3 +1,14 @@
+import { surface } from "@stage/ui/blocks/surface";
+import { Button } from "@stage/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@stage/ui/components/card";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@stage/ui/components/sidebar";
+import { Toaster } from "@stage/ui/components/sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -26,11 +37,6 @@ import {
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 
 import { AppSidebar } from "@/components/app-sidebar";
-import { surface } from "@stage/ui/blocks/surface";
-import { Button } from "@stage/ui/components/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@stage/ui/components/card";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@stage/ui/components/sidebar";
-import { Toaster } from "@stage/ui/components/sonner";
 import { AssistantCrumb, AssistantHeaderActions } from "@/features/assistant/assistant-header";
 import { AssistantPage } from "@/features/assistant/assistant-page";
 import { ConversationsSheet } from "@/features/assistant/conversations-sheet";

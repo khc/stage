@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 
+import { SidebarProvider } from "@stage/ui/components/sidebar";
+import { ThemeProvider } from "@stage/ui/theme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterContextProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { ThemeProvider } from "@stage/ui/theme";
-import { SidebarProvider } from "@stage/ui/components/sidebar";
 import { router as appRouter } from "@/router";
 import { restoreLocalStorage, stubLocalStorage } from "@/test-utils";
 

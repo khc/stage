@@ -15,6 +15,7 @@ COPY packages/http/package.json ./packages/http/package.json
 COPY packages/ingestion/package.json ./packages/ingestion/package.json
 COPY packages/tools/package.json ./packages/tools/package.json
 COPY packages/scripts/package.json ./packages/scripts/package.json
+COPY packages/ui/package.json ./packages/ui/package.json
 COPY agents/generic/package.json ./agents/generic/package.json
 COPY agents/poet/package.json ./agents/poet/package.json
 COPY agents/knowledge/package.json ./agents/knowledge/package.json

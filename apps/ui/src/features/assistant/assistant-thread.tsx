@@ -1,11 +1,5 @@
 import type { ActionPayload } from "@a2ui/web_core/v1_0";
-import { Link } from "@tanstack/react-router";
-import { CircleAlert, Workflow } from "lucide-react";
-import { useMemo } from "react";
-
-import { Trace, WorkingLine } from "@/components/agent-trace";
 import { Markdown } from "@stage/ui/blocks/markdown";
-import { StageWordmark } from "@/components/stage-wordmark";
 import { CopyButton } from "@stage/ui/blocks/states";
 import { Alert, AlertDescription, AlertTitle } from "@stage/ui/components/alert";
 import { Bubble, BubbleContent } from "@stage/ui/components/bubble";
@@ -27,9 +21,15 @@ import {
   MessageScrollerViewport,
 } from "@stage/ui/components/message-scroller";
 import { Spinner } from "@stage/ui/components/spinner";
+import { cn } from "@stage/ui/utils";
+import { Link } from "@tanstack/react-router";
+import { CircleAlert, Workflow } from "lucide-react";
+import { useMemo } from "react";
+
+import { Trace, WorkingLine } from "@/components/agent-trace";
+import { StageWordmark } from "@/components/stage-wordmark";
 import { OutputText } from "@/features/tasks/session-parts";
 import { parseJsonObject, type AgentInfo } from "@/lib/api";
-import { cn } from "@stage/ui/utils";
 
 import { LazyA2uiSurfaces } from "./assistant-a2ui-lazy";
 import { Activity } from "./assistant-activity";

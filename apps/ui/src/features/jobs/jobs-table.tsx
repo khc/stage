@@ -1,7 +1,3 @@
-import { createColumnHelper, useTable } from "@tanstack/react-table";
-import { MapPin, Plus, RefreshCw, Search, Server, Workflow } from "lucide-react";
-import { useMemo, useState } from "react";
-
 import {
   ariaSort,
   features,
@@ -16,7 +12,13 @@ import { LayerFooter } from "@stage/ui/blocks/surface";
 import { Badge } from "@stage/ui/components/badge";
 import { Button } from "@stage/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stage/ui/components/card";
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@stage/ui/components/item";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@stage/ui/components/item";
 import {
   Table,
   TableBody,
@@ -25,6 +27,10 @@ import {
   TableHeader,
   TableRow,
 } from "@stage/ui/components/table";
+import { createColumnHelper, useTable } from "@tanstack/react-table";
+import { MapPin, Plus, RefreshCw, Search, Server, Workflow } from "lucide-react";
+import { useMemo, useState } from "react";
+
 import { agentLabel, jobLabel, shortJobName, type Job } from "@/lib/api";
 import { useNav } from "@/lib/nav";
 import { useJobs, useTasks } from "@/lib/queries";

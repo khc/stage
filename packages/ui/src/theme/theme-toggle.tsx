@@ -1,7 +1,8 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 
-import { useTheme } from "./theme-provider";
 import { Button } from "@/components/button";
+
+import { useTheme } from "./theme-provider";
 
 const options = [
   { value: "light", label: "Light", icon: Sun },

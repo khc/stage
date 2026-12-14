@@ -1,6 +1,3 @@
-import { ArrowUp, FileText, Plus, Server, X, Zap } from "lucide-react";
-import { Fragment, useRef } from "react";
-
 import { PillSelectTrigger } from "@stage/ui/blocks/pill-select-trigger";
 import {
   Attachment,
@@ -28,6 +25,9 @@ import {
 } from "@stage/ui/components/select";
 import { Spinner } from "@stage/ui/components/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@stage/ui/components/tabs";
+import { ArrowUp, FileText, Plus, Server, X, Zap } from "lucide-react";
+import { Fragment, useRef } from "react";
+
 import { ModelPicker } from "@/features/models/model-picker";
 import { ReasoningEffortPicker } from "@/features/models/reasoning-effort-picker";
 import type { DocumentSummary, ModelRef, RunMode } from "@/lib/api";

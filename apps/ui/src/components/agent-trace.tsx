@@ -1,6 +1,3 @@
-import { ArrowUpRight, Brain, Check, CircleAlert, Globe, Workflow, Wrench } from "lucide-react";
-import { useState, type ReactNode } from "react";
-
 import { Markdown } from "@stage/ui/blocks/markdown";
 import { Overline } from "@stage/ui/blocks/states";
 import {
@@ -19,6 +16,9 @@ import {
   TraceLine,
   TraceTitle,
 } from "@stage/ui/components/trace";
+import { ArrowUpRight, Brain, Check, CircleAlert, Globe, Workflow, Wrench } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
 import { parseJsonObject } from "@/lib/api";
 import { toolError, webSources } from "@/lib/tool-result";
 

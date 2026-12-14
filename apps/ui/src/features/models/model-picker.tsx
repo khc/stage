@@ -1,6 +1,3 @@
-import { Cpu } from "lucide-react";
-import { Fragment, useState } from "react";
-
 import { PillSelectTrigger } from "@stage/ui/blocks/pill-select-trigger";
 import {
   AlertDialog,
@@ -22,10 +19,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@stage/ui/components/select";
+import { cn } from "@stage/ui/utils";
+import { Cpu } from "lucide-react";
+import { Fragment, useState } from "react";
+
 import type { ModelRef } from "@/lib/api";
 import { modelKey, needsSwitchConfirmation, type ModelOption } from "@/lib/models";
 import { groupOptions } from "@/lib/select-groups";
-import { cn } from "@stage/ui/utils";
 
 const NONE = "__none";
 

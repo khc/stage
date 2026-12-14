@@ -1,15 +1,4 @@
 import {
-  CheckCircle2,
-  CircleAlert,
-  Database,
-  Layers3,
-  MapPin,
-  Plus,
-  Server,
-  Workflow,
-} from "lucide-react";
-
-import {
   PaneHeader,
   PaneSectionHeader,
   PaneTab,
@@ -31,6 +20,17 @@ import {
   TableRow,
 } from "@stage/ui/components/table";
 import { Tabs, TabsContent } from "@stage/ui/components/tabs";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Database,
+  Layers3,
+  MapPin,
+  Plus,
+  Server,
+  Workflow,
+} from "lucide-react";
+
 import {
   agentLabel,
   jobDetails,
