@@ -38,15 +38,19 @@ export const createServeHandler =
     const signal = AbortSignal.any([req.signal, budget]);
 
     const outcome: { reply?: string; error?: unknown } = {};
-    await traceJob("agent_job", async () => {
-      try {
-        outcome.reply = await runTask({ taskId, ...(sessionId && { sessionId }) }, signal);
-        return 0;
-      } catch (err) {
-        outcome.error = err;
-        return 1;
-      }
-    });
+    await traceJob(
+      "agent_job",
+      async () => {
+        try {
+          outcome.reply = await runTask({ taskId, ...(sessionId && { sessionId }) }, signal);
+          return 0;
+        } catch (err) {
+          outcome.error = err;
+          return 1;
+        }
+      },
+      req.headers,
+    );
     // The service keeps running, so the flush must not hold the reply: an unreachable collector
     // retries for seconds. Only a job, which exits right after, has to wait for it.
     void flush();

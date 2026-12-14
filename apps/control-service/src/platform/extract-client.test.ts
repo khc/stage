@@ -1,5 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
+import { setupTelemetry, shutdownTelemetry, traceJob } from "@stage/http/otel";
+
 import { createExtractClient, ExtractionError } from "./extract-client";
 
 let spy: ReturnType<typeof spyOn> | undefined;
@@ -23,6 +25,30 @@ test("posts the file to /extract and returns the text, with no credentials by de
   expect(init.method).toBe("POST");
   expect((init.body as FormData).get("file")).toBeInstanceOf(File);
   expect(init.headers).toBeUndefined();
+});
+
+test("injects traceparent on POST /extract when called inside an active span", async () => {
+  setupTelemetry({ OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://localhost:1/v1/traces" }, []);
+  try {
+    const fetch = respond(Response.json({ content: "hi", mimeType: "text/plain" }));
+    const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+    const parentId = "00f067aa0ba902b7";
+    await traceJob(
+      "req",
+      async () => {
+        await createExtractClient("http://extract:8080").extract(file);
+        return 0;
+      },
+      new Headers({ traceparent: `00-${traceId}-${parentId}-01` }),
+    );
+    const headers = (fetch.mock.calls[0] as [string, RequestInit])[1].headers as Record<
+      string,
+      string
+    >;
+    expect(headers.traceparent).toMatch(new RegExp(`^00-${traceId}-[0-9a-f]{16}-01$`));
+  } finally {
+    await shutdownTelemetry();
+  }
 });
 
 test("sends the Authorization header when the extract service is authenticated", async () => {

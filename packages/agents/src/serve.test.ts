@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 
+import { injectTraceHeaders, setupTelemetry, shutdownTelemetry } from "@stage/http/otel";
+
 import { MAX_BUDGET_MS, createServeHandler, type RunTask } from "./serve";
 import { RunInProgressError } from "./session-service";
 
@@ -127,4 +129,30 @@ test("a caller that disconnects stops the run", async () => {
   controller.abort();
   await pending;
   expect(stopped).toBe(true);
+});
+
+test("POST /run continues an incoming traceparent header", async () => {
+  setupTelemetry({ OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://localhost:1/v1/traces" }, []);
+  try {
+    const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+    const parentId = "00f067aa0ba902b7";
+    let childTraceparent = "";
+    const req = new Request("http://agent/run", {
+      method: "POST",
+      headers: { traceparent: `00-${traceId}-${parentId}-01` },
+      body: JSON.stringify({ taskId }),
+    });
+    const res = await createServeHandler(
+      async () => {
+        childTraceparent = injectTraceHeaders().traceparent ?? "";
+        return "ok";
+      },
+      () => {},
+    )(req);
+    expect(res.status).toBe(200);
+    expect(childTraceparent).toMatch(new RegExp(`^00-${traceId}-[0-9a-f]{16}-01$`));
+    expect(childTraceparent).not.toBe(`00-${traceId}-${parentId}-01`);
+  } finally {
+    await shutdownTelemetry();
+  }
 });

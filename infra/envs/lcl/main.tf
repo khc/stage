@@ -4,6 +4,18 @@ moved {
   to   = module.platform
 }
 
+locals {
+  # Host processes reach MLflow at localhost/127.0.0.1; containers in Floci reach the host through
+  # host.docker.internal, so rewrite loopback OTLP endpoints for the containerized jobs and services.
+  container_otel_env = {
+    for k, v in var.otel_env : k => (
+      endswith(k, "_ENDPOINT")
+      ? replace(replace(v, "://localhost:", "://host.docker.internal:"), "://127.0.0.1:", "://host.docker.internal:")
+      : v
+    )
+  }
+}
+
 module "platform" {
   source = "../../modules/platform"
 
@@ -24,15 +36,17 @@ module "platform" {
   agent_service_apps    = var.agent_service_apps
   agent_service_ingress = "INGRESS_TRAFFIC_ALL"
 
-  service_env = {
+  service_env = merge(local.container_otel_env, {
     # Required by the service; the open state is a choice, and `*` is the local one.
     AGENT_JOBS              = "*"
     FIRESTORE_EMULATOR_HOST = var.emulator_host
     PUBSUB_EMULATOR_HOST    = var.emulator_host
     CLOUD_RUN_EMULATOR_HOST = var.emulator_host
-  }
+  })
 
-  agent_env = merge(var.otel_env, {
+  extract_env = local.container_otel_env
+
+  agent_env = merge(local.container_otel_env, {
     FIRESTORE_EMULATOR_HOST = var.emulator_host
     PUBSUB_EMULATOR_HOST    = var.emulator_host
     GEMINI_API_KEY          = var.gemini_api_key

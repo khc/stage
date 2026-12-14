@@ -64,7 +64,7 @@ variable "otel_env" {
   type        = map(string)
   default     = {}
   sensitive   = true
-  description = "OTEL_* variables for the agent jobs; task tf:apply fills it from .env."
+  description = "OTEL_* variables for the agent jobs and services; task tf:apply fills it from .env and rewrites loopback endpoints to host.docker.internal."
 }
 
 variable "use_vertexai" {

@@ -1,4 +1,5 @@
 import { RunInProgressError } from "@stage/agents/session-service";
+import { injectTraceHeaders } from "@stage/http/otel";
 
 import { withinSignal } from "./extract-client";
 
@@ -64,10 +65,10 @@ export const createAgentServices = (
           method: "POST",
           signal,
           redirect: "error",
-          headers: {
+          headers: injectTraceHeaders({
             "content-type": "application/json",
             ...(source && { authorization: await withinSignal(source(), signal) }),
-          },
+          }),
           body: JSON.stringify({ taskId, sessionId, budgetMs: timeoutMs }),
         });
         if (res.status === 409) throw new RunInProgressError();

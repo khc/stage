@@ -8,6 +8,7 @@ import {
   type LlmRequest,
   type LlmResponse,
 } from "@google/adk";
+import * as otel from "@stage/http/otel";
 import { z } from "zod";
 
 import { createRoutedLlm } from "./model";
@@ -421,4 +422,48 @@ test("exposes no parent context when the run has no valid task id", async () => 
   });
   await run("hi");
   expect(seen).toBeUndefined();
+});
+
+test("annotates gen_ai input and output messages only when span content capture is enabled", async () => {
+  const prev = process.env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT;
+  const spy = spyOn(otel, "annotateJob");
+  try {
+    delete process.env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT;
+    const off = setup(async function* () {
+      yield reply("hello");
+    });
+    await off.run("hi");
+    expect(spy.mock.calls).toEqual([
+      [{ "gcp.vertex.agent.session_id": "s1", "gen_ai.conversation.id": "s1" }],
+    ]);
+
+    spy.mockClear();
+    process.env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = "SPAN_ONLY";
+    const on = setup(async function* () {
+      yield reply("hello");
+    });
+    await on.run("hi");
+    expect(spy.mock.calls).toEqual([
+      [
+        {
+          "gcp.vertex.agent.session_id": "s1",
+          "gen_ai.conversation.id": "s1",
+          "gen_ai.input.messages": JSON.stringify([
+            { role: "user", parts: [{ type: "text", content: "hi" }] },
+          ]),
+        },
+      ],
+      [
+        {
+          "gen_ai.output.messages": JSON.stringify([
+            { role: "assistant", parts: [{ type: "text", content: "hello" }] },
+          ]),
+        },
+      ],
+    ]);
+  } finally {
+    spy.mockRestore();
+    if (prev === undefined) delete process.env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT;
+    else process.env.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = prev;
+  }
 });

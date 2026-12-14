@@ -11,15 +11,17 @@ MLflow runs in the compose stack (`docker compose up -d mlflow`) at <http://loca
 
    ```dotenv
    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:5001/v1/traces
-   OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
    OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-mlflow-experiment-id=0
+   OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_ONLY
    ```
 
-3. Run `task tf:apply` so the jobs get the variables, and restart `bun run dev:service` for the service's own spans.
+3. Run `task tf:apply` so the Floci jobs and services get the variables, and restart `bun run dev:service` for the host service's own spans.
 
-**You should see:** a trace per run in the experiment.
+**You should see:** a trace per run in the experiment, with prompts, responses and tool calls when `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_ONLY` is set.
 
-Use the `*_TRACES_*` variables, not `OTEL_EXPORTER_OTLP_ENDPOINT`: the generic one would also enable metric and log exporters, which are not supported. `task tf:apply` passes every `OTEL_*` variable from `.env` to the jobs (`otel_env` in `infra/envs/lcl`). The jobs reach MLflow through `host.docker.internal`. A job in Floci can reach `mlflow:5000` only if it shares MLflow's compose network.
+> `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_ONLY` exports unredacted prompts, replies, and tool payloads (which may contain uploaded documents or sensitive data). Enable it only for local or non-sensitive debugging.
+
+Use the `*_TRACES_*` variables, not `OTEL_EXPORTER_OTLP_ENDPOINT`: the generic one would also enable metric and log exporters, which are not supported. `@stage/http` always exports OTLP/HTTP JSON (`application/json`) and does not read `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL`. `task tf:apply` passes every `OTEL_*` variable from `.env` to the agent jobs, agent services, `control-service` and `extract-service` (`otel_env` in `infra/envs/lcl`), rewriting `localhost`/`127.0.0.1` endpoints to `host.docker.internal` for the containers while the host service uses `localhost` directly. A container in Floci can reach `mlflow:5000` only if it shares MLflow's compose network.
 
 Nothing is exported when no endpoint is set. Only traces are exported; metrics and logs are not.
 
@@ -28,7 +30,7 @@ Nothing is exported when no endpoint is set. Only traces are exported; metrics a
 - One job run is one trace. An `agent_job` root span (attributes `stage.task_id` and `gcp.vertex.agent.session_id`) wraps the task lookup, the session setup, ADK's `invocation` and the run bookkeeping.
 - ADK adds its invocation, agent, LLM and tool spans, and the Firestore client adds its own.
 - Spans are flushed before the job exits.
-- `service.name` is `OTEL_SERVICE_NAME`, else `CLOUD_RUN_JOB` or `JOB_NAME`, else `stage-agents`.
+- `service.name` is `OTEL_SERVICE_NAME`, else `CLOUD_RUN_JOB`, `K_SERVICE`, or `JOB_NAME`, else `stage-agents`.
 - The provider is registered by `packages/agents/src/telemetry-init.ts` (it calls `setupTelemetry` from `@stage/http/otel`), which every agent launch command loads with `bun --preload`, before `@google/adk`. ADK creates its tracer when it loads, and a tracer created before the provider never records.
 - Rebuild the job images (`task build:agents`) after changing the telemetry code.
 

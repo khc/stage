@@ -6,6 +6,7 @@ services:
       --backend-store-uri sqlite:////mlflow/mlflow.db
       --default-artifact-root /mlflow/artifacts
       --allowed-hosts localhost:5001,127.0.0.1:5001,host.docker.internal:5001,mlflow:5000,mlflow.localhost
+      --cors-allowed-origins http://mlflow.localhost,http://localhost:5001,http://127.0.0.1:5001
     ports:
       - "127.0.0.1:5001:5000"
     labels:

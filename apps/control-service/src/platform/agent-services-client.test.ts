@@ -2,6 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
 import { createServeHandler, type RunTask } from "@stage/agents/serve";
 import { RunInProgressError } from "@stage/agents/session-service";
+import { setupTelemetry, shutdownTelemetry, traceJob } from "@stage/http/otel";
 
 import { createAgentServices, QuickTimeoutError, RunFailedError } from "./agent-services-client";
 
@@ -39,6 +40,31 @@ test("run posts the task, session and budget to <url>/run, with no credentials b
   expect(JSON.parse(init.body as string)).toEqual({ taskId, sessionId: "s1", budgetMs: 5000 });
   expect(init.signal).toBeInstanceOf(AbortSignal);
   expect(init.headers).not.toHaveProperty("authorization");
+});
+
+test("run injects traceparent on POST /run when called inside an active span", async () => {
+  setupTelemetry({ OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://localhost:1/v1/traces" }, []);
+  try {
+    const fetch = respond(Response.json({ reply: "hi" }));
+    const services = createAgentServices({ job: "http://svc:8080" }, { timeoutMs: 5000 });
+    const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+    const parentId = "00f067aa0ba902b7";
+    await traceJob(
+      "req",
+      async () => {
+        await services.run("job", taskId, "s1");
+        return 0;
+      },
+      new Headers({ traceparent: `00-${traceId}-${parentId}-01` }),
+    );
+    const headers = (fetch.mock.calls[0] as [string, RequestInit])[1].headers as Record<
+      string,
+      string
+    >;
+    expect(headers.traceparent).toMatch(new RegExp(`^00-${traceId}-[0-9a-f]{16}-01$`));
+  } finally {
+    await shutdownTelemetry();
+  }
 });
 
 test("sends an Authorization header made once per job for its URL when configured", async () => {

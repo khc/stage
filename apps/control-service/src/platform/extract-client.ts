@@ -1,3 +1,5 @@
+import { injectTraceHeaders } from "@stage/http/otel";
+
 export type ExtractedDocument = { content: string; mimeType: string };
 
 // The file could not be turned into text (the extract service answered 422).
@@ -31,13 +33,14 @@ export const createExtractClient = (
     const form = new FormData();
     form.set("file", file, file.name);
     const signal = AbortSignal.timeout(timeoutMs);
+    const headers = injectTraceHeaders(
+      authorization ? { authorization: await withinSignal(authorization(), signal) } : {},
+    );
     const res = await fetch(`${baseUrl.replace(/\/$/, "")}/extract`, {
       method: "POST",
       body: form,
       signal,
-      ...(authorization && {
-        headers: { authorization: await withinSignal(authorization(), signal) },
-      }),
+      ...(Object.keys(headers).length > 0 && { headers }),
     });
     if (res.status === 422) throw new ExtractionError(await res.text());
     if (!res.ok) throw new Error(`extract service failed: HTTP ${res.status}`);

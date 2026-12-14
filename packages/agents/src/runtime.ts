@@ -1,6 +1,6 @@
 import { Firestore } from "@google-cloud/firestore";
 import { Runner, isFinalResponse, stringifyContent, type BaseLlm } from "@google/adk";
-import { annotateJob } from "@stage/http/otel";
+import { annotateJob, capturesSpanContent } from "@stage/http/otel";
 
 import { publisherFromEnv, type PublishEvent } from "./event-publisher";
 import { runWithModel } from "./model";
@@ -104,10 +104,15 @@ export const createTaskAgent =
       });
     }
     const key = { ...owner, sessionId: session.id };
-    // ADK and MLflow read these to group traces by session.
+    // ADK and MLflow read these to group traces by session (and populate trace previews when content capture is on).
     annotateJob({
       "gcp.vertex.agent.session_id": session.id,
       "gen_ai.conversation.id": session.id,
+      ...(capturesSpanContent() && {
+        "gen_ai.input.messages": JSON.stringify([
+          { role: "user", parts: [{ type: "text", content: message }] },
+        ]),
+      }),
     });
     await runner.sessionService.startRun(key, { mode });
     // A stop (or another run taking the session over) aborts the run as the time budget does.
@@ -128,6 +133,13 @@ export const createTaskAgent =
         .finishRun(key, err instanceof Error ? err.message : String(err))
         .catch((finishErr) => console.error("Failed to record run failure", finishErr));
       throw err;
+    }
+    if (capturesSpanContent()) {
+      annotateJob({
+        "gen_ai.output.messages": JSON.stringify([
+          { role: "assistant", parts: [{ type: "text", content: reply }] },
+        ]),
+      });
     }
     // The answer exists; failing to record that must not fail the job.
     await runner.sessionService
