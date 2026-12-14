@@ -1,0 +1,33 @@
+{
+  "name": "@stage/storybook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev -p 6006 --no-open",
+    "build": "storybook build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/abril-fatface": "^5.3.1",
+    "@stage/ui": "workspace:*",
+    "@tanstack/react-table": "^9.3.1",
+    "lucide-react": "^1.90.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.5",
+    "@storybook/addon-docs": "^11.0.5",
+    "@storybook/react-vite": "^11.0.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react-docgen": "^8.0.2",
+    "storybook": "^11.0.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.2"
+  }
+}

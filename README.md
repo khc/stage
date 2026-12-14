@@ -30,6 +30,7 @@ Then start the API and the dashboard in two terminals:
 ```bash
 bun run dev:service           # http://localhost:3000  (API docs at /docs)
 bun run dev:ui                # http://localhost:5173  (dashboard)
+bun run storybook             # http://localhost:6006  (optional: @stage/ui component stories)
 ```
 
 Open <http://localhost:5173>, create a task for `stage--generic-agents--job-lcl` and run it.

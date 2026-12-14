@@ -54,6 +54,7 @@ export {
   Loading,
   Overline,
 } from "./blocks/states";
+export { Card as CardBlock, CardIcon } from "./blocks/card";
 export * from "./blocks/surface";
 
 export * from "./theme";

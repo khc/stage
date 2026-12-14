@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "@stage/ui/theme/styles.css";
+@import "@fontsource/abril-fatface";
+
+/* Tailwind skips dot-folders and starts from the CSS file, so name the stories it should scan. */
+@source "../stories";
+
+/* The app's display face, as in apps/ui/src/index.css: the Stage wordmark and headlines. */
+@theme inline {
+  --font-display: "Abril Fatface", serif;
+}

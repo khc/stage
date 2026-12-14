@@ -15,6 +15,8 @@
     "dev:ui": "bun --filter @stage/app dev",
     "build": "bun --filter @stage/ui build && bun --filter @stage/app build",
     "preview": "bun --filter @stage/app preview",
+    "storybook": "bun --filter @stage/storybook dev",
+    "build:storybook": "bun --filter @stage/ui build && bun --filter @stage/storybook build",
     "lighthouse": "mkdir -p lighthouse && bunx lighthouse http://localhost:4173 --output html --output json --output-path ./lighthouse/report --view",
     "eval": "bun --filter @stage/eval-suite eval",
     "test": "bun --filter @stage/ui build && bun test --path-ignore-patterns '**/*.integration.test.ts'",

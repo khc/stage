@@ -4,6 +4,8 @@ import { Empty as StateEmpty } from "./blocks/states";
 import { Empty as PrimitiveEmpty } from "./components/empty";
 import {
   Card,
+  CardBlock,
+  CardIcon,
   ConfirmDelete,
   Empty,
   EmptyState,
@@ -25,6 +27,8 @@ test("root barrel exports primitives, blocks, theme, hooks, and utils without Em
 
   for (const symbol of [
     Card,
+    CardBlock,
+    CardIcon,
     Table,
     Sidebar,
     SortHeader,

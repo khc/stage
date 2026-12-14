@@ -81,7 +81,7 @@ import { Table, TableBody, TableCell, TableRow } from "@stage/ui/components/tabl
 import { ThemePicker, ThemeToggle } from "@stage/ui/theme";
 ```
 
-Note: in the root barrel (`@stage/ui`), the shadcn primitive is exported as `Empty` and the composed state block from `@stage/ui/blocks/states` is exported as `EmptyState`. Always import `toast` from `@stage/ui/components/sonner` (or `@stage/ui`) so toasts share the same singleton as `Toaster`.
+Note: in the root barrel (`@stage/ui`), the shadcn primitive is exported as `Empty` and the composed state block from `@stage/ui/blocks/states` is exported as `EmptyState`. `CardBlock` is the same way for the Card block (`Card` in `@stage/ui/blocks/card`), which would otherwise collide with the primitive `Card`. Always import `toast` from `@stage/ui/components/sonner` (or `@stage/ui`) so toasts share the same singleton as `Toaster`.
 
 ## Adding shadcn Components
 

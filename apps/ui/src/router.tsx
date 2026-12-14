@@ -1,4 +1,4 @@
-import { surface } from "@stage/ui/blocks/surface";
+import { Card as CardBlock, CardIcon } from "@stage/ui/blocks/card";
 import { Button } from "@stage/ui/components/button";
 import {
   Card,
@@ -275,13 +275,9 @@ function Stat({
   note: string;
 }) {
   const card = (
-    <Card className={`relative ${surface} ${to ? "transition-colors hover:bg-accent/30" : ""}`}>
+    <CardBlock interactive={!!to}>
       <CardHeader>
-        <span
-          className={`absolute top-4 right-4 grid size-9 place-items-center rounded-lg [&_svg]:size-4 ${tone}`}
-        >
-          {icon}
-        </span>
+        <CardIcon tone={tone}>{icon}</CardIcon>
         <CardDescription>{label}</CardDescription>
         <CardTitle className="text-3xl">{value}</CardTitle>
       </CardHeader>
@@ -289,7 +285,7 @@ function Stat({
         <span className="max-md:hidden">{note}</span>
         {to && <ChevronRight className="ml-auto size-4" aria-hidden />}
       </CardContent>
-    </Card>
+    </CardBlock>
   );
   return to ? (
     <Link to={to} aria-label={`${label}: view all`}>
