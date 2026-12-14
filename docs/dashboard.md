@@ -60,7 +60,7 @@ task build:ui           # stage/ui:latest, nginx serving the build on port 8080
 
 The image proxies the API paths, including `/docs` and `/openapi.json`, to the `SERVICE_URL` environment variable (a bare `scheme://host:port` with no path; default `http://host.docker.internal:3000`). The proxy adds no authentication or TLS. Publish the port on `127.0.0.1` (`-p 127.0.0.1:8080:8080`) or run the image behind an authenticated ingress.
 
-`bun run --filter @stage/ui build` produces the static bundle in `apps/ui/dist`.
+`bun run build` (which builds `@stage/ui` then `@stage/app`) produces the static bundle in `apps/ui/dist`.
 
 ## For developers
 

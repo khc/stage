@@ -69,13 +69,14 @@ For deployed jobs, apply the same agent-before-service order through your deploy
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests and manual runs:
 
-| Job                     | What it runs                                                                                                                                 |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| lint, format, typecheck | `bun run lint --deny-warnings`, `bun run format:check`, `bun run typecheck`                                                                  |
-| ui build                | `bun --filter @stage/ui build` and `bun run --filter @stage/app build`, after the three checks                                               |
-| unit tests              | `bun run test`, no services                                                                                                                  |
-| integration tests       | Starts Floci with `docker compose up -d --wait floci-gcp`, then `bun run test:integration`                                                   |
-| images                  | Only on a version tag, after every job above passes: builds the seven images for `linux/amd64` and `linux/arm64` and pushes them (see below) |
+| Job                     | What it runs                                                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| lint, format, typecheck | `bun run lint --deny-warnings`, `bun run format:check`, `bun run typecheck`                                                                   |
+| ui build                | `bun --filter @stage/ui build` and `bun run --filter @stage/app build`, after the three checks                                                |
+| unit tests              | `bun run test`, no services                                                                                                                   |
+| integration tests       | Starts Floci with `docker compose up -d --wait floci-gcp`, then `bun run test:integration`                                                    |
+| images                  | Only on a version tag, after every job above passes: builds the seven images for `linux/amd64` and `linux/arm64` and pushes them (see below)  |
+| publish-ui              | Only on a version tag, after every job above passes: builds `packages/ui` and publishes `@khc/stage-ui` to GitHub Packages (`ci-package.yml`) |
 
 Actions are pinned to commit SHAs and updated by Dependabot (`.github/dependabot.yml`). The Bun version is in `.bun-version`.
 
@@ -101,6 +102,7 @@ CI runs every check on the tag, then `.github/workflows/ci-image.yml` builds and
 - The arm64 layers build under QEMU, so a release takes tens of minutes. Each image has a 45-minute limit.
 - The packages are private until you change their visibility in the package settings on GitHub.
 - To add an image, add a `build:*` task (see [docker/Taskfile.yml](../docker/Taskfile.yml)) and an entry in the `images` matrix.
+- The same version tag also runs `.github/workflows/ci-package.yml` (`publish-ui`), which builds `packages/ui`, sets the package name to `@khc/stage-ui` and version to the tag semver (`1.2.3`) in the runner, and publishes it to GitHub Packages (`https://npm.pkg.github.com`). See [packages/ui/README.md](../packages/ui/README.md) for consumer install instructions.
 
 ## Migrations
 

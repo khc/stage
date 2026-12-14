@@ -107,17 +107,56 @@ test("dist/theme/styles.css puts @import before @source and includes palettes an
   expect(css.lastIndexOf("@import")).toBeLessThan(css.indexOf('@source "..";'));
 });
 
-test("compiled JS keeps external dependencies bare and omits @tanstack/react-query", () => {
+test("compiled JS keeps external dependencies bare, uses production jsx-runtime, and omits @tanstack/react-query", () => {
   const jsFiles = walkFiles(distDir).filter((f) => f.endsWith(".js"));
   expect(jsFiles.length).toBeGreaterThan(40);
   const allJs = jsFiles.map((f) => readFileSync(f, "utf8")).join("\n");
 
   expect(allJs).toContain('"cn"');
   expect(allJs).toContain('"react"');
+  expect(allJs).toContain('"react/jsx-runtime"');
+  expect(allJs).not.toContain("react/jsx-dev-runtime");
+  expect(allJs).not.toContain("jsxDEV");
   expect(allJs).toContain('"@base-ui/react/');
   expect(allJs).toContain('"lucide-react"');
   expect(allJs).not.toContain("react.development.js");
   expect(allJs).not.toContain("@tanstack/react-query");
+});
+
+test("compiled dist/ renders under NODE_ENV=production without jsxDEV errors", () => {
+  const proc = Bun.spawnSync(
+    [
+      "bun",
+      "-e",
+      `
+      import { createElement } from "react";
+      import { renderToStaticMarkup } from "react-dom/server";
+      import { ThemeProvider } from "./dist/theme/index.js";
+      import { Card, CardContent } from "./dist/components/card.js";
+      import { Toaster } from "./dist/components/sonner.js";
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: { getItem: () => null, setItem: () => {} },
+      });
+      const html = renderToStaticMarkup(
+        createElement(
+          ThemeProvider,
+          null,
+          createElement(Card, null, createElement(CardContent, null, "ok")),
+          createElement(Toaster),
+        ),
+      );
+      if (!html.includes("ok")) throw new Error("Missing rendered content");
+      `,
+    ],
+    {
+      cwd: pkgDir,
+      env: { ...process.env, NODE_ENV: "production" },
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  expect(proc.exitCode, proc.stderr.toString()).toBe(0);
 });
 
 test("splitting shares ThemeProviderContext across dist/theme/index.js and dist/components/sonner.js", async () => {

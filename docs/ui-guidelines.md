@@ -101,7 +101,7 @@ Anything an agent does is shown with the AI Elements patterns, built on `Trace`.
 
 ## Checklist before you finish a UI change
 
-1. `bun run typecheck`, `bun test packages/ui apps/ui`, `bun run lint` and `bun run format:check` pass.
+1. `bun --filter @stage/ui build` (needed once on a fresh checkout before direct `bun test`), `bun run typecheck`, `bun test packages/ui apps/ui`, `bun run lint` and `bun run format:check` pass.
 2. The page works in light and dark, and at 390px.
 3. Loading, error, empty and no-match states exist and look right.
 4. No new raw colors, arbitrary font sizes or duplicated components.

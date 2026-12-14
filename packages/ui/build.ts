@@ -94,6 +94,7 @@ const buildResult = await Bun.build({
   tsconfig: join(pkgDir, "tsconfig.build.json"),
   format: "esm",
   target: "browser",
+  jsx: { runtime: "automatic", development: false },
   splitting: true,
   external,
 });
